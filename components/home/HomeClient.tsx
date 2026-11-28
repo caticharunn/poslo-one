@@ -172,8 +172,8 @@ export default function HomeClient({ businesses, retry }: { businesses: CatalogB
           </div>
         </section>
 
-        {/* Aplikacija uskoro: samo na web stranici */}
-        <section className="web-only relative mt-16 overflow-hidden rounded-[32px] bg-gradient-to-br from-blue-600 to-indigo-700 p-8 md:p-12">
+        {/* Aplikacija uskoro: na web stranici (i na mobitelu u pregledniku), ne u instaliranoj aplikaciji */}
+        <section className="store-badges relative mt-16 overflow-hidden rounded-[32px] bg-gradient-to-br from-blue-600 to-indigo-700 p-8 md:p-12">
           <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
           <div className="relative flex flex-col items-center gap-8 text-center lg:flex-row lg:justify-between lg:text-left">
             <div className="max-w-xl">
