@@ -17,17 +17,17 @@ const TEXT = {
   bs: {
     filter: 'Filtriraj lokaciju:', allCities: 'Svi gradovi', soon: 'Uskoro', one: '1 firma', many: (n: number) => `${n} firmi`,
     city: 'Grad:', view: 'Pregledaj →', firms: 'Firme', inCity: (c: string) => ` u gradu ${c}`, services: 'Usluge', book: 'Zakaži →',
-    search: 'Traži firmu, uslugu ili grad', noResults: 'Nema firme za tu pretragu. Pogledaj djelatnosti iznad.', categories: 'Djelatnosti',
+    search: 'Traži firmu, uslugu ili grad', noResults: 'Nema firme za tu pretragu. Pogledaj djelatnosti ispod.', categories: 'Djelatnosti', soonTitle: 'Uskoro na POSLO ONE',
   },
   en: {
     filter: 'Filter by location:', allCities: 'All cities', soon: 'Coming soon', one: '1 business', many: (n: number) => `${n} businesses`,
     city: 'City:', view: 'View →', firms: 'Businesses', inCity: (c: string) => ` in ${c}`, services: 'Services', book: 'Book →',
-    search: 'Search a business, service or city', noResults: 'No business matches that search. See the categories above.', categories: 'Categories',
+    search: 'Search a business, service or city', noResults: 'No business matches that search. See the categories below.', categories: 'Categories', soonTitle: 'Coming to POSLO ONE',
   },
 };
 
 // Katalog na početnoj: djelatnosti i firme iz baze; linkovi vode na /katalog/<djelatnost> i /katalog/<firma>.
-// homeLayout: djelatnosti prve, zatim `middle` (npr. video), a firme s pretragom na kraju.
+// homeLayout: firme s pretragom prve, zatim djelatnosti, pa `middle` (npr. video).
 export default function CatalogBrowser({
   businesses: initial,
   retry = false,
@@ -115,9 +115,39 @@ export default function CatalogBrowser({
     </div>
   );
 
+  // Djelatnosti bez firmi ("Uskoro") idu na kraj kao manje, prigušene kartice, da ne zauzimaju pola stranice.
+  const live = categories.filter((c) => c.count > 0);
+  const soon = categories.filter((c) => c.count === 0);
+  const soonCards = soon.length > 0 && (
+    <div className="mt-10">
+      <h3 className="mb-4 text-sm font-bold uppercase tracking-wider text-slate-500">{t.soonTitle}</h3>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+        {soon.map((cat) => {
+          const ct = categoryText(cat, lang);
+          return (
+            <Link
+              key={cat.slug}
+              href={`/katalog/${cat.slug}`}
+              className="group flex items-center gap-3 rounded-2xl border border-slate-800/70 bg-gray-900/30 p-3 transition hover:border-slate-700"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.05] text-slate-400 group-hover:text-blue-300">
+                <Icon name={cat.icon} className="h-5 w-5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold text-slate-200">{ct.title}</span>
+                <span className="block text-[11px] text-slate-500">{t.soon}</span>
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   const categoryCards = (
+    <>
     <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-      {categories.map((cat, index) => {
+      {(soon.length && live.length ? live : categories).map((cat, index) => {
         const ct = categoryText(cat, lang);
         return (
           <Link
@@ -157,6 +187,8 @@ export default function CatalogBrowser({
         );
       })}
     </div>
+    {live.length > 0 && soonCards}
+    </>
   );
 
   const firmList = (list: CatalogBusiness[]) => (
@@ -189,28 +221,32 @@ export default function CatalogBrowser({
     return (
       <div>
         {cities.length > 2 && <div className="mb-6">{cityFilter}</div>}
-        <h2 id="djelatnosti" className="mb-6 scroll-mt-28 text-2xl font-bold tracking-tight text-white">{t.categories}</h2>
+
+        {/* Firme s pretragom prve: ljudi najčešće traže firmu po imenu. */}
+        <div id="firme" className="scroll-mt-28">
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <h2 className="text-2xl font-bold tracking-tight text-white">
+              {t.firms}{selectedCity !== ALL ? t.inCity(selectedCity) : ''}
+            </h2>
+            <label className="relative block w-full md:max-w-md">
+              <span className="sr-only">{t.search}</span>
+              <Icon name="search" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t.search}
+                className="h-12 w-full rounded-2xl border border-white/10 bg-white/[0.04] pl-12 pr-4 text-base text-white placeholder-slate-500 backdrop-blur transition focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              />
+            </label>
+          </div>
+          {searched.length > 0 ? firmList(searched) : <p className="mt-4 text-sm text-slate-400">{t.noResults}</p>}
+        </div>
+
+        <h2 id="djelatnosti" className="mb-6 mt-16 scroll-mt-28 text-2xl font-bold tracking-tight text-white">{t.categories}</h2>
         {categoryCards}
 
         {middle}
-
-        <div id="firme" className="scroll-mt-28 mt-16">
-          <h2 className="text-2xl font-bold tracking-tight text-white">
-            {t.firms}{selectedCity !== ALL ? t.inCity(selectedCity) : ''}
-          </h2>
-          <label className="relative mt-5 block max-w-xl">
-            <span className="sr-only">{t.search}</span>
-            <Icon name="search" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t.search}
-              className="h-12 w-full rounded-2xl border border-white/10 bg-white/[0.04] pl-12 pr-4 text-base text-white placeholder-slate-500 backdrop-blur transition focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-            />
-          </label>
-          {searched.length > 0 ? firmList(searched) : <p className="mt-4 text-sm text-slate-400">{t.noResults}</p>}
-        </div>
       </div>
     );
   }

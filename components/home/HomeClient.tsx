@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
+import StoreButtons from "./StoreButtons";
 import Footer from "../Footer";
 import Icon, { type IconName } from "../Icon";
 import CatalogBrowser from "../catalog/CatalogBrowser";
@@ -28,6 +30,9 @@ const TEXT = {
     ownerText: "Svoja stranica, obavijest za svaki termin i podsjetnici klijentima. Postaviš za par minuta, a prvih 30 dana je besplatno.",
     ownerCta: "Saznaj više za firme",
     ownerPricing: "Cjenovnik",
+    appTitle: "Aplikacija stiže uskoro.",
+    appText: "POSLO ONE uskoro na Androidu i iPhoneu. Do tada sve radi ovdje, bez instalacije.",
+    phones: "Izgled aplikacije POSLO ONE na mobitelu",
   },
   en: {
     kicker: "Online booking · Bosnia and Herzegovina",
@@ -46,6 +51,9 @@ const TEXT = {
     ownerText: "Your own page, a notification for every booking and reminders for clients. Set up in minutes, first 30 days free.",
     ownerCta: "Learn more for businesses",
     ownerPricing: "Pricing",
+    appTitle: "The app is coming soon.",
+    appText: "POSLO ONE is coming to Android and iPhone. Until then, everything works right here, no install needed.",
+    phones: "POSLO ONE app on a phone",
   },
 };
 
@@ -76,17 +84,25 @@ export default function HomeClient({ businesses, retry }: { businesses: CatalogB
         {/* Vlasnik firme u aplikaciji: brz pregled i ulaz u panel */}
         <OwnerCard />
 
-        {/* Vrh: odmah jasno da se ovdje zakazuje */}
-        <div className="mx-auto mb-8 max-w-3xl space-y-4 text-center">
-          <span className="inline-block rounded-full border border-blue-500/20 bg-blue-500/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-blue-400">
-            {t.kicker}
-          </span>
-          <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl md:text-6xl">
-            {t.title1}
-            <br />
-            <span className="bg-gradient-to-r from-blue-400 to-violet-400 bg-clip-text text-transparent">{t.title2}</span>
-          </h1>
-          <p className="mx-auto max-w-xl text-sm leading-relaxed text-slate-400 md:text-base">{t.lead}</p>
+        {/* Vrh: odmah jasno da se ovdje zakazuje. Na webu desno telefoni i dugmad za aplikacije; u aplikaciji samo naslov. */}
+        <div className="home-hero mb-12 grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="home-hero-text mx-auto max-w-3xl space-y-4 text-center lg:mx-0 lg:text-left">
+            <span className="inline-block rounded-full border border-blue-500/20 bg-blue-500/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-blue-400">
+              {t.kicker}
+            </span>
+            <h1 className="text-4xl font-extrabold leading-[1.05] tracking-tight text-white sm:text-5xl md:text-6xl lg:text-7xl">
+              {t.title1}
+              <br />
+              <span className="bg-gradient-to-r from-blue-400 to-violet-400 bg-clip-text text-transparent">{t.title2}</span>
+            </h1>
+            <p className="mx-auto max-w-xl text-sm leading-relaxed text-slate-400 md:text-base lg:mx-0 lg:text-lg">{t.lead}</p>
+            <StoreButtons className="pt-3" />
+          </div>
+          <div className="web-only relative hidden h-[460px] lg:block" role="img" aria-label={t.phones}>
+            <div className="pointer-events-none absolute left-1/2 top-1/2 h-[380px] w-[380px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-600/[0.16] blur-[110px]" />
+            <Image src="/app-preview/termini.webp" alt="" width={459} height={954} priority className="absolute left-[8%] top-10 h-[400px] w-auto -rotate-6 opacity-80 drop-shadow-2xl" />
+            <Image src="/app-preview/pocetna.webp" alt="" width={459} height={954} priority className="absolute right-[10%] top-0 h-[440px] w-auto drop-shadow-2xl" />
+          </div>
         </div>
 
         {/* Djelatnosti, pa video i kako radi, pa firme: isti podaci i linkovi kao ranije */}
@@ -153,6 +169,18 @@ export default function HomeClient({ businesses, retry }: { businesses: CatalogB
                 {t.ownerPricing}
               </Link>
             </div>
+          </div>
+        </section>
+
+        {/* Aplikacija uskoro: samo na web stranici */}
+        <section className="web-only relative mt-16 overflow-hidden rounded-[32px] bg-gradient-to-br from-blue-600 to-indigo-700 p-8 md:p-12">
+          <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
+          <div className="relative flex flex-col items-center gap-8 text-center lg:flex-row lg:justify-between lg:text-left">
+            <div className="max-w-xl">
+              <h2 className="text-3xl font-black tracking-tight text-white md:text-5xl">{t.appTitle}</h2>
+              <p className="mt-3 text-sm text-blue-100 md:text-base">{t.appText}</p>
+            </div>
+            <StoreButtons align="center" light className="lg:justify-end" />
           </div>
         </section>
       </div>

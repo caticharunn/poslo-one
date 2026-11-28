@@ -270,7 +270,9 @@ export default function ProfilPage() {
 
   return (
     <main className="min-h-screen bg-[#030712] px-4 pb-10 pt-28 text-white lg:pt-32">
-      <div className="mx-auto max-w-lg space-y-4">
+      {/* Široki ekran (računar, Windows aplikacija): lijevo osoba i brojke, desno postavke. */}
+      <div className="mx-auto max-w-lg space-y-4 lg:grid lg:max-w-5xl lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
+        <div className="space-y-4 lg:sticky lg:top-28 lg:rounded-3xl lg:border lg:border-white/[0.07] lg:bg-[#0b1020]/60 lg:p-6">
         <section className="app-rise flex flex-col items-center pb-2 text-center">
           <button type="button" onClick={() => fileRef.current?.click()} disabled={busy !== ''} aria-label={t.changePhoto} className="app-press group relative h-24 w-24 rounded-full">
             {photo ? (
@@ -305,6 +307,7 @@ export default function ProfilPage() {
             </div>
           ))}
         </section>
+        </div>
 
         <div className="app-rise space-y-4" style={{ animationDelay: '0.12s' }}>
           {stats?.owner && (

@@ -332,6 +332,21 @@ html.app-ui img { -webkit-user-drag: none; }
   .app-sheet, .app-fade, .app-logo-in, .app-rise { animation: none; }
 }
 html.app-ui .cookie-banner { bottom: calc(5rem + env(safe-area-inset-bottom)); z-index: 55; }
+/* Široki ekran u aplikaciji (Windows/Mac): bočni meni lijevo umjesto donje trake i menija "Više". */
+.app-rail { display: none; }
+@media (min-width: 1024px) {
+  html.app-ui.has-rail .app-rail { display: flex; }
+  html.app-ui.has-rail .app-tabbar, html.app-ui.has-rail .app-tabbar-space, html.app-ui.has-rail .app-more, html.app-ui.has-rail .app-header-brand { display: none !important; }
+  html.app-ui.has-rail body { padding-left: 16rem; }
+  html.app-ui.has-rail .app-header { left: 16rem; }
+  html.app-ui.has-rail .cookie-banner { bottom: 1rem; }
+}
+/* Početna u aplikaciji: naslov je kraći i u sredini (telefoni i dugmad za trgovine su samo na webu). */
+html.app-ui .home-hero { grid-template-columns: minmax(0, 1fr); margin-bottom: 2.5rem; }
+html.app-ui .home-hero-text { text-align: center; margin-inline: auto; }
+html.app-ui .home-hero-text p { margin-inline: auto; }
+html.app-ui .home-hero-text h1 { font-size: 2.25rem; line-height: 1.1; }
+@media (min-width: 1024px) { html.app-ui .home-hero-text h1 { font-size: 3rem; } }
 @keyframes appLoader { from { transform: translateX(-100%); } to { transform: translateX(200%); } }
 .app-loader { animation: appLoader 1.1s ease-in-out infinite; }
 /* U aplikaciji je zaglavlje niže od web menija, pa manje praznog prostora gore. */
