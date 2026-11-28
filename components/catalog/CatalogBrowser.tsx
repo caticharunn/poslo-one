@@ -17,17 +17,17 @@ const TEXT = {
   bs: {
     filter: 'Filtriraj lokaciju:', allCities: 'Svi gradovi', soon: 'Uskoro', one: '1 firma', many: (n: number) => `${n} firmi`,
     city: 'Grad:', view: 'Pregledaj →', firms: 'Firme', inCity: (c: string) => ` u gradu ${c}`, services: 'Usluge', book: 'Zakaži →',
-    search: 'Traži firmu, uslugu ili grad', noResults: 'Nema firme za tu pretragu. Pogledaj djelatnosti ispod.', categories: 'Djelatnosti', soonTitle: 'Uskoro na POSLO ONE',
+    search: 'Traži firmu, uslugu ili grad', noResults: 'Nema firme za tu pretragu. Pogledaj djelatnosti iznad.', categories: 'Djelatnosti', soonTitle: 'Uskoro na POSLO ONE',
   },
   en: {
     filter: 'Filter by location:', allCities: 'All cities', soon: 'Coming soon', one: '1 business', many: (n: number) => `${n} businesses`,
     city: 'City:', view: 'View →', firms: 'Businesses', inCity: (c: string) => ` in ${c}`, services: 'Services', book: 'Book →',
-    search: 'Search a business, service or city', noResults: 'No business matches that search. See the categories below.', categories: 'Categories', soonTitle: 'Coming to POSLO ONE',
+    search: 'Search a business, service or city', noResults: 'No business matches that search. See the categories above.', categories: 'Categories', soonTitle: 'Coming to POSLO ONE',
   },
 };
 
 // Katalog na početnoj: djelatnosti i firme iz baze; linkovi vode na /katalog/<djelatnost> i /katalog/<firma>.
-// homeLayout: firme s pretragom prve, zatim djelatnosti, pa `middle` (npr. video).
+// homeLayout: djelatnosti prve, zatim `middle` (npr. video), a firme s pretragom na kraju.
 export default function CatalogBrowser({
   businesses: initial,
   retry = false,
@@ -222,8 +222,13 @@ export default function CatalogBrowser({
       <div>
         {cities.length > 2 && <div className="mb-6">{cityFilter}</div>}
 
-        {/* Firme s pretragom prve: ljudi najčešće traže firmu po imenu. */}
-        <div id="firme" className="scroll-mt-28">
+        <h2 id="djelatnosti" className="mb-6 scroll-mt-28 text-2xl font-bold tracking-tight text-white">{t.categories}</h2>
+        {categoryCards}
+
+        {middle}
+
+        {/* Firme s pretragom na kraju */}
+        <div id="firme" className="scroll-mt-28 mt-16">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <h2 className="text-2xl font-bold tracking-tight text-white">
               {t.firms}{selectedCity !== ALL ? t.inCity(selectedCity) : ''}
@@ -242,11 +247,6 @@ export default function CatalogBrowser({
           </div>
           {searched.length > 0 ? firmList(searched) : <p className="mt-4 text-sm text-slate-400">{t.noResults}</p>}
         </div>
-
-        <h2 id="djelatnosti" className="mb-6 mt-16 scroll-mt-28 text-2xl font-bold tracking-tight text-white">{t.categories}</h2>
-        {categoryCards}
-
-        {middle}
       </div>
     );
   }
