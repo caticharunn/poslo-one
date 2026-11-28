@@ -1,0 +1,96 @@
+-- Zaštita od dvostrukih rezervacija NA NIVOU BAZE (web, Android i iOS idu kroz istu tabelu).
+-- Samo DODAJE: 0) kopiju podataka u šemu backup, 1) pomoćne funkcije, 2) trigger na public.reservations.
+-- Postojeći redovi se NE mijenjaju i NE brišu. Trigger provjerava samo NOVE upise i promjenu datuma/trajanja.
+-- Povrat: 20261129_reservation_guard_rollback.sql (briše samo trigger i funkcije; podaci ostaju).
+--
+-- Pravila su ista kao u aplikaciji (utils/reservationFlow.ts findConflict, app/api/narudzbe):
+--  * otkazane i istekle rezervacije ne zauzimaju termin,
+--  * termin [početak, početak + trajanje) ne smije se preklapati s drugim neotkazanim terminom iste firme,
+--  * kod apartmana (vile-apartmani) svaka usluga je zasebna jedinica: preklapanje samo za istu uslugu,
+--  * trajanje: 30 min do 60 noći, inače 120 min (kao durationOf).
+-- Istovremeni upisi za ISTU firmu čekaju jedan drugog (pg_advisory_xact_lock po firmi), različite firme ne blokiraju jedna drugu.
+
+begin;
+set local lock_timeout = '5s';
+
+-- 0) Sigurnosna kopija prije izmjene (Free plan nema automatskih backupa). Nije dostupna preko API-ja (anon/authenticated nemaju pristup).
+create schema if not exists backup;
+revoke all on schema backup from public, anon, authenticated;
+create table if not exists backup.reservations_20261129 as table public.reservations;
+create table if not exists backup.businesses_20261129 as table public.businesses;
+create table if not exists backup.services_20261129 as table public.services;
+create table if not exists backup.profiles_20261129 as table public.profiles;
+
+-- 1) Pomoćne funkcije (iste odluke kao statusKind / durationOf u aplikaciji)
+create or replace function public.poslo_status_frees_slot(p_status text)
+returns boolean language sql immutable set search_path = '' as $fn$
+  select lower(btrim(translate(coalesce(p_status, ''), 'ĐđČčĆćŠšŽž', 'DdCcCcSsZz'))) in ('otkazano', 'cancelled', 'canceled', 'isteklo', 'expired');
+$fn$;
+
+create or replace function public.poslo_duration_minutes(p_minutes integer)
+returns integer language sql immutable set search_path = '' as $fn$
+  select case when p_minutes between 30 and 60 * 1440 then p_minutes else 120 end;
+$fn$;
+
+create or replace function public.poslo_parse_start(p_date text)
+returns timestamp language plpgsql stable set search_path = '' as $fn$
+begin
+  if p_date is null or p_date !~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}' then return null; end if;
+  return p_date::timestamp;
+exception when others then
+  return null;
+end;
+$fn$;
+
+-- 2) Trigger: provjera preklapanja pod zaključavanjem po firmi
+create or replace function public.poslo_reservation_guard()
+returns trigger language plpgsql security definer set search_path = '' as $fn$
+declare
+  v_start timestamp;
+  v_end timestamp;
+  v_stay boolean;
+  v_unit text;
+  v_conflict uuid;
+begin
+  if new.business_id is null or public.poslo_status_frees_slot(new.status) then
+    return new;
+  end if;
+  v_start := public.poslo_parse_start(new.reservation_date);
+  if v_start is null then
+    return new; -- neispravan datum odbija već aplikacija; baza ne blokira ništa što ne razumije
+  end if;
+  v_end := v_start + make_interval(mins => public.poslo_duration_minutes(new.duration_minutes));
+
+  -- Jedan upis po firmi u isto vrijeme; drugi čeka dok prvi ne završi pa vidi njegov red.
+  perform pg_advisory_xact_lock(hashtextextended('poslo-reservation:' || new.business_id::text, 0));
+
+  select lower(coalesce(b.category, '')) ~ '(vile-apartmani|vile i apartmani|apartman|vila|smještaj|smjestaj|noćenj|nocenj|hostel|hotel)'
+    into v_stay from public.businesses b where b.id = new.business_id;
+  v_unit := case when coalesce(v_stay, false) then btrim(coalesce(new.service_name, '')) else null end;
+
+  select r.id into v_conflict
+    from public.reservations r
+   where r.business_id = new.business_id
+     and r.id <> new.id
+     and not public.poslo_status_frees_slot(r.status)
+     and (v_unit is null or btrim(coalesce(r.service_name, '')) = v_unit)
+     and public.poslo_parse_start(r.reservation_date) is not null
+     and public.poslo_parse_start(r.reservation_date) < v_end
+     and public.poslo_parse_start(r.reservation_date) + make_interval(mins => public.poslo_duration_minutes(r.duration_minutes)) > v_start
+   limit 1;
+
+  if v_conflict is not null then
+    raise exception using errcode = '23P01', message = 'POSLO_SLOT_TAKEN', detail = v_conflict::text;
+  end if;
+  return new;
+end;
+$fn$;
+
+revoke all on function public.poslo_reservation_guard() from public, anon, authenticated;
+
+drop trigger if exists poslo_reservation_guard on public.reservations;
+create trigger poslo_reservation_guard
+  before insert or update of reservation_date, duration_minutes, service_name on public.reservations
+  for each row execute function public.poslo_reservation_guard();
+
+commit;

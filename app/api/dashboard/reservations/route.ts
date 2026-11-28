@@ -105,6 +105,8 @@ export async function PATCH(request: NextRequest) {
     let query = admin.from('reservations').update(update).eq('id', id).eq('business_id', businessId);
     query = current.status === null ? query.is('status', null) : query.eq('status', current.status);
     const { data: updated, error } = await query.select(reservationFields).maybeSingle();
+    // Baza (trigger poslo_reservation_guard) odbija novi termin koji se preklapa, i kod istovremenih promjena.
+    if (error?.code === '23P01') return NextResponse.json({ error: 'Termin se preklapa s drugom rezervacijom.' }, { status: 409 });
     if (error) throw error;
     if (!updated) {
       return NextResponse.json({ error: 'Rezervacija je u međuvremenu promijenjena. Osvježite prikaz.' }, { status: 409 });
