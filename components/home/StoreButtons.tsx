@@ -2,7 +2,7 @@
 
 import { useT } from '../site/LangProvider';
 
-// Dugmad za aplikacije na web stranici. Dok aplikacije nisu javno u trgovinama, posivljena su i ne vode nigdje.
+// Dugmad za aplikacije na web stranici (i u pregledniku na mobitelu; u instaliranoj aplikaciji skrivena). Dok aplikacije nisu javno u trgovinama, posivljena su i ne vode nigdje.
 // Namjerno nisu službene Google/Apple značke (one se ne smiju mijenjati ni posivljivati); kad aplikacije izađu, stavljamo prave.
 const TEXT = {
   bs: { soon: 'Uskoro na', aria: 'Aplikacija uskoro stiže' },
@@ -30,7 +30,7 @@ export default function StoreButtons({ className = '', align = 'start', light = 
     { name: 'App Store', mark: <StoreMark /> },
   ];
   return (
-    <div role="group" aria-label={t.aria} className={`web-only flex flex-wrap gap-3 ${align === 'center' ? 'justify-center' : 'justify-center lg:justify-start'} ${className}`}>
+    <div role="group" aria-label={t.aria} className={`store-badges flex flex-wrap gap-3 ${align === 'center' ? 'justify-center' : 'justify-center lg:justify-start'} ${className}`}>
       {stores.map((s) => (
         <div
           key={s.name}

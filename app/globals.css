@@ -311,6 +311,8 @@ html.app-ui .web-only { display: none !important; }
 .store-only { display: none; }
 html.app-mode .store-only { display: block; }
 html.app-mode .store-hidden { display: none !important; }
+/* Dugmad "Uskoro na Google Play / App Store": vide se na webu i u pregledniku na mobitelu, ali ne u instaliranoj aplikaciji. */
+html.app-mode .store-badges { display: none !important; }
 html.app-ui { -webkit-tap-highlight-color: transparent; }
 html.app-ui body { -webkit-user-select: none; user-select: none; overscroll-behavior-x: none; }
 html.app-ui input, html.app-ui textarea, html.app-ui select, html.app-ui [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
