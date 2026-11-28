@@ -121,7 +121,7 @@ export default function CatalogBrowser({
   const soonCards = soon.length > 0 && (
     <div className="mt-10">
       <h3 className="mb-4 text-sm font-bold uppercase tracking-wider text-slate-500">{t.soonTitle}</h3>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
         {soon.map((cat) => {
           const ct = categoryText(cat, lang);
           return (
