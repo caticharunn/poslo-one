@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import Icon from '../../components/Icon';
+import PartnerLogo from '../../components/PartnerLogo';
+import type { CatalogBusiness } from '../../utils/catalogData';
 import { useLang } from '../../components/site/LangProvider';
 import { statusText } from '../../utils/bookingText';
 import { statusKind } from '../../utils/reservationFlow';
@@ -45,6 +47,8 @@ const TEXT = {
     cancelled: 'Termin je otkazan.',
     error: 'Nešto nije u redu. Pokušajte ponovo.',
     at: 'u',
+    suggest: 'Možda te zanima',
+    book: 'Zakaži →',
   },
   en: {
     title: 'Bookings',
@@ -64,6 +68,8 @@ const TEXT = {
     cancelled: 'The booking is cancelled.',
     error: 'Something went wrong. Please try again.',
     at: 'at',
+    suggest: 'You might like',
+    book: 'Book →',
   },
 };
 
@@ -93,6 +99,39 @@ const TONE: Record<string, string> = {
   rescheduling: 'bg-violet-500/15 text-violet-300',
   completed: 'bg-white/10 text-slate-300',
 };
+
+// Prazni termini: nekoliko firmi iz kataloga, da ekran ne bude prazan (podaci su ionako javni).
+function Suggestions({ title, book }: { title: string; book: string }) {
+  const [list, setList] = useState<CatalogBusiness[]>([]);
+  useEffect(() => {
+    const cached = readQuick<CatalogBusiness[]>('catalog', 24 * 60 * 60_000);
+    if (cached?.length) return setList(cached.slice(0, 4));
+    let stop = false;
+    fetch('/api/catalog')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (!stop && j?.businesses) setList(j.businesses.slice(0, 4)); })
+      .catch(() => {});
+    return () => { stop = true; };
+  }, []);
+  if (!list.length) return null;
+  return (
+    <div className="mx-auto mt-12 max-w-3xl text-left">
+      <p className="mb-3 text-sm font-bold text-slate-300">{title}</p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {list.map((b) => (
+          <Link key={b.slug} href={`/katalog/${b.slug}`} className="app-press flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-gray-900/50 p-3 transition hover:border-blue-500/40">
+            <PartnerLogo slug={b.slug} name={b.name} src={b.logo_url} className="h-11 w-11" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-bold text-white">{b.name}</span>
+              <span className="block truncate text-xs text-slate-400">{b.city}</span>
+            </span>
+            <span className="text-xs font-semibold text-blue-300">{book}</span>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function TerminiPage() {
   const { lang } = useLang();
@@ -173,11 +212,11 @@ export default function TerminiPage() {
 
   return (
     <main className="min-h-screen bg-[#030712] px-4 pb-10 pt-24 text-white">
-      <div className="mx-auto max-w-xl">
+      <div className="mx-auto max-w-xl lg:max-w-5xl">
         <h1 className="web-only mb-4 text-2xl font-black">{t.title}</h1>
 
         {/* Kartice kao u aplikacijama: aktivni / prošli */}
-        <div className="-mx-4 mb-4 grid grid-cols-2 border-b border-white/[0.07]">
+        <div className="-mx-4 mb-4 grid grid-cols-2 border-b border-white/[0.07] lg:mx-0 lg:mb-6 lg:max-w-md">
           {(['active', 'past'] as const).map((k) => (
             <button
               key={k}
@@ -203,7 +242,7 @@ export default function TerminiPage() {
             <Link href="/nalog?next=/termini" className="mt-5 inline-flex rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold">{t.login}</Link>
           </div>
         ) : items === null ? (
-          <div className="space-y-3">
+          <div className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0">
             {[0, 1, 2].map((i) => <div key={i} className="h-28 animate-pulse rounded-3xl bg-white/[0.04]" />)}
           </div>
         ) : shown.length === 0 ? (
@@ -211,9 +250,10 @@ export default function TerminiPage() {
             <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-blue-500/10 text-blue-300"><Icon name="calendar" className="h-8 w-8" /></span>
             <p className="mt-4 font-semibold text-slate-300">{tab === 'active' ? t.noActive : t.noPast}</p>
             <Link href="/" className="mt-5 inline-flex rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold">{t.find}</Link>
+            {tab === 'active' && <Suggestions title={t.suggest} book={t.book} />}
           </div>
         ) : (
-          <ul className="space-y-3">
+          <ul className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0">
             {shown.map((b) => {
               const kind = statusKind(b.status);
               return (

@@ -99,6 +99,13 @@ export default function AppChrome() {
     return () => window.removeEventListener('keydown', onKey);
   }, [sheet]);
 
+  // Široki ekran (Windows/Mac aplikacija): bočni meni umjesto donje trake (CSS klasa has-rail na <html>).
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('has-rail', !lockedOut);
+    return () => root.classList.remove('has-rail');
+  }, [lockedOut]);
+
   const isRoot = ROOT_TABS.includes(pathname);
   const goBack = () => (window.history.length > 1 ? router.back() : router.push('/'));
 
@@ -131,10 +138,10 @@ export default function AppChrome() {
   return (
     <div className="app-only">
       {/* Zaglavlje */}
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-white/[0.06] bg-[#030712]/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+      <header className="app-header fixed inset-x-0 top-0 z-50 border-b border-white/[0.06] bg-[#030712]/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
         <div className="flex h-14 items-center gap-2 px-3">
           {isRoot ? (
-            <Link href="/" onClick={toTopIfHere('/')} className="flex items-center gap-2 pl-1">
+            <Link href="/" onClick={toTopIfHere('/')} className="app-header-brand flex items-center gap-2 pl-1">
               <Image src="/poslo.one.png" alt="" width={30} height={30} className="h-[30px] w-[30px]" priority />
               <span className="text-[17px] font-extrabold tracking-tight text-white">POSLO ONE</span>
             </Link>
@@ -143,8 +150,10 @@ export default function AppChrome() {
               <button onClick={goBack} aria-label={t.back} className="flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/5">
                 <Icon name="back" className="h-6 w-6" />
               </button>
-              <Image src="/poslo.one.png" alt="" width={26} height={26} className="h-[26px] w-[26px]" priority />
-              <span className="text-[16px] font-extrabold tracking-tight text-white">POSLO ONE</span>
+              <span className="app-header-brand flex items-center gap-2">
+                <Image src="/poslo.one.png" alt="" width={26} height={26} className="h-[26px] w-[26px]" priority />
+                <span className="text-[16px] font-extrabold tracking-tight text-white">POSLO ONE</span>
+              </span>
             </>
           )}
 
@@ -159,10 +168,10 @@ export default function AppChrome() {
       {!lockedOut && (
       <>
       {/* Prostor da donja traka ne prekrije kraj stranice */}
-      <div aria-hidden className="h-[calc(4.5rem+env(safe-area-inset-bottom))]" />
+      <div aria-hidden className="app-tabbar-space h-[calc(4.5rem+env(safe-area-inset-bottom))]" />
 
       {/* Donja traka */}
-      <nav aria-label="Aplikacija" className="fixed inset-x-0 bottom-0 z-50 border-t border-white/[0.07] bg-[#060a16]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
+      <nav aria-label="Aplikacija" className="app-tabbar fixed inset-x-0 bottom-0 z-50 border-t border-white/[0.07] bg-[#060a16]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
         <div className="grid h-16 grid-cols-4">
           {tabs.map((tab) => {
             const inner = (
@@ -182,12 +191,52 @@ export default function AppChrome() {
           })}
         </div>
       </nav>
+
+      {/* Bočni meni za široki ekran: sve stavke odjednom, bez menija "Više" */}
+      <aside aria-label="Meni" className="app-rail fixed inset-y-0 left-0 z-50 w-64 flex-col border-r border-white/[0.07] bg-[#060a16] px-3 pb-4 pt-[calc(0.75rem+env(safe-area-inset-top))]">
+        <Link href="/" onClick={toTopIfHere('/')} className="mb-5 flex items-center gap-2.5 px-3 py-2">
+          <Image src="/poslo.one.png" alt="" width={32} height={32} className="h-8 w-8" />
+          <span className="text-[18px] font-extrabold tracking-tight text-white">POSLO ONE</span>
+        </Link>
+        <nav className="space-y-1">
+          {[...tabs.filter((tab) => tab.href), ...(notOwner ? [] : [{ key: 'panel', href: '/dashboard', label: t.panel, icon: 'dashboard' as IconName, active: false }])].map((tab) => (
+            <Link
+              key={tab.key}
+              href={tab.href as string}
+              onClick={toTopIfHere(tab.href as string)}
+              aria-current={tab.active ? 'page' : undefined}
+              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-semibold transition-colors ${tab.active ? 'bg-blue-500/15 text-white' : 'text-slate-300 hover:bg-white/[0.05] hover:text-white'}`}
+            >
+              <Icon name={tab.icon} className={`h-5 w-5 ${tab.active ? 'text-blue-300' : 'text-slate-400'}`} />
+              {tab.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="my-4 border-t border-white/[0.07]" />
+        <nav className="space-y-0.5">
+          {links.filter((l) => l.href !== '/dashboard').map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              aria-current={pathname === l.href ? 'page' : undefined}
+              className={`${l.storeHidden ? 'store-hidden' : ''} flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors ${pathname === l.href ? 'bg-white/[0.06] text-white' : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'}`}
+            >
+              <Icon name={l.icon} className="h-4 w-4" />
+              {l.label}
+            </Link>
+          ))}
+          <button onClick={() => openContact()} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm text-slate-400 transition-colors hover:bg-white/[0.04] hover:text-white">
+            <Icon name="mail" className="h-4 w-4" />
+            {t.contact}
+          </button>
+        </nav>
+      </aside>
       </>
       )}
 
       {/* Meni "Više" odozdo */}
       {sheet && !lockedOut && (
-        <div className="fixed inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40" role="dialog" aria-modal="true" aria-label={t.more}>
+        <div className="app-more fixed inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40" role="dialog" aria-modal="true" aria-label={t.more}>
           <button aria-label={t.close} onClick={() => setSheet(false)} className={`${closing ? 'app-fade-out' : 'app-fade'} absolute inset-0 bg-black/60 backdrop-blur-sm`} />
           <div className={`${closing ? 'app-sheet-out' : 'app-sheet'} absolute inset-x-0 bottom-0 max-h-[calc(100%-0.75rem)] overflow-y-auto overscroll-contain rounded-t-[28px] border-t border-white/10 bg-[#0a0f1e] px-4 pb-4 pt-3`}>
             <div className="mb-3 flex items-center justify-between pl-2">
