@@ -16,15 +16,29 @@ set local lock_timeout = '5s';
 -- 0) Sigurnosna kopija prije izmjene (Free plan nema automatskih backupa). Nije dostupna preko API-ja (anon/authenticated nemaju pristup).
 create schema if not exists backup;
 revoke all on schema backup from public, anon, authenticated;
-create table if not exists backup.reservations_20261129 as table public.reservations;
-create table if not exists backup.businesses_20261129 as table public.businesses;
-create table if not exists backup.services_20261129 as table public.services;
-create table if not exists backup.profiles_20261129 as table public.profiles;
+create table backup.reservations_20261129 as table public.reservations;
+create table backup.businesses_20261129 as table public.businesses;
+create table backup.services_20261129 as table public.services;
+create table backup.profiles_20261129 as table public.profiles;
 revoke all on all tables in schema backup from public, anon, authenticated;
 alter table backup.reservations_20261129 enable row level security;
 alter table backup.businesses_20261129 enable row level security;
 alter table backup.services_20261129 enable row level security;
 alter table backup.profiles_20261129 enable row level security;
+-- Kopija mora biti NOVA i identična trenutnim podacima; inače se cijela migracija poništava.
+-- (create table bez "if not exists": ako kopija s tim imenom već postoji, migracija staje i ništa se ne primijeni.)
+do $chk$
+begin
+  if (select count(*) from backup.reservations_20261129) <> (select count(*) from public.reservations)
+     or (select md5(coalesce(string_agg(t::text, '|' order by id), '')) from backup.reservations_20261129 t)
+        <> (select md5(coalesce(string_agg(t::text, '|' order by id), '')) from public.reservations t)
+     or (select count(*) from backup.businesses_20261129) <> (select count(*) from public.businesses)
+     or (select count(*) from backup.services_20261129) <> (select count(*) from public.services)
+     or (select count(*) from backup.profiles_20261129) <> (select count(*) from public.profiles) then
+    raise exception 'ZAUSTAVLJENO: sigurnosna kopija nije identična produkcijskim podacima';
+  end if;
+end;
+$chk$;
 
 -- 1) Pomoćne funkcije (iste odluke kao statusKind / durationOf u aplikaciji)
 create or replace function public.poslo_status_frees_slot(p_status text)
