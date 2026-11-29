@@ -9,7 +9,8 @@
 --  * mijenjaju se SAMO customer_name / customer_phone / customer_email i SAMO u redovima s tim user_id
 --
 -- Sigurnost: ako usklađivanje ne uspije, izmjena profila i prijava i dalje prolaze; user_id se upisuje u
--- poslo_contact_sync_failures i ponovo usklađuje (poslo_retry_contact_sync, poziva ga cron).
+-- poslo_contact_sync_failures i ponovo usklađuje (poslo_retry_contact_sync, poziva ga cron); cron usput pronađe i
+-- uskladi svaku rezervaciju koja se razlikuje od profila, i kad neuspjeh nije evidentiran.
 -- Zaštita od dvostrukih rezervacija (poslo_reservation_guard) se NE mijenja: izmjena samo kontakta ne pomjera termin.
 -- Povrat: 20261129_contact_sync_rollback.sql (+ opcionalno 20261129_contact_sync_restore.sql za stare vrijednosti).
 
@@ -91,6 +92,8 @@ declare
   v_user uuid;
   v_done integer := 0;
 begin
+  -- a) Korisnici s evidentiranim neuspjehom. Red se briše SAMO kad usklađivanje uspije (unutar iste
+  --    podtransakcije); ako ponovo ne uspije, red ostaje s većim brojem pokušaja i ide na kraj reda čekanja.
   for v_user in select f.user_id from public.poslo_contact_sync_failures f order by f.failed_at limit 500 loop
     begin
       perform public.poslo_sync_customer_contact(v_user);
@@ -99,6 +102,29 @@ begin
       update public.poslo_contact_sync_failures
          set attempts = attempts + 1, last_error = left(sqlerrm, 500), failed_at = now()
        where user_id = v_user;
+    end;
+  end loop;
+
+  -- b) Sigurnosna mreža: korisnici čije se rezervacije razlikuju od profila, i kad neuspjeh nije ni evidentiran.
+  for v_user in
+    select distinct r.user_id
+      from public.reservations r
+      join auth.users u on u.id = r.user_id
+     where r.customer_name  is distinct from coalesce(public.poslo_contact_name(u.raw_user_meta_data), r.customer_name)
+        or r.customer_phone is distinct from coalesce(left(nullif(btrim(u.raw_user_meta_data->>'phone'), ''), 40), r.customer_phone)
+        or r.customer_email is distinct from coalesce(case when u.email_confirmed_at is not null then nullif(btrim(u.email), '') end, r.customer_email)
+     limit 500
+  loop
+    begin
+      perform public.poslo_sync_customer_contact(v_user);
+      v_done := v_done + 1;
+    exception when others then
+      insert into public.poslo_contact_sync_failures (user_id, last_error)
+      values (v_user, left(sqlerrm, 500))
+      on conflict (user_id) do update
+        set attempts = public.poslo_contact_sync_failures.attempts + 1,
+            last_error = excluded.last_error,
+            failed_at = now();
     end;
   end loop;
   return v_done;
@@ -170,14 +196,14 @@ begin
     raise exception 'ZAUSTAVLJENO: promijenio se broj rezervacija';
   end if;
 
+  -- Poređenje KOMPLETNIH redova (sve kolone, i one koje bi se ikad dodale), osim tri kontakt kolone.
   select count(*) into v_bad
     from public.reservations r
-    join backup.reservations_contact_20261129 b on b.id = r.id
-   where (r.user_id, r.business_id, r.service_name, r.reservation_date, r.status, r.created_at, r.price,
-          r.duration_minutes, r.reminder_sent_at, r.review_requested_at, r.rebook_sent_at)
+    full join backup.reservations_contact_20261129 b on b.id = r.id
+   where r.id is null or b.id is null
+      or (to_jsonb(r) - 'customer_name' - 'customer_phone' - 'customer_email')
          is distinct from
-         (b.user_id, b.business_id, b.service_name, b.reservation_date, b.status, b.created_at, b.price,
-          b.duration_minutes, b.reminder_sent_at, b.review_requested_at, b.rebook_sent_at);
+         (to_jsonb(b) - 'customer_name' - 'customer_phone' - 'customer_email');
   if v_bad > 0 then
     raise exception 'ZAUSTAVLJENO: % rezervacija ima izmjenu izvan kontakt podataka', v_bad;
   end if;
