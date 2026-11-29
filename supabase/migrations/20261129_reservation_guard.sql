@@ -20,6 +20,11 @@ create table if not exists backup.reservations_20261129 as table public.reservat
 create table if not exists backup.businesses_20261129 as table public.businesses;
 create table if not exists backup.services_20261129 as table public.services;
 create table if not exists backup.profiles_20261129 as table public.profiles;
+revoke all on all tables in schema backup from public, anon, authenticated;
+alter table backup.reservations_20261129 enable row level security;
+alter table backup.businesses_20261129 enable row level security;
+alter table backup.services_20261129 enable row level security;
+alter table backup.profiles_20261129 enable row level security;
 
 -- 1) Pomoćne funkcije (iste odluke kao statusKind / durationOf u aplikaciji)
 create or replace function public.poslo_status_frees_slot(p_status text)
