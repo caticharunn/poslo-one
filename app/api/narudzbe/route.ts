@@ -213,6 +213,10 @@ export async function POST(request: NextRequest) {
         ]).select();
 
         if (insertResult.error) {
+            // Baza (trigger poslo_reservation_guard) odbija preklapanje i kod istovremenih zahtjeva.
+            if (insertResult.error.code === '23P01') {
+                return NextResponse.json({ success: false, error: stayPlan ? 'Odabrani datumi su upravo zauzeti. Odaberite druge datume.' : 'Odabrani termin je upravo zauzet. Odaberite drugo vrijeme.' }, { status: 409 });
+            }
             console.error("Greska pri upisu u Supabase:", insertResult.error);
             return NextResponse.json({ success: false, error: insertResult.error.message }, { status: 500 });
         }
