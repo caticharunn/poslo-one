@@ -16,6 +16,7 @@ import { CHECK_OUT_TIME, checkInTime, isStayCategory, nightsBetween, occupiedNig
 import { BOOKING_TEXT, statusText } from '../utils/bookingText';
 import { useLang } from './site/LangProvider';
 import { statusKind } from '../utils/reservationFlow';
+import { isValidName, isValidPhone, normalizePhone, profileContact } from '../utils/customerContact';
 
 // "Moji termini" na stranici firme: samo aktivni termini ove firme koji još nisu prošli.
 function isUpcomingActive(res: { status?: string; reservation_date: string; duration_minutes?: number; check_out?: string }) {
@@ -159,7 +160,8 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
   const t = BOOKING_TEXT[lang];
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
-  const [clientEmail, setClientEmail] = useState('');
+  // Kontakt iz profila prijavljenog korisnika (jedini izvor istine). null = još se provjerava prijava.
+  const [account, setAccount] = useState<{ name: string; phone: string; email: string } | null | false>(null);
   const [loading, setLoading] = useState(false);
 
   // Dok se podaci ne ucitaju iz baze, stranica prikazuje skeleton (nema "stare verzije")
@@ -303,21 +305,26 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
       .finally(() => setDataLoaded(true));
 
     supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session) return;
-      setClientEmail(session.user.email || '');
-      setClientName((current) => session.user.user_metadata?.full_name || current);
+      if (!session) {
+        setAccount(false);
+        return;
+      }
+      const contact = profileContact(session.user);
+      setAccount(contact);
+      setClientName((current) => contact.name || current);
+      setClientPhone((current) => contact.phone || current);
       const response = await fetch('/api/customer/reservations', {
         headers: { Authorization: `Bearer ${session.access_token}` },
       });
       if (!response.ok) return;
       const result = await response.json();
       setMyReservations(result.reservations || []);
+      // Profil bez telefona: ponudi broj iz zadnje rezervacije (korisnik ga samo potvrdi; sprema se u profil).
+      const lastPhone = (result.reservations || []).map((r: { customer_phone?: string }) => r.customer_phone).find((v: unknown) => isValidPhone(v));
+      if (!contact.phone && lastPhone) setClientPhone((current) => current || String(lastPhone));
     });
     supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) {
-        setClientName((current) => user.user_metadata?.full_name || current);
-        setClientEmail(user.email || '');
-      }
+      if (user) setAccount(profileContact(user));
     });
   }, []);
 
@@ -344,7 +351,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
 
   const handleBooking = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedPackage || !resDate || (isStay ? !checkOut : !resTime) || !clientPhone) {
+    if (!selectedPackage || !resDate || (isStay ? !checkOut : !resTime)) {
       alert(isStay ? t.alertMissingStay : t.alertMissing);
       return;
     }
@@ -363,25 +370,38 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
           date: resDate,
           time: resTime,
           checkOut,
-          name: clientName,
-          phone: clientPhone,
         }));
         router.push(`/nalog?next=${encodeURIComponent(`/katalog/${slug}`)}`);
         return;
       }
-      const customerName = session.user.user_metadata?.full_name || clientName.trim();
-      if (!customerName || !session.user.email) {
+      // Podaci se uzimaju iz profila. Ako nešto nedostaje, korisnik to dopuni ovdje i to se sprema u PROFIL (ne u rezervaciju).
+      let contact = profileContact(session.user);
+      const fill: Record<string, string> = {};
+      if (!isValidName(contact.name)) {
+        if (!isValidName(clientName)) { alert(t.badName); return; }
+        fill.poslo_name = clientName.trim();
+      }
+      if (!isValidPhone(contact.phone)) {
+        if (!isValidPhone(clientPhone)) { alert(t.badPhone); return; }
+        fill.phone = normalizePhone(clientPhone);
+      }
+      if (Object.keys(fill).length) {
+        const { data: saved, error: saveError } = await supabase.auth.updateUser({ data: fill });
+        if (saveError || !saved.user) { alert(t.profileSaveError); return; }
+        contact = profileContact(saved.user);
+        setAccount(contact);
+      }
+      if (!contact.email) {
         alert(t.alertName);
         return;
       }
+      const customerName = contact.name;
+      const { data: { session: fresh } } = await supabase.auth.getSession();
       const response = await fetch('/api/narudzbe', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(fresh || session).access_token}` },
         body: JSON.stringify({
           business_slug: BUSINESS_SLUG,
-          customer_name: customerName,
-          customer_phone: clientPhone,
-          customer_email: session.user.email,
           service_name: selectedPackage.name,
           service_id: selectedPackage.serviceId,
           price: priceNum,
@@ -399,8 +419,8 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
       const newReservation: Reservation = {
         id: result.data && result.data[0] ? result.data[0].id : Date.now(),
         customer_name: customerName,
-        customer_phone: clientPhone,
-        customer_email: session.user.email,
+        customer_phone: contact.phone,
+        customer_email: contact.email,
         service_name: selectedPackage.name,
         price: priceNum,
         reservation_date: formattedDateTime,
@@ -422,7 +442,6 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
       setCheckOut('');
       setClientName('');
       setClientPhone('');
-      setClientEmail('');
     } catch (err: any) {
       alert(t.bookingError + err.message);
     } finally {
@@ -838,80 +857,97 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
             )}
           </div>
 
+          {/* Pregled i potvrda: kontakt se uzima iz profila, korisnik ništa ne upisuje ponovo */}
           <div className="space-y-4">
             <div className="flex items-center gap-3">
               <span className="w-8 h-8 rounded-full bg-blue-600 text-white font-black text-sm flex items-center justify-center shadow-lg shadow-blue-600/30">3</span>
-              <h2 className="text-xl font-bold text-white">{t.step3}</h2>
+              <h2 className="text-xl font-bold text-white">{t.reviewTitle}</h2>
             </div>
 
-            <div className="bg-[#0b0f19] border border-white/10 p-6 rounded-3xl space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">{t.fullName}</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder={t.fullNamePh}
-                    value={clientName}
-                    onChange={e => setClientName(e.target.value)}
-                    className="w-full bg-[#030712] border border-white/10 rounded-2xl px-4 py-3.5 text-sm text-white focus:outline-none focus:border-blue-500 transition-all"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">{t.phone}</label>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="061 123 456"
-                    value={clientPhone}
-                    onChange={e => setClientPhone(e.target.value)}
-                    className="w-full bg-[#030712] border border-white/10 rounded-2xl px-4 py-3.5 text-sm text-white focus:outline-none focus:border-blue-500 transition-all"
-                  />
-                </div>
-              </div>
-
+            <div className="bg-gradient-to-br from-blue-900/25 via-[#0b0f19] to-[#0b0f19] border border-blue-500/25 rounded-3xl p-6 md:p-8 space-y-6 shadow-2xl">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">{t.email}</label>
-                  <input
-                  type="email"
-                  required
-                  placeholder={t.emailPh}
-                  value={clientEmail}
-                  onChange={e => setClientEmail(e.target.value)}
-                  className="w-full bg-[#030712] border border-white/10 rounded-2xl px-4 py-3.5 text-sm text-white focus:outline-none focus:border-blue-500 transition-all"
-                />
+                <span className="text-xs font-bold text-blue-400 uppercase tracking-widest block mb-1">{t.summary}</span>
+                <p className="text-base font-extrabold text-white">
+                  {selectedPackage
+                    ? isStay
+                      ? `${selectedPackage.name}${resDate && checkOut ? ` — ${t.nights(nightsBetween(resDate, checkOut))}` : ''}`
+                      : `${selectedPackage.name} — ${selectedPackage.price === 'Na upit' ? t.priceOnRequest : selectedPackage.price} (${selectedPackage.duration})`
+                    : isStay ? t.noUnit : t.noPackage}
+                </p>
+                <p className="text-xs text-gray-400 mt-1">
+                  {isStay
+                    ? resDate && checkOut
+                      ? `${t.checkIn}: ${formatToBalkanDate(resDate)} (${t.checkInFrom} ${stayCheckInAt}) · ${t.checkOut}: ${formatToBalkanDate(checkOut)} (${t.checkOutUntil} ${CHECK_OUT_TIME})`
+                      : t.pickDates
+                    : resDate && resTime ? `${t.appointment}: ${formatToBalkanDate(resDate)} ${t.at} ${resTime}h` : t.pickDateTime}
+                </p>
               </div>
-            </div>
-          </div>
 
-          <div className="bg-gradient-to-r from-blue-900/30 via-[#0b0f19] to-blue-900/30 border border-blue-500/30 p-6 md:p-8 rounded-3xl flex flex-col md:flex-row items-center justify-between gap-6 shadow-2xl">
-            <div>
-              <span className="text-xs font-bold text-blue-400 uppercase tracking-widest block mb-1">
-                {t.summary}
-              </span>
-              <p className="text-base font-extrabold text-white">
-                {selectedPackage
-                  ? isStay
-                    ? `${selectedPackage.name}${resDate && checkOut ? ` — ${t.nights(nightsBetween(resDate, checkOut))}` : ''}`
-                    : `${selectedPackage.name} — ${selectedPackage.price === 'Na upit' ? t.priceOnRequest : selectedPackage.price} (${selectedPackage.duration})`
-                  : isStay ? t.noUnit : t.noPackage}
-              </p>
-              <p className="text-xs text-gray-400 mt-1">
-                {isStay
-                  ? resDate && checkOut
-                    ? `${t.checkIn}: ${formatToBalkanDate(resDate)} (${t.checkInFrom} ${stayCheckInAt}) · ${t.checkOut}: ${formatToBalkanDate(checkOut)} (${t.checkOutUntil} ${CHECK_OUT_TIME})`
-                    : t.pickDates
-                  : resDate && resTime ? `${t.appointment}: ${formatToBalkanDate(resDate)} ${t.at} ${resTime}h` : t.pickDateTime}
-              </p>
-            </div>
+              <div className="border-t border-white/10 pt-5">
+                {account === false ? (
+                  <p className="text-sm text-gray-300">{t.loginHint}</p>
+                ) : account ? (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-bold uppercase tracking-wider text-gray-400">{t.yourDetails}</span>
+                      <Link href="/profil" className="text-xs font-semibold text-blue-300 hover:text-blue-200">{t.editProfile}</Link>
+                    </div>
+                    <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
+                      {[
+                        { k: t.namePlain, v: account.name, ok: isValidName(account.name) },
+                        { k: t.phonePlain, v: account.phone, ok: isValidPhone(account.phone) },
+                        { k: t.emailPlain, v: account.email, ok: Boolean(account.email) },
+                      ].map((row) => (
+                        <div key={row.k} className="min-w-0 rounded-2xl bg-[#030712]/70 border border-white/5 px-4 py-3">
+                          <dt className="text-[11px] text-gray-500">{row.k}</dt>
+                          <dd className={`truncate font-semibold ${row.ok ? 'text-white' : 'text-amber-300'}`}>{row.ok ? row.v : '—'}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    {(!isValidName(account.name) || !isValidPhone(account.phone)) ? (
+                      <div className="rounded-2xl border border-amber-400/25 bg-amber-400/[0.06] p-4 space-y-3">
+                        <p className="text-sm font-bold text-amber-200">{t.completeProfile}</p>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          {!isValidName(account.name) && (
+                            <input
+                              type="text"
+                              autoComplete="name"
+                              placeholder={t.fullNamePh}
+                              value={clientName}
+                              onChange={(e) => setClientName(e.target.value)}
+                              className="w-full bg-[#030712] border border-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-blue-500"
+                            />
+                          )}
+                          {!isValidPhone(account.phone) && (
+                            <input
+                              type="tel"
+                              autoComplete="tel"
+                              placeholder="061 123 456"
+                              value={clientPhone}
+                              onChange={(e) => setClientPhone(e.target.value)}
+                              className="w-full bg-[#030712] border border-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-blue-500"
+                            />
+                          )}
+                        </div>
+                        <p className="text-xs text-amber-100/70">{t.completeHint}</p>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-gray-500">{t.fromProfile}</p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="h-16 animate-pulse rounded-2xl bg-white/[0.04]" />
+                )}
+              </div>
 
-            <button
-              type="submit"
-              disabled={loading || !selectedPackage || !resDate || (isStay ? !checkOut : !resTime)}
-              className="w-full md:w-auto px-8 py-4 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:hover:bg-blue-600 text-white font-extrabold text-sm rounded-2xl transition-all shadow-xl shadow-blue-600/30 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap uppercase tracking-wider"
-            >
-              {loading ? t.saving : isStay ? t.confirmStay : t.confirmBooking}
-            </button>
+              <button
+                type="submit"
+                disabled={loading || !selectedPackage || !resDate || (isStay ? !checkOut : !resTime)}
+                className="w-full px-8 py-4 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:hover:bg-blue-600 text-white font-extrabold text-sm rounded-2xl transition-all shadow-xl shadow-blue-600/30 flex items-center justify-center gap-2 cursor-pointer uppercase tracking-wider"
+              >
+                {loading ? t.saving : account === false ? t.loginToConfirm : isStay ? t.confirmStay : t.confirmBooking}
+              </button>
+            </div>
           </div>
 
         </form>

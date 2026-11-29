@@ -8,6 +8,7 @@ import PasswordInput from '../../components/PasswordInput';
 import { useLang } from '../../components/site/LangProvider';
 import { authErrorText } from '../../utils/authErrors';
 import { statusText } from '../../utils/bookingText';
+import { contactName } from '../../utils/customerContact';
 
 const TEXT = {
   bs: {
@@ -163,7 +164,7 @@ export default function CustomerAuthPage() {
           email: email.trim(),
           password,
           options: {
-            data: { full_name: name.trim(), ...(newsOptIn ? { news_opt_in: true } : {}) },
+            data: { full_name: name.trim(), poslo_name: name.trim(), ...(newsOptIn ? { news_opt_in: true } : {}) },
             // Link za potvrdu e-maila vraća na ovu stranicu (i na termin koji je klijent zakazivao).
             emailRedirectTo: (() => {
               const u = new URL('/nalog', window.location.origin);
@@ -268,7 +269,7 @@ export default function CustomerAuthPage() {
 
   // ---------- PRIJAVLJEN: nalog i termini ----------
   if (user) {
-    const displayName = (user.user_metadata?.full_name as string | undefined) || user.email;
+    const displayName = contactName(user.user_metadata) || user.email;
     const key = nowKey();
     const upcoming = reservations.filter((r) => splitDate(r.reservation_date).sortKey >= key);
     const past = reservations.filter((r) => splitDate(r.reservation_date).sortKey < key).reverse();

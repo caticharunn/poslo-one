@@ -83,7 +83,16 @@ export async function GET(request: NextRequest) {
       console.error('Poziv na ponovni termin nije obrađen:', e);
       rebook = { rebookError: true };
     }
-    return NextResponse.json({ success: true, ...summary, ...rebook });
+    // Kontakt klijenata: ponovo uskladi rezervacije korisnika kod kojih automatsko usklađivanje nije uspjelo.
+    let contactResync: number | null = null;
+    try {
+      const { data, error } = await admin.rpc('poslo_retry_contact_sync');
+      if (error) throw error;
+      contactResync = typeof data === 'number' ? data : null;
+    } catch (e) {
+      console.error('Ponovno usklađivanje kontakta nije uspjelo:', e);
+    }
+    return NextResponse.json({ success: true, ...summary, ...rebook, contactResync });
   } catch (error) {
     console.error('Cron rezervacija nije uspio:', error);
     return NextResponse.json({ error: 'Obrada nije uspjela.' }, { status: 500 });
