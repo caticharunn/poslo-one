@@ -8,6 +8,7 @@ import { createClient, type User } from '@supabase/supabase-js';
 import Icon, { type IconName } from '../../components/Icon';
 import { useLang, useT } from '../../components/site/LangProvider';
 import { authErrorText } from '../../utils/authErrors';
+import { contactName, contactPhone, isValidName, isValidPhone, normalizePhone } from '../../utils/customerContact';
 
 // Moj profil (klijenti i vlasnici): podaci, e-mail, lozinka, jezik, brisanje računa, odjava.
 
@@ -22,7 +23,7 @@ const TEXT = {
     edit: 'Uredi profil', editSub: 'Ime i broj telefona', name: 'Ime i prezime', phone: 'Broj telefona',
     email: 'E-mail', emailSub: 'Promjena e-mail adrese', newEmail: 'Novi e-mail',
     password: 'Lozinka', passwordSub: 'Promjena lozinke', newPassword: 'Nova lozinka', repeat: 'Ponovi lozinku',
-    save: 'Spremi', saving: 'Spremam...', saved: 'Spremljeno.',
+    save: 'Spremi', saving: 'Spremam...', saved: 'Spremljeno.', badName: 'Unesite ime i prezime.', badPhone: 'Unesite ispravan broj telefona.',
     emailSent: 'Poslali smo link na novi e-mail. Promjena važi kad kliknete na njega.',
     short: 'Lozinka mora imati najmanje 6 znakova.', mismatch: 'Lozinke se ne poklapaju.',
     myBookings: 'Moji termini', panel: 'Moj panel', panelSub: 'Upravljanje firmom',
@@ -39,7 +40,7 @@ const TEXT = {
     edit: 'Edit profile', editSub: 'Name and phone number', name: 'Full name', phone: 'Phone number',
     email: 'Email', emailSub: 'Change email address', newEmail: 'New email',
     password: 'Password', passwordSub: 'Change password', newPassword: 'New password', repeat: 'Repeat password',
-    save: 'Save', saving: 'Saving...', saved: 'Saved.',
+    save: 'Save', saving: 'Saving...', saved: 'Saved.', badName: 'Enter your full name.', badPhone: 'Enter a valid phone number.',
     emailSent: 'We sent a link to the new email. The change applies once you click it.',
     short: 'Password must have at least 6 characters.', mismatch: 'Passwords do not match.',
     myBookings: 'My bookings', panel: 'My panel', panelSub: 'Manage your business',
@@ -168,8 +169,8 @@ export default function ProfilPage() {
       }
       setUser(session.user);
       setToken(session.access_token);
-      setName(String(session.user.user_metadata?.full_name || session.user.user_metadata?.name || ''));
-      setPhone(String(session.user.user_metadata?.phone || ''));
+      setName(contactName(session.user.user_metadata));
+      setPhone(contactPhone(session.user.user_metadata));
       const kept = readKeep<{ uid: string; stats: Stats }>('profile-stats');
       if (kept && kept.uid !== session.user.id) {
         writeKeep('profile-stats', null);
@@ -194,7 +195,11 @@ export default function ProfilPage() {
   const saveProfile = async (e: FormEvent) => {
     e.preventDefault();
     setBusy('edit');
-    const { data, error } = await supabase.auth.updateUser({ data: { full_name: name.trim(), phone: phone.trim() } });
+    // Ime ide u poslo_name: Google prijava pri svakom ulasku prepiše full_name, a poslo_name ne dira.
+    // Rezervacije se usklađuju automatski u bazi (trigger na auth.users), po user_id.
+    if (!isValidName(name)) { setBusy(''); return setNote({ tone: 'err', text: t.badName, at: 'edit' }); }
+    if (phone.trim() && !isValidPhone(phone)) { setBusy(''); return setNote({ tone: 'err', text: t.badPhone, at: 'edit' }); }
+    const { data, error } = await supabase.auth.updateUser({ data: { poslo_name: name.trim(), full_name: name.trim(), phone: normalizePhone(phone) } });
     setBusy('');
     if (error) return setNote({ tone: 'err', text: authErrorText(error, lang, t.failed), at: 'edit' });
     if (data.user) setUser(data.user);

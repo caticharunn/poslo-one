@@ -10,6 +10,7 @@ import { CHECK_OUT_TIME, isStayCategory, nightsOf, planStay } from '../../../uti
 import { retryFetch } from '../../../utils/supabaseRetryFetch';
 import { isDemoBlocked, DEMO_BLOCK_MESSAGE } from '../../../utils/demoAccount';
 import { sendNativeToUsers } from '../../../utils/fcm';
+import { isValidName, isValidPhone, normalizePhone, profileContact } from '../../../utils/customerContact';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || 'missing-service-role-key';
@@ -147,13 +148,31 @@ export async function POST(request: NextRequest) {
                 ? durationValue
                 : 120;
 
-        const clientName = body.customer_name || body.clientName || body.name || authData.user.user_metadata?.full_name || '';
-        const clientPhone = body.customer_phone || body.clientPhone || body.phone || '';
-        const clientEmail = authData.user.email || '';
+        // Kontakt se uzima ISKLJUČIVO iz profila prijavljenog korisnika (user_id iz tokena), ne iz onoga što pošalje preglednik.
+        // Prijelaz: stara otvorena stranica još šalje ime/telefon; ako ih profil nema, prvo se spreme u profil pa koriste.
+        const profile = profileContact(authData.user);
+        const sentName = String(body.customer_name || body.clientName || body.name || '').trim().slice(0, 160);
+        const sentPhone = normalizePhone(body.customer_phone || body.clientPhone || body.phone || '');
+        const fill: Record<string, string> = {};
+        if (!isValidName(profile.name) && isValidName(sentName)) fill.poslo_name = sentName;
+        if (!isValidPhone(profile.phone) && isValidPhone(sentPhone)) fill.phone = sentPhone;
+        if (Object.keys(fill).length) {
+            const { data: saved, error: saveError } = await supabase.auth.admin.updateUserById(authData.user.id, {
+                user_metadata: { ...(authData.user.user_metadata || {}), ...fill },
+            });
+            if (saveError || !saved?.user) {
+                console.error('Profil nije dopunjen:', saveError);
+                return NextResponse.json({ success: false, error: 'Podaci profila nisu sačuvani. Pokušajte ponovo.' }, { status: 500 });
+            }
+            Object.assign(profile, profileContact(saved.user));
+        }
+        const clientName = profile.name;
+        const clientPhone = profile.phone;
+        const clientEmail = profile.email;
         const h = (v: unknown) => escapeHtml(String(v ?? ''));
 
-        if (!clientName) {
-            return NextResponse.json({ success: false, error: "Ime klijenta je obavezno!" }, { status: 400 });
+        if (!isValidName(clientName) || !isValidPhone(clientPhone)) {
+            return NextResponse.json({ success: false, code: 'PROFILE_INCOMPLETE', error: 'Dopunite ime i broj telefona u profilu prije rezervacije.' }, { status: 400 });
         }
         if (!reservationDate) {
             return NextResponse.json({ success: false, error: "Datum i vrijeme termina su obavezni!" }, { status: 400 });

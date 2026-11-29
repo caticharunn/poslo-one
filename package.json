@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/isolation.test.ts tests/push.test.ts tests/reservationFlow.test.ts tests/servicePrice.test.ts tests/registration.test.ts tests/reservationRules.test.ts tests/clientNotify.test.ts tests/rateLimit.test.ts tests/growthEmails.test.ts tests/marketingContacts.test.ts tests/marketingEmail.test.ts tests/gallery.test.ts tests/stay.test.ts tests/billingAccess.test.ts tests/authErrors.test.ts tests/marketingReminder.test.ts tests/jobs.test.ts tests/demoAccount.test.ts"
+    "test": "node --test tests/isolation.test.ts tests/push.test.ts tests/reservationFlow.test.ts tests/servicePrice.test.ts tests/registration.test.ts tests/reservationRules.test.ts tests/clientNotify.test.ts tests/rateLimit.test.ts tests/growthEmails.test.ts tests/marketingContacts.test.ts tests/marketingEmail.test.ts tests/gallery.test.ts tests/stay.test.ts tests/billingAccess.test.ts tests/authErrors.test.ts tests/marketingReminder.test.ts tests/jobs.test.ts tests/demoAccount.test.ts tests/customerContact.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

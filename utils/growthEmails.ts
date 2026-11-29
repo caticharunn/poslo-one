@@ -9,6 +9,7 @@ const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://poslo.one').repla
 type Row = {
   id?: unknown;
   business_id?: unknown;
+  user_id?: unknown;
   customer_name?: unknown;
   customer_email?: unknown;
   customer_phone?: unknown;
@@ -177,8 +178,9 @@ export async function sendJobReviewRequest(
   }
 }
 
+// Klijent je isti po user_id (nepromjenjiv); kontakt podaci samo za stare zapise bez user_id.
 const customerKey = (r: Row) =>
-  String(r.customer_email || r.customer_phone || r.customer_name || '').trim().toLocaleLowerCase('bs');
+  r.user_id ? `u:${String(r.user_id)}` : String(r.customer_email || r.customer_phone || r.customer_name || '').trim().toLocaleLowerCase('bs');
 
 // '2026-10-28T10:00' -> ms (lokalno vrijeme nije bitno za razmak od nekoliko sedmica)
 const whenMs = (value: unknown) => {
@@ -205,7 +207,7 @@ export async function processRebookReminders(admin: SupabaseClient, now = Date.n
     if (!Number.isFinite(weeks) || weeks < 1 || !b.slug) continue;
     const { data: rows, error: rowsError } = await admin
       .from('reservations')
-      .select('id, business_id, customer_name, customer_email, customer_phone, service_name, reservation_date, status, rebook_sent_at')
+      .select('id, business_id, user_id, customer_name, customer_email, customer_phone, service_name, reservation_date, status, rebook_sent_at')
       .eq('business_id', b.id);
     if (rowsError) throw rowsError;
     const all = rows || [];
