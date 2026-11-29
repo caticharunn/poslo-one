@@ -1,6 +1,6 @@
 -- Zaštita od dvostrukih rezervacija NA NIVOU BAZE (web, Android i iOS idu kroz istu tabelu).
 -- Samo DODAJE: 0) kopiju podataka u šemu backup, 1) pomoćne funkcije, 2) trigger na public.reservations.
--- Postojeći redovi se NE mijenjaju i NE brišu. Trigger provjerava samo NOVE upise i promjenu datuma/trajanja.
+-- Postojeći redovi se NE mijenjaju i NE brišu. Trigger provjerava nove upise i svaku izmjenu koja bi zauzela termin.
 -- Povrat: 20261129_reservation_guard_rollback.sql (briše samo trigger i funkcije; podaci ostaju).
 --
 -- Pravila su ista kao u aplikaciji (utils/reservationFlow.ts findConflict, app/api/narudzbe):
@@ -47,7 +47,11 @@ exception when others then
 end;
 $fn$;
 
--- 2) Trigger: provjera preklapanja pod zaključavanjem po firmi
+-- 2) Trigger: provjera preklapanja pod zaključavanjem po firmi.
+-- Pokreće se na SVAKI insert i SVAKI update (bez liste kolona), pa nijedna promjena ne može zaobići provjeru.
+-- Provjera se preskače samo kad red poslije promjene NE zauzima termin (otkazan/istekao/bez firme), ili kad je update
+-- red koji je i prije zauzimao termin, a firma, datum, trajanje i usluga su isti (npr. potvrda, završetak, podsjetnik).
+-- Sve ostalo se provjerava: novi upis, vraćanje otkazanog/isteklog u aktivan status, promjena firme, datuma, trajanja ili usluge.
 create or replace function public.poslo_reservation_guard()
 returns trigger language plpgsql security definer set search_path = '' as $fn$
 declare
@@ -60,13 +64,22 @@ begin
   if new.business_id is null or public.poslo_status_frees_slot(new.status) then
     return new;
   end if;
+  if tg_op = 'UPDATE'
+     and old.business_id is not null
+     and not public.poslo_status_frees_slot(old.status)
+     and old.business_id is not distinct from new.business_id
+     and old.reservation_date is not distinct from new.reservation_date
+     and old.duration_minutes is not distinct from new.duration_minutes
+     and old.service_name is not distinct from new.service_name then
+    return new; -- red je već zauzimao isti termin; mijenja se npr. samo status ili datum slanja podsjetnika
+  end if;
   v_start := public.poslo_parse_start(new.reservation_date);
   if v_start is null then
     return new; -- neispravan datum odbija već aplikacija; baza ne blokira ništa što ne razumije
   end if;
   v_end := v_start + make_interval(mins => public.poslo_duration_minutes(new.duration_minutes));
 
-  -- Jedan upis po firmi u isto vrijeme; drugi čeka dok prvi ne završi pa vidi njegov red.
+  -- Jedan upis/izmjena po firmi u isto vrijeme; drugi čeka dok prvi ne završi pa vidi njegov red.
   perform pg_advisory_xact_lock(hashtextextended('poslo-reservation:' || new.business_id::text, 0));
 
   select lower(coalesce(b.category, '')) ~ '(vile-apartmani|vile i apartmani|apartman|vila|smještaj|smjestaj|noćenj|nocenj|hostel|hotel)'
@@ -95,7 +108,7 @@ revoke all on function public.poslo_reservation_guard() from public, anon, authe
 
 drop trigger if exists poslo_reservation_guard on public.reservations;
 create trigger poslo_reservation_guard
-  before insert or update of reservation_date, duration_minutes, service_name on public.reservations
+  before insert or update on public.reservations
   for each row execute function public.poslo_reservation_guard();
 
 commit;
