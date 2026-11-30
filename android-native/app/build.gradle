@@ -47,6 +47,9 @@ android {
 dependencies {
     implementation 'androidx.core:core:1.13.1'
     implementation 'androidx.browser:browser:1.8.0'
+    // Google Play upozorenje: activity 1.0.0 (i fragment 1.0.0) stižu preko Firebasea kao stare verzije; ovdje ih dižemo na novije.
+    implementation 'androidx.activity:activity:1.9.3'
+    implementation 'androidx.fragment:fragment:1.8.5'
     implementation platform('com.google.firebase:firebase-bom:33.7.0')
     implementation 'com.google.firebase:firebase-messaging'
 }
