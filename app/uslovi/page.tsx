@@ -49,12 +49,14 @@ export default function TermsPage() {
             <>
               <p>
                 Paketi su opisani na stranici <a className="text-blue-400 hover:text-blue-300" href="/cjenovnik">Cjenovnik</a>.
-                Nova firma dobija 30 dana besplatnog korištenja. Nakon toga paket se plaća mjesečno, unaprijed.
+                Nova firma dobija 30 dana besplatnog korištenja. Nakon toga paket se plaća unaprijed, za 1 mjesec ili za 12
+                mjeseci (godišnje, uz popust). Jednokratna uplata se ne obnavlja automatski; prije isteka šaljemo podsjetnik.
               </p>
               <p>
-                Online plaćanje karticom, Apple Payom i Google Payom obrađuje Dodo Payments, koji je zvanični prodavac (merchant
-                of record) i izdaje račun kupcu. Podatke o kartici ne vidimo i ne čuvamo. Pretplata se automatski obnavlja dok je
-                ne otkažete. Paket se može platiti i uplatnicom na račun naveden na stranici Paket, uz poziv na broj firme.
+                Online plaćanje karticom (bez PayPal naloga) i PayPalom obrađuje PayPal. Podatke o kartici ne vidimo i ne čuvamo.
+                Online se naplaćuje u eurima, u iznosu koji odgovara cijeni u KM. Uz PayPal nalog može se uključiti i automatsko
+                mjesečno plaćanje, koje se obnavlja dok ga ne otkažete. Paket se može platiti i uplatnicom na račun naveden na
+                stranici Paket, uz poziv na broj firme.
               </p>
               <p>
                 Ako paket nije plaćen, zakazivanje preko stranice firme i panel se privremeno zaključavaju. Podaci se ne brišu
@@ -86,7 +88,8 @@ export default function TermsPage() {
           title: '6. Otkazivanje',
           body: (
             <p>
-              Pretplatu možete otkazati u bilo kojem trenutku; vrijedi do kraja plaćenog perioda. Detalji su na stranici{' '}
+              Jednokratna uplata se ne obnavlja sama, pa je ne treba otkazivati. Automatsko mjesečno plaćanje možete otkazati u
+              bilo kojem trenutku; paket vrijedi do kraja plaćenog perioda. Detalji su na stranici{' '}
               <a className="text-blue-400 hover:text-blue-300" href="/povrat-novca">Povrat novca i otkazivanje</a>.
             </p>
           ),
@@ -106,7 +109,7 @@ export default function TermsPage() {
       englishSections={[
         { title: 'Service', body: <p>POSLO ONE (poslo.one) is online booking software (SaaS) for small businesses, operated by Harun Ćatić, Mostar, Bosnia and Herzegovina. Businesses get a booking page and a dashboard; their customers book appointments and send inquiries through that page.</p> },
         { title: 'Accounts', body: <p>Businesses are responsible for the accuracy of their data and for keeping their credentials safe. Appointments are agreements between the customer and the business; POSLO ONE is not a party to them.</p> },
-        { title: 'Plans and billing', body: <p>Plans are listed on the Pricing page. New businesses get a 30-day free trial, after which the plan is billed monthly in advance. Card, Apple Pay and Google Pay payments are processed by Dodo Payments, our merchant of record. Plans can also be paid by bank transfer to the account shown on the Plan page. Subscriptions renew automatically until cancelled. Unpaid plans are paused (no data is deleted) until payment.</p> },
+        { title: 'Plans and billing', body: <p>Plans are listed on the Pricing page. New businesses get a 30-day free trial, after which the plan is paid in advance for 1 month or 12 months (yearly, discounted). One-time payments do not renew automatically; we send a reminder before expiry. Card payments (no PayPal account needed) and PayPal payments are processed by PayPal and charged in EUR. With a PayPal account, automatic monthly billing can be enabled and renews until cancelled. Plans can also be paid by bank transfer to the account shown on the Plan page. Unpaid plans are paused (no data is deleted) until payment.</p> },
         { title: 'Acceptable use', body: <p>Illegal activity, spam, impersonation, unauthorized access attempts and disrupting the service are prohibited and may lead to suspension.</p> },
         { title: 'Liability', body: <p>The service is provided as is. Our total liability is limited to the amount paid by the business in the last three months.</p> },
         { title: 'Contact', body: <p>info@poslo.one · +387 60 30 50 153</p> },

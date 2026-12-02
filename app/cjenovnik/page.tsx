@@ -11,6 +11,7 @@ const TEXT = {
     title: 'Izaberi paket koji odgovara tvom biznisu.',
     lead: 'Započni sa 30 dana besplatnog korištenja, predstavi svoj biznis u katalogu i koristi osnovne funkcije rezervacija. Kada ti zatreba više kontrole, pređi na Pro paket.',
     perMonth: '/ mjesečno',
+    orYear: (km: number, full: number) => `ili ${km} KM godišnje (umjesto ${full} KM, −10%)`,
     starterText: 'Klijenti zakazuju sami, a termini se upisuju odmah. Usluge i cijene postaviš jednom i to je to.',
     starterFeatures: [
       'Tvoja stranica za online zakazivanje',
@@ -35,14 +36,14 @@ const TEXT = {
       '30 dana besplatno',
     ],
     proCta: 'Probaj Pro 30 dana besplatno',
-    trialNote: 'Prvih 30 dana ne plaćaš ništa i ne treba ti kartica. Nakon toga plaćaš mjesečno, a otkazati možeš bilo kada.',
+    trialNote: 'Prvih 30 dana ne plaćaš ništa i ne treba ti kartica. Nakon toga plaćaš unaprijed, mjesečno ili godišnje uz 10% popusta. Nema automatske naplate.',
     moreTitle: 'Potrebno ti je više?',
     moreText: 'POSLO ONE se može dodatno prilagoditi potrebama tvog biznisa. Po dogovoru možemo povezati dodatne kanale komunikacije, automatizacije, AI asistenta, Instagram, kalendar i druge poslovne alate.',
     moreNote: 'Dodatne funkcije nisu uključene u osnovne pakete i dogovaraju se zasebno prema potrebama biznisa.',
     compareTitle: 'Detaljna uporedba paketa',
     feature: 'Mogućnost',
     rows: [
-      ['Cijena', '15 KM / mj', '50 KM / mj'],
+      ['Cijena', '15 KM / mj ili 149 KM / god', '50 KM / mj ili 495 KM / god'],
       ['Firma vidljiva na poslo.one', '✓', '✓'],
       ['Rezervacije i kalendar', '✓', '✓'],
       ['Vlastiti dashboard', '—', '✓'],
@@ -52,7 +53,7 @@ const TEXT = {
       ['AI odgovaranje klijentima', '—', 'Dodatna opcija'],
       ['Dodatne integracije', '—', 'Po dogovoru'],
     ],
-    paymentNote: 'Prvih 30 dana je besplatno za oba paketa. Nakon toga se naplaćuje odabrani paket, karticom ili uplatnicom. Bez skrivenih troškova, otkazivanje bilo kada.',
+    paymentNote: 'Prvih 30 dana je besplatno za oba paketa. Nakon toga plaćaš karticom (Visa, Mastercard – PayPal nalog nije potreban), PayPalom ili uplatnicom. Bez skrivenih troškova i bez automatske naplate.',
   },
   en: {
     back: 'Back to home',
@@ -60,6 +61,7 @@ const TEXT = {
     title: 'Choose the plan that fits your business.',
     lead: 'Start with 30 days free, list your business in the catalog and use the core booking features. When you need more control, switch to Pro.',
     perMonth: '/ month',
+    orYear: (km: number, full: number) => `or ${km} KM per year (instead of ${full} KM, −10%)`,
     starterText: 'Clients book on their own and bookings are confirmed instantly. Set up your services and prices once and you are done.',
     starterFeatures: [
       'Your own online booking page',
@@ -84,14 +86,14 @@ const TEXT = {
       '30 days free',
     ],
     proCta: 'Try Pro free for 30 days',
-    trialNote: "You pay nothing for the first 30 days and don't need a card. After that you pay monthly and can cancel at any time.",
+    trialNote: "You pay nothing for the first 30 days and don't need a card. After that you pay in advance, monthly or yearly with a 10% discount. No automatic charges.",
     moreTitle: 'Need more?',
     moreText: 'POSLO ONE can be tailored further to your business. By arrangement, we can connect extra communication channels, automations, an AI assistant, Instagram, your calendar and other business tools.',
     moreNote: 'Extra features are not included in the basic plans and are arranged separately, based on what your business needs.',
     compareTitle: 'Detailed plan comparison',
     feature: 'Feature',
     rows: [
-      ['Price', '15 KM / mo', '50 KM / mo'],
+      ['Price', '15 KM / mo or 149 KM / yr', '50 KM / mo or 495 KM / yr'],
       ['Business listed on poslo.one', '✓', '✓'],
       ['Bookings and calendar', '✓', '✓'],
       ['Your own dashboard', '—', '✓'],
@@ -101,7 +103,7 @@ const TEXT = {
       ['AI replies to clients', '—', 'Add-on'],
       ['Extra integrations', '—', 'By arrangement'],
     ],
-    paymentNote: 'The first 30 days are free on both plans. After that, the chosen plan is billed by card or bank transfer. No hidden costs, cancel anytime.',
+    paymentNote: 'The first 30 days are free on both plans. After that you pay by card (Visa, Mastercard – no PayPal account needed), PayPal or bank transfer. No hidden costs and no automatic charges.',
   },
 };
 
@@ -152,6 +154,7 @@ export default function CjenovnikPage() {
                   <span className="text-4xl font-extrabold text-white sm:text-5xl">15 KM</span>
                   <span className="text-slate-400">{t.perMonth}</span>
                 </div>
+                <p className="-mt-4 mb-6 text-sm font-medium text-emerald-300">{t.orYear(149, 165)}</p>
                 <p className="mb-8 text-sm text-slate-300">{t.starterText}</p>
                 <ul className="mb-8 space-y-4 text-sm text-slate-300">
                   {t.starterFeatures.map((f) => <Check key={f}>{f}</Check>)}
@@ -176,6 +179,7 @@ export default function CjenovnikPage() {
                   <span className="text-4xl font-extrabold text-white sm:text-5xl">50 KM</span>
                   <span className="text-slate-400">{t.perMonth}</span>
                 </div>
+                <p className="-mt-4 mb-6 text-sm font-medium text-emerald-300">{t.orYear(495, 550)}</p>
                 <p className="mb-8 text-sm text-slate-300">{t.proText}</p>
                 <ul className="mb-8 space-y-4 text-sm text-slate-200">
                   {t.proFeatures.map((f) => <Check key={f}>{f}</Check>)}

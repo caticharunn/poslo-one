@@ -41,3 +41,19 @@ jobs:
           echo "HTTP $status"
           cat marketing.txt; echo
           [ "$status" = "200" ]
+      - name: Pozovi /api/cron/billing (uplate i podsjetnici za paket; odvojeno)
+        if: always()
+        continue-on-error: true
+        env:
+          CRON_URL: ${{ secrets.CRON_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_URL" ] || [ -z "$CRON_SECRET" ]; then echo "CRON_URL/CRON_SECRET nisu postavljeni; preskačem."; exit 0; fi
+          case "$CRON_URL" in http://*|https://*) ;; *) CRON_URL="https://$CRON_URL" ;; esac
+          CRON_URL="${CRON_URL/#http:\/\//https://}"
+          CRON_URL="${CRON_URL%/}"
+          status=$(curl --silent --show-error --max-time 70 --output billing.txt --write-out '%{http_code}' \
+            -H "Authorization: Bearer $CRON_SECRET" "$CRON_URL/api/cron/billing") || { echo "curl nije uspio"; exit 1; }
+          echo "HTTP $status"
+          cat billing.txt; echo
+          [ "$status" = "200" ]

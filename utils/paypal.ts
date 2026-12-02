@@ -1,19 +1,21 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { PRICES } from './billingPrices';
+import { accessUntilMs, type BillingRow } from './billingAccess';
 
 // PayPal pretplate za pakete Starter i Pro.
 // Način rada: PAYPAL_MODE=live koristi PAYPAL_CLIENT_ID/SECRET; inače sandbox (PAYPAL_SANDBOX_*).
 // Proizvod, planovi i webhook se prave jednom, automatski, i pamte u tabeli billing_config.
 
-export type PaidPlan = 'starter' | 'pro';
+export type { PaidPlan } from './billingPrices';
+import type { PaidPlan } from './billingPrices';
 export type PaypalMode = 'sandbox' | 'live';
 
 export const PLAN_PRICES: Record<PaidPlan, { eur: string; km: number; name: string }> = {
-  starter: { eur: '7.90', km: 15, name: 'POSLO ONE Starter' },
-  pro: { eur: '25.90', km: 50, name: 'POSLO ONE Pro' },
+  starter: { eur: PRICES.starter.month.eur, km: PRICES.starter.month.km, name: 'POSLO ONE Starter' },
+  pro: { eur: PRICES.pro.month.eur, km: PRICES.pro.month.km, name: 'POSLO ONE Pro' },
 };
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://poslo.one').replace(/\/$/, '');
-const TRIAL_DAYS = 30;
 
 export function paypalMode(): PaypalMode {
   return process.env.PAYPAL_MODE === 'live' ? 'live' : 'sandbox';
@@ -54,7 +56,7 @@ async function accessToken(mode: PaypalMode): Promise<string> {
   return json.access_token;
 }
 
-export async function paypalApi<T = Record<string, unknown>>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function paypalApi<T = Record<string, unknown>>(path: string, init: { method?: string; body?: unknown; requestId?: string } = {}): Promise<T> {
   const mode = paypalMode();
   const token = await accessToken(mode);
   const response = await fetch(`${apiBase(mode)}${path}`, {
@@ -63,6 +65,8 @@ export async function paypalApi<T = Record<string, unknown>>(path: string, init:
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
       Prefer: 'return=representation',
+      // Isti requestId = PayPal ne ponavlja radnju (npr. dvostruka naplata pri ponovnom pokušaju).
+      ...(init.requestId ? { 'PayPal-Request-Id': init.requestId } : {}),
     },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
     cache: 'no-store',
@@ -165,11 +169,11 @@ export async function planForPaypalPlanId(admin: SupabaseClient, planId: string)
   return null;
 }
 
-// Nova pretplata: naplata počinje tek kad istekne 30 dana od registracije firme.
-export async function createPaypalSubscription(admin: SupabaseClient, businessId: string, plan: PaidPlan, createdAt: string | null) {
+// Nova pretplata: naplata počinje tek kad istekne besplatni ili već plaćeni period.
+export async function createPaypalSubscription(admin: SupabaseClient, businessId: string, plan: PaidPlan, row: BillingRow) {
   const { plans } = await ensurePaypalSetup(admin);
-  const trialEnd = createdAt ? Date.parse(createdAt) + TRIAL_DAYS * 86400000 : 0;
-  const startTime = trialEnd > Date.now() + 3600_000 ? new Date(trialEnd).toISOString() : undefined;
+  const until = accessUntilMs(row);
+  const startTime = Number.isFinite(until) && until > Date.now() + 3600_000 ? new Date(until).toISOString() : undefined;
   const sub = await paypalApi<{ id: string; links?: { rel: string; href: string }[] }>('/v1/billing/subscriptions', {
     method: 'POST',
     body: {
@@ -219,7 +223,11 @@ export async function syncPaypalSubscription(admin: SupabaseClient, subscription
   const status = STATUS_MAP[sub.status] || sub.status.toLowerCase();
 
   console.log('PayPal pretplata', sub.id, sub.status, 'firma', businessId);
-  const { data: current } = await admin.from('businesses').select('paypal_subscription_id, billing_status').eq('id', businessId).maybeSingle();
+  const { data: current } = await admin.from('businesses').select('paypal_subscription_id, billing_status, billing_provider').eq('id', businessId).maybeSingle();
+  // Firma koja je platila unaprijed: otkazana/neaktivna stara pretplata ne smije pokvariti plaćeni period.
+  if (current?.billing_provider === 'paypal_once' && status !== 'active') {
+    return { businessId, plan, status, paypalStatus: sub.status, ignored: true };
+  }
   // Pretplata koja još nije ni odobrena ne mijenja ništa.
   if (status === 'pending' && sub.status === 'APPROVAL_PENDING' && current?.paypal_subscription_id !== sub.id) {
     return { businessId, plan, status, paypalStatus: sub.status, ignored: true };
@@ -233,6 +241,7 @@ export async function syncPaypalSubscription(admin: SupabaseClient, subscription
   const update: Record<string, unknown> = { paypal_subscription_id: sub.id, billing_status: status };
   if (status === 'active') {
     update.plan = plan;
+    update.billing_provider = 'paypal';
     if (next) update.plan_until = new Date(Date.parse(next) + 2 * 86400000).toISOString();
   }
   const { error } = await admin.from('businesses').update(update).eq('id', businessId);

@@ -12,10 +12,14 @@ export async function POST(request: NextRequest) {
   const plan = body?.plan === 'starter' || body?.plan === 'pro' ? (body.plan as PaidPlan) : null;
   if (!plan) return NextResponse.json({ error: 'Izaberite paket.' }, { status: 400 });
   try {
-    const { data: business } = await admin.from('businesses').select('created_at, billing_status').eq('id', businessId).maybeSingle();
-    const { subscriptionId, approveUrl } = await createPaypalSubscription(admin, businessId, plan, business?.created_at ?? null);
+    const { data: business } = await admin.from('businesses').select('created_at, billing_status, billing_provider, plan_until').eq('id', businessId).maybeSingle();
+    if (business?.billing_provider === 'free') return NextResponse.json({ error: 'Vaša firma ima besplatan pristup.' }, { status: 409 });
+    const { subscriptionId, approveUrl } = await createPaypalSubscription(admin, businessId, plan, business ?? {});
     // Broj pretplate se pamti odmah, da se uplata može potvrditi i ako PayPal ne vrati korisnika nazad.
-    if (business?.billing_status !== 'active') {
+    // Plaćeni period (jednokratna uplata) ostaje netaknut; broj pretplate se pamti, a status mijenja tek potvrda.
+    if (business?.billing_status === 'paid') {
+      await admin.from('businesses').update({ paypal_subscription_id: subscriptionId }).eq('id', businessId);
+    } else if (business?.billing_status !== 'active') {
       await admin.from('businesses').update({ paypal_subscription_id: subscriptionId, billing_status: 'pending' }).eq('id', businessId);
     }
     return NextResponse.json({ url: approveUrl });
