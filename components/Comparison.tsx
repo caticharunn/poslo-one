@@ -15,7 +15,7 @@ const ITEMS_EN: AdvantageItem[] = [
   { title: "Everything from your phone", desc: "Manage bookings from your phone, and add POSLO ONE to your home screen like an app." },
   { title: "Ready in a few minutes", desc: "Enter your services, prices and hours, and your page is ready. No computer skills needed." },
   { title: "Your data is protected", desc: "Every business's data is kept separate. Only you see your bookings and clients." },
-  { title: "Clear pricing", desc: "Starter 15 KM, Pro 50 KM per month. The first 30 days are free on both plans." },
+  { title: "Clear pricing", desc: "Starter 15 KM, Pro 50 KM per month, or 149 / 495 KM per year (−10%). The first 30 days are free on both plans." },
 ];
 
 const ITEMS_BS: AdvantageItem[] = [
@@ -41,7 +41,7 @@ const ITEMS_BS: AdvantageItem[] = [
   },
   {
     title: "Jasna cijena",
-    desc: "Starter 15 KM, Pro 50 KM mjesečno. Prvih 30 dana besplatno za oba paketa.",
+    desc: "Starter 15 KM, Pro 50 KM mjesečno, ili 149 / 495 KM godišnje (−10%). Prvih 30 dana besplatno za oba paketa.",
   },
 ];
 

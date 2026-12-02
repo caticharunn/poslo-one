@@ -14,7 +14,7 @@ const FAQS_EN = [
   },
   {
     q: "How much does it cost?",
-    a: "Starter is 15 KM and Pro is 50 KM per month. The first 30 days are free on both plans, and you can cancel anytime.",
+    a: "Starter is 15 KM and Pro is 50 KM per month, or 149 KM / 495 KM per year (10% off). The first 30 days are free on both plans. You pay in advance by card (no PayPal account needed), PayPal or bank transfer, with no automatic charges.",
   },
   {
     q: "What do I get with the Pro plan?",
@@ -45,7 +45,7 @@ const FAQS_BS = [
   },
   {
     q: "Koliko košta?",
-    a: "Starter je 15 KM, a Pro 50 KM mjesečno. Prvih 30 dana je besplatno za oba paketa, a otkazati možeš bilo kada.",
+    a: "Starter je 15 KM, a Pro 50 KM mjesečno, ili 149 KM / 495 KM godišnje (10% popusta). Prvih 30 dana je besplatno za oba paketa. Plaćaš unaprijed karticom (PayPal nalog nije potreban), PayPalom ili uplatnicom, bez automatske naplate.",
   },
   {
     q: "Šta dobijam sa Pro paketom?",

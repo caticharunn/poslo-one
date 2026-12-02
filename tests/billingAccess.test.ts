@@ -6,10 +6,13 @@ import crypto from 'node:crypto';
 
 const now = Date.parse('2026-12-01T12:00:00Z');
 
-test('stare firme ne moraju odmah plaćati', () => {
+test('stare firme ne moraju plaćati; nove tek kad istekne besplatni period', () => {
   assert.equal(requiresPaymentSetup({ created_at: '2026-11-21T10:00:00Z' }, true, now), false);
-  assert.equal(requiresPaymentSetup({ created_at: '2026-11-25T10:00:00Z' }, true, now), true);
-  assert.equal(requiresPaymentSetup({ created_at: '2026-11-25T10:00:00Z' }, false, now), false);
+  // u besplatnih 30 dana: ne mora
+  assert.equal(requiresPaymentSetup({ created_at: '2026-11-25T10:00:00Z' }, true, now), false);
+  // nakon 30 dana: mora
+  assert.equal(requiresPaymentSetup({ created_at: '2026-11-25T10:00:00Z' }, true, Date.parse('2026-12-26T12:00:00Z')), true);
+  assert.equal(requiresPaymentSetup({ created_at: '2026-11-25T10:00:00Z' }, false, Date.parse('2026-12-26T12:00:00Z')), false);
 });
 
 test('pristup: aktivna, uplatnica, otkazana do kraja perioda', () => {
