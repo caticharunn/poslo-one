@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { checkRateLimit, clientIp } from '../../../utils/rateLimit';
 import { Resend } from 'resend';
 import { createClient } from '@supabase/supabase-js';
@@ -43,47 +43,44 @@ Poruka: ${message || 'Nema poruke'}`;
 
     const telegramUrl = `https://api.telegram.org/bot${token}/sendMessage`;
 
-    const telegramResponse = await fetch(telegramUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text: telegramMessage,
-      }),
-    });
+    const started = Date.now();
+    const hasEmail = typeof email === 'string' && email.trim() !== '';
 
-    const telegramData = await telegramResponse.json();
-
-    if (!telegramData.ok) {
-      console.error('Telegram API Error Response:', telegramData);
-
-      return NextResponse.json(
-        {
-          success: false,
-          error: `Telegram Error: ${
-            telegramData.description || 'Nepoznata greška'
-          }`,
-        },
-        { status: 500 }
-      );
-    }
+    // Telegram (s rokom od 8 s) i spremanje kontakta idu istovremeno, ne jedno za drugim.
+    const telegramTask = (async () => {
+      const telegramResponse = await fetch(telegramUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: chatId, text: telegramMessage }),
+        signal: AbortSignal.timeout(8000),
+      });
+      const telegramData = await telegramResponse.json();
+      if (!telegramData.ok) throw new Error(telegramData.description || 'Nepoznata greška');
+    })();
 
     // Upit ulazi u marketing kontakte (osnov: sam poslao upit). Greška ovdje ne smije srušiti formu.
-    try {
+    const leadTask = (async () => {
       const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
       const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
       if (sbUrl && sbKey && email) {
         const admin = createClient(sbUrl, sbKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: retryFetch } });
         await captureLead(admin, { email, name, phone, message, pkg: selectedPackage });
       }
-    } catch (e) {
-      console.error('Marketing: upit nije spremljen', e);
-    }
+    })();
 
-    // 2. Slanje emaila potvrde klijentu - SAMO ako je unio email
-    if (typeof email === 'string' && email.trim() !== '') {
+    const [telegramResult, leadResult] = await Promise.allSettled([telegramTask, leadTask]);
+    if (leadResult.status === 'rejected') console.error('Marketing: upit nije spremljen', leadResult.reason);
+    if (telegramResult.status === 'rejected') {
+      console.error('Telegram nije uspio:', telegramResult.reason);
+      // Bez Telegrama i bez e-maila upit bi se izgubio: tada javljamo grešku da korisnik pokuša ponovo.
+      if (!hasEmail) {
+        return NextResponse.json({ success: false, error: 'Slanje trenutno nije uspjelo. Pokušajte ponovo.' }, { status: 502 });
+      }
+    }
+    console.log('send-lead: odgovor za', Date.now() - started, 'ms');
+
+    // 2. E-mail potvrde (klijentu i nama) šalje se nakon odgovora, da korisnik ne čeka.
+    if (hasEmail) after(async () => {
       try {
         const emailResult = await resend.emails.send({
           from: 'POSLO ONE <info@poslo.one>',
@@ -129,19 +126,11 @@ Poruka: ${message || 'Nema poruke'}`;
           `,
         });
 
-        console.log('Resend Email Success:', emailResult);
+        console.log('Resend Email Success:', emailResult.data?.id ?? emailResult.error);
       } catch (emailError: any) {
         console.error('Greška pri slanju emaila:', emailError);
-
-        return NextResponse.json(
-          {
-            success: false,
-            error: `Greška pri slanju emaila: ${emailError.message}`,
-          },
-          { status: 500 }
-        );
       }
-    }
+    });
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
