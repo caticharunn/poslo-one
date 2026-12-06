@@ -158,7 +158,7 @@ export default function MasterLayout({ children }: { children: React.ReactNode }
       {menuOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setMenuOpen(false)} />
-          <aside className="absolute left-0 top-0 flex h-full w-[min(19rem,calc(100vw-2rem))] flex-col justify-between overflow-y-auto border-r pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] border-white/[0.06] bg-gray-900 shadow-2xl">
+          <aside className="absolute left-0 top-0 flex h-full w-[min(19rem,calc(100vw-2rem))] flex-col justify-between overflow-y-auto overscroll-none border-r ios-top-pad pb-[env(safe-area-inset-bottom)] border-white/[0.06] bg-gray-900 shadow-2xl">
             <div>
               <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] p-5">
                 {brand}
@@ -179,7 +179,7 @@ export default function MasterLayout({ children }: { children: React.ReactNode }
           className="pointer-events-none absolute inset-x-0 top-0 h-96"
           style={{ background: "radial-gradient(60% 100% at 70% 0%, color-mix(in srgb, var(--color-blue-500) 14%, transparent), transparent)" }}
         />
-        <header className="relative z-10 flex h-[calc(4rem+env(safe-area-inset-top))] shrink-0 items-center pt-[env(safe-area-inset-top)] gap-3 border-b border-white/[0.06] bg-gray-900/60 px-3 backdrop-blur-md sm:px-4 md:px-8">
+        <header className="ios-top-header relative z-10 flex shrink-0 items-center gap-3 border-b border-white/[0.06] bg-gray-900 px-3 sm:px-4 md:px-8">
           <button onClick={() => setMenuOpen(true)} aria-label="Otvori navigaciju" className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-300 hover:bg-white/5 md:hidden">
             <Icon name="menu" className="h-5 w-5" />
           </button>

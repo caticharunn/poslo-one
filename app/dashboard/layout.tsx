@@ -78,6 +78,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return () => window.removeEventListener(MODE_EVENT, on);
   }, []);
   const drawerRef = useRef<HTMLElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const drawerScrollRef = useRef<HTMLDivElement>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   // Novi meni: uska traka s ikonama (računar), grupa "Firma", pretraga i meni profila.
   const [collapsed, setCollapsed] = useState(false);
@@ -120,6 +122,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return () => { alive = false; };
   }, []);
   const dragX = useSwipeMenu(mobileMenuOpen, setMobileMenuOpen, drawerRef);
+  // Otvoren mobilni meni stoji miran: povlačenje gore-dolje ne pomjera ni meni ni stranicu iza njega.
+  // Lista se pomjera samo kad stvarno ima više stavki nego što stane (npr. otvorena "Firma").
+  useEffect(() => {
+    const el = overlayRef.current;
+    if (!el || !mobileMenuOpen) return;
+    let sy = 0;
+    const onStart = (e: TouchEvent) => { sy = e.touches[0]?.clientY ?? 0; };
+    const onMove = (e: TouchEvent) => {
+      const sc = drawerScrollRef.current;
+      const inList = sc && sc.contains(e.target as Node);
+      if (!inList || sc.scrollHeight <= sc.clientHeight + 1) { e.preventDefault(); return; }
+      const dy = (e.touches[0]?.clientY ?? 0) - sy;
+      const atTop = sc.scrollTop <= 0, atEnd = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1;
+      if ((dy > 0 && atTop) || (dy < 0 && atEnd)) e.preventDefault();
+    };
+    el.addEventListener("touchstart", onStart, { passive: true });
+    el.addEventListener("touchmove", onMove, { passive: false });
+    return () => { el.removeEventListener("touchstart", onStart); el.removeEventListener("touchmove", onMove); };
+  }, [mobileMenuOpen]);
 
   // Dok je meni otvoren, stranica ispod se ne pomjera.
   useEffect(() => {
@@ -493,7 +514,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </aside>
 
       {/* MOBILNI MENI: otvara se dugmetom ili povlačenjem prsta udesno, zatvara povlačenjem ulijevo */}
-      <div className={`fixed inset-0 z-50 md:hidden ${mobileMenuOpen || dragX !== null ? "" : "pointer-events-none"}`} aria-hidden={!mobileMenuOpen}>
+      <div ref={overlayRef} className={`fixed inset-0 z-50 overscroll-none md:hidden ${mobileMenuOpen || dragX !== null ? "" : "pointer-events-none"}`} aria-hidden={!mobileMenuOpen}>
         <div
           className="absolute inset-0 bg-black/70 backdrop-blur-sm"
           style={{
@@ -513,9 +534,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           aria-label="Meni"
           inert={!mobileMenuOpen && dragX === null}
         >
-          <div className="flex h-full flex-col p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <div className="ios-top-drawer flex h-full flex-col p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {brand(false, () => setMobileMenuOpen(false))}
-            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-2">{navContent(false)}</div>
+            <div ref={drawerScrollRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-none pb-2">{navContent(false)}</div>
             <div className="pb-2"><InstallButton mobileOnly={false} alwaysBs /></div>
             {profileMenu(false, true)}
           </div>
@@ -544,7 +565,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           />
         </div>
 
-        <header className="relative z-10 flex h-[calc(4rem+env(safe-area-inset-top))] shrink-0 items-center pt-[env(safe-area-inset-top)] justify-between border-b border-white/[0.06] bg-gray-900 px-3 sm:px-4 md:px-8">
+        <header className="ios-top-header relative z-10 flex shrink-0 items-center justify-between border-b border-white/[0.06] bg-gray-900 px-3 sm:px-4 md:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               onClick={() => setMobileMenuOpen(true)}
@@ -569,7 +590,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         </header>
 
-        <main className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4 md:p-8">
+        <main className={`relative min-h-0 min-w-0 flex-1 overflow-x-hidden overscroll-none p-3 ${mobileMenuOpen ? "overflow-y-hidden" : "overflow-y-auto"} sm:p-4 md:p-8`}>
           <BusinessContext.Provider value={ctx}>
             <div key={`${pathname}:${prefsVersion}`} className="page-in">{children}</div>
           </BusinessContext.Provider>
