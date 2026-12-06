@@ -11,7 +11,8 @@ const API = 'https://api.lemonsqueezy.com/v1';
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://poslo.one').replace(/\/$/, '');
 const apiKey = () => process.env.LEMONSQUEEZY_API_KEY?.trim() || '';
 
-export const lemonConfigured = () => apiKey().length > 0;
+// Lemon Squeezy je isključen (plaćanje ide preko PayPala), pa se nikad ne nudi.
+export const lemonConfigured = () => false && apiKey().length > 0;
 
 type JsonApi<T = Record<string, unknown>> = { data: T; meta?: Record<string, unknown> };
 
