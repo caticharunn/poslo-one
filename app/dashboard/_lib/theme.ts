@@ -77,9 +77,21 @@ const hsl = (h: number, s: number, l: number) => `hsl(${h.toFixed(0)} ${s.toFixe
  * postavljanjem ovih varijabli na wrapper cijeli dashboard (i stare stranice
  * koje koriste "blue-*" klase) automatski dobiju odabranu boju.
  */
-export function themeVars(theme: ThemeSettings): Record<string, string> {
+export function themeVars(theme: ThemeSettings, light = false): Record<string, string> {
   const accent = /^#[0-9a-f]{6}$/i.test(theme.accent) ? theme.accent : DEFAULT_THEME.accent;
   const [h, s, l] = hexToHsl(accent);
+  if (light) {
+    // Svijetla tema: površine dolaze iz globals.css, a svijetli tonovi akcenta postaju tamniji da se čitaju na bijelom.
+    return {
+      "--color-blue-300": hsl(h, s, clamp(l - 12, 22, 46)),
+      "--color-blue-400": hsl(h, s, clamp(l - 8, 24, 50)),
+      "--color-blue-500": accent,
+      "--color-blue-600": hsl(h, s, clamp(l - 7, 8, 100)),
+      "--color-blue-700": hsl(h, s, clamp(l - 15, 6, 100)),
+      "--po-radius": RADII.soft,
+      "--po-pad": PADS.comfortable,
+    };
+  }
   return {
     "--color-blue-300": hsl(h, s, clamp(l + 20, 0, 85)),
     "--color-blue-400": hsl(h, s, clamp(l + 10, 0, 78)),

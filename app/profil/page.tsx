@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type Fo
 import { readKeep, writeKeep } from '../../utils/quickCache';
 import { createClient, type User } from '@supabase/supabase-js';
 import Icon, { type IconName } from '../../components/Icon';
+import ThemeSwitch from '../../components/ThemeSwitch';
 import { useLang, useT } from '../../components/site/LangProvider';
 import { authErrorText } from '../../utils/authErrors';
 import { contactName, contactPhone, isValidName, isValidPhone, normalizePhone } from '../../utils/customerContact';
@@ -354,6 +355,10 @@ export default function ProfilPage() {
                 <button disabled={busy !== ''} className="h-12 w-full rounded-xl bg-blue-600 text-sm font-bold disabled:opacity-50">{busy === 'password' ? t.saving : t.save}</button>
               </form>
             )}
+          </Card>
+
+          <Card>
+            <div className="px-4 py-4"><ThemeSwitch lang={lang} /></div>
           </Card>
 
           <Card>
