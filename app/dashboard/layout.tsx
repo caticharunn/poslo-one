@@ -42,6 +42,7 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
       { href: "/dashboard/services", label: "Usluge, cijene i slike", icon: "tag" },
       { href: "/dashboard/inquiries", label: "Upiti", icon: "bell" },
       { href: "/dashboard/customers", label: "Klijenti", icon: "users" },
+      { href: "/dashboard/recenzije", label: "Recenzije", icon: "star" },
     ],
   },
   {

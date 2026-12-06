@@ -11,6 +11,7 @@ import { retryFetch } from '../../../utils/supabaseRetryFetch';
 import { isDemoBlocked, DEMO_BLOCK_MESSAGE } from '../../../utils/demoAccount';
 import { sendNativeToUsers } from '../../../utils/fcm';
 import { isValidName, isValidPhone, normalizePhone, profileContact } from '../../../utils/customerContact';
+import { normalizeSchedule, slotAllowed } from '../../../utils/schedule';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || 'missing-service-role-key';
@@ -185,6 +186,18 @@ export async function POST(request: NextRequest) {
         if (stayPlan && Array.isArray(business.closed_dates)
             && nightsOf(body.stay.check_in, body.stay.check_out).some((d) => business.closed_dates.includes(d))) {
             return NextResponse.json({ success: false, error: 'Neki od odabranih dana nisu dostupni. Odaberite druge datume.' }, { status: 409 });
+        }
+
+        // Pauze, zaključani sati i radno vrijeme po danima (ne za apartmane). Ako čitanje rasporeda
+        // ne uspije, rezervacija ide kao do sada (bez dodatne provjere), da klijenti nisu blokirani.
+        if (!stayPlan) {
+            const sched = await supabase.from('businesses').select('work_start, work_end, schedule').eq('id', business.id).maybeSingle();
+            if (!sched.error && sched.data) {
+                const row = sched.data as { work_start?: string | null; work_end?: string | null; schedule?: unknown };
+                if (!slotAllowed(datePart, time, durationMinutes, row, normalizeSchedule(row.schedule))) {
+                    return NextResponse.json({ success: false, error: 'Firma u to vrijeme ne prima termine (pauza ili van radnog vremena). Odaberite drugo vrijeme.' }, { status: 409 });
+                }
+            }
         }
 
         const displayDate = formatToBalkanDate(datePart) || datePart;

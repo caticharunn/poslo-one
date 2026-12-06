@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getCover, listServicePhotos } from '../../../utils/gallery';
 import { retryFetch } from '../../../utils/supabaseRetryFetch';
+import { normalizeSchedule } from '../../../utils/schedule';
 
 export async function GET(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -31,9 +32,15 @@ export async function GET(request: NextRequest) {
   if (servicesError) return NextResponse.json({ error: 'Usluge nije moguće učitati.' }, { status: 500 });
 
   // Slike usluga i naslovna slika: dva poziva storageu, paralelno.
-  const [photos, cover] = await Promise.all([listServicePhotos(admin, business.id), getCover(admin, business.id)]);
+  // Raspored (pauze, sati po danima) se čita posebno: ako kolona još ne postoji, stranica radi kao prije.
+  const [photos, cover, sched] = await Promise.all([
+    listServicePhotos(admin, business.id),
+    getCover(admin, business.id),
+    admin.from('businesses').select('schedule').eq('id', business.id).maybeSingle(),
+  ]);
+  const schedule = sched.error ? null : normalizeSchedule((sched.data as { schedule?: unknown } | null)?.schedule);
   return NextResponse.json({
-    business: { ...business, cover_url: cover?.url || '' },
+    business: { ...business, cover_url: cover?.url || '', schedule },
     services: (services || []).map((s) => ({ ...s, photos: (photos[s.id] || []).map((p) => p.url) })),
   });
 }

@@ -17,6 +17,6 @@ export const canEditCatalogData = (plan: unknown, createdAt?: unknown, now = Dat
   normalizePlan(plan) === 'pro' || setupEndsAt(createdAt) > now;
 
 // Polja podataka firme koja Starter ne smije mijenjati.
-export const PRO_ONLY_BUSINESS_FIELDS = ['work_start', 'work_end', 'work_days', 'closed_dates'] as const;
+export const PRO_ONLY_BUSINESS_FIELDS = ['work_start', 'work_end', 'work_days', 'closed_dates', 'schedule'] as const;
 
 export const PLAN_LOCK_MESSAGE = 'Na Starter paketu usluge, cijene i radno vrijeme su zaključani. Pređite na Pro da ih mijenjate.';
