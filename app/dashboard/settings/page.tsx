@@ -351,7 +351,7 @@ export default function SettingsPage() {
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-slate-500">Nema zaključanih dana.</p>
+                <p className="text-xs text-slate-500/70">Nema zaključanih dana.</p>
               )}
             </div>
             <PartDayBlocks schedule={schedule} setSchedule={setSchedule} DateField={DateField} inputClass={inputClass} />

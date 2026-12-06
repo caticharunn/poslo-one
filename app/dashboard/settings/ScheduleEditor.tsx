@@ -250,7 +250,7 @@ export function PartDayBlocks({
           ))}
         </div>
       ) : (
-        <p className="text-xs text-slate-500">Nema zaključanih sati.</p>
+        <p className="text-xs text-slate-500/70">Nema zaključanih sati.</p>
       )}
     </div>
   );

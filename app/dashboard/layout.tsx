@@ -515,7 +515,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <div
       style={themeVars(theme, light) as CSSProperties}
-      className="flex h-dvh w-full min-w-0 overflow-hidden bg-gray-950 text-gray-100"
+      className="dash-ink flex h-dvh w-full min-w-0 overflow-hidden bg-gray-950 text-gray-100"
     >
       {/* DESKTOP SIDEBAR: providan meni koji se sklapa u usku traku s ikonama */}
       <aside className={`glass-side relative z-20 m-3 mr-0 hidden shrink-0 flex-col rounded-[22px] border border-white/[0.07] bg-gray-900/55 p-3 shadow-2xl backdrop-blur-2xl transition-[width] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] md:flex ${collapsed ? "w-[76px]" : "w-72"}`}>
