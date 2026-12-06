@@ -324,7 +324,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {!rail && (
         <>
           <div className="min-w-0 flex-1">
-            <span className="block truncate font-display text-[15px] font-semibold text-white">{businessName}</span>
+            <span className="block truncate text-[15px] font-bold text-white">{businessName}</span>
             <span className="block truncate text-[11.5px] text-gray-400">
               {businessCity || "Panel"} · <span className="font-bold text-blue-300">{business.plan === "starter" ? "STARTER" : "PRO"}</span>
             </span>
@@ -509,7 +509,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             transform: dragX !== null ? `translateX(calc(${dragX}px - 100%))` : mobileMenuOpen ? "translateX(0)" : "translateX(-100%)",
             transition: dragX !== null ? "none" : "transform 320ms cubic-bezier(0.22, 1, 0.36, 1)",
           }}
-          className="absolute left-0 top-0 flex h-full w-[min(20rem,calc(100vw-3rem))] flex-col rounded-r-[26px] border-r border-white/[0.07] bg-gray-900/85 shadow-2xl backdrop-blur-2xl"
+          className="absolute left-0 top-0 flex h-full w-[min(20rem,calc(100vw-3rem))] flex-col rounded-r-[26px] border-r border-white/[0.07] bg-gray-900 shadow-2xl"
           aria-label="Meni"
           inert={!mobileMenuOpen && dragX === null}
         >
@@ -544,7 +544,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           />
         </div>
 
-        <header className="relative z-10 flex h-[calc(4rem+env(safe-area-inset-top))] shrink-0 items-center pt-[env(safe-area-inset-top)] justify-between border-b border-white/[0.06] bg-gray-900/60 px-3 backdrop-blur-md sm:px-4 md:px-8">
+        <header className="relative z-10 flex h-[calc(4rem+env(safe-area-inset-top))] shrink-0 items-center pt-[env(safe-area-inset-top)] justify-between border-b border-white/[0.06] bg-gray-900 px-3 sm:px-4 md:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               onClick={() => setMobileMenuOpen(true)}
@@ -554,7 +554,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             >
               <Icon name="menu" className="h-5 w-5" />
             </button>
-            <h1 className="truncate text-sm font-semibold text-gray-200">{currentTitle}</h1>
+            <h1 className="truncate font-sans text-[15px] font-bold tracking-normal text-gray-100">{currentTitle}</h1>
           </div>
 
           <div className="flex items-center gap-2">
