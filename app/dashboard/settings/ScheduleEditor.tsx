@@ -2,7 +2,6 @@
 
 import { useState, type ReactNode } from 'react';
 import Icon from '../_components/icons';
-import TimeInput24 from '../_components/TimeInput24';
 import { DAY_NAMES, DAY_SHORT, WEEK_ORDER, dayKey, toMin, type DayKey, type Schedule } from '../../../utils/schedule';
 
 const chip = 'inline-flex items-center gap-1.5 rounded-full border py-1 pl-3 pr-1 text-xs font-medium';
@@ -28,80 +27,141 @@ function RemoveBtn({ label, onClick, tone }: { label: string; onClick: () => voi
   );
 }
 
-// Radno vrijeme po danima i pauze tokom dana (npr. 13–14). Dio sekcije radnog vremena.
-export function DayHoursAndBreaks({
-  schedule,
-  setSchedule,
-  workDays,
-  workStart,
-  workEnd,
-  inputClass,
+const pad = (n: number) => String(n).padStart(2, '0');
+const TIMES = Array.from({ length: 96 }, (_, i) => `${pad(Math.floor(i / 4))}:${pad((i % 4) * 15)}`);
+const codeOf = (d: DayKey) => d.charAt(0).toUpperCase() + d.slice(1); // 'pon' -> 'Pon' (kako se čuva u work_days)
+
+// Kratak izbor vremena (svakih 15 min), da stane u red s danom i na mobitelu.
+function TimeSelect({ value, onChange, label, disabled }: { value: string; onChange: (v: string) => void; label: string; disabled?: boolean }) {
+  const v = value.slice(0, 5);
+  const list = v && !TIMES.includes(v) ? [...TIMES, v].sort() : TIMES;
+  return (
+    <select
+      aria-label={label}
+      value={v}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.value)}
+      className="h-9 w-[4.9rem] cursor-pointer rounded-lg border border-transparent bg-white/[0.06] px-2 text-center text-[13px] font-semibold tabular-nums text-white outline-none transition focus:border-blue-500 disabled:cursor-default"
+    >
+      {list.map((t) => <option key={t} value={t}>{t}</option>)}
+    </select>
+  );
+}
+
+// Radno vrijeme: jedan red po danu. Prekidač pali/gasi dan; sati u redu važe samo za taj dan.
+// Dan koji ima svoje sate je istaknut i može se vratiti na uobičajeno vrijeme.
+export function WorkWeek({
+  workDays, setWorkDays, workStart, workEnd, setWorkHours, schedule, setSchedule,
 }: {
-  schedule: Schedule;
-  setSchedule: (fn: (s: Schedule) => Schedule) => void;
   workDays: string[];
+  setWorkDays: (days: string[]) => void;
   workStart: string;
   workEnd: string;
-  inputClass: string;
+  setWorkHours: (start: string, end: string) => void;
+  schedule: Schedule;
+  setSchedule: (fn: (s: Schedule) => Schedule) => void;
 }) {
-  const activeDays = (workDays.length ? workDays.map(dayKey).filter((d): d is DayKey => Boolean(d)) : WEEK_ORDER.slice(0, 6));
-  const ordered = WEEK_ORDER.filter((d) => activeDays.includes(d));
-  const [bStart, setBStart] = useState('13:00');
-  const [bEnd, setBEnd] = useState('14:00');
-  const [bDays, setBDays] = useState<DayKey[]>([]);
-  const breakDays = bDays.length ? bDays : ordered;
-  const breaks = schedule.breaks || [];
+  const start = workStart.slice(0, 5) || '08:00';
+  const end = workEnd.slice(0, 5) || '17:00';
+  const active = new Set(workDays.length ? workDays.map(dayKey).filter((d): d is DayKey => Boolean(d)) : WEEK_ORDER.slice(0, 6));
   const hours = schedule.hours || {};
 
-  const setDayHours = (d: DayKey, span: { start: string; end: string } | null) =>
+  const toggle = (d: DayKey) => {
+    const next = new Set(active);
+    if (next.has(d)) next.delete(d); else next.add(d);
+    if (next.size === 0) return; // bar jedan radni dan
+    setWorkDays(WEEK_ORDER.filter((x) => next.has(x)).map(codeOf));
+  };
+  const setDay = (d: DayKey, span: { start: string; end: string } | null) =>
     setSchedule((s) => {
       const next = { ...(s.hours || {}) };
-      if (span) next[d] = span;
+      if (span && !(span.start === start && span.end === end)) next[d] = span;
       else delete next[d];
       return { ...s, hours: next };
     });
 
   return (
-    <div className="space-y-6 sm:col-span-2">
-      <div>
-        <p className="text-xs font-medium text-slate-300">Drugačije radno vrijeme po danima</p>
-        <p className="mt-0.5 text-[11px] text-slate-500">Npr. subotom kraće. Dani bez kvačice rade {workStart.slice(0, 5) || '08:00'}–{workEnd.slice(0, 5) || '17:00'}.</p>
-        <div className="mt-3 space-y-2">
-          {ordered.map((d) => {
-            const own = hours[d];
-            return (
-              <div key={d} className="rounded-[calc(var(--po-radius)*0.6)] border border-white/[0.07] bg-white/[0.02] p-3">
-                <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-slate-200">
-                  <input
-                    type="checkbox"
-                    className="accent-blue-500"
-                    checked={Boolean(own)}
-                    onChange={(e) => setDayHours(d, e.target.checked ? { start: workStart.slice(0, 5) || '08:00', end: workEnd.slice(0, 5) || '16:00' } : null)}
-                  />
-                  {DAY_NAMES[d]}
-                  {own && <span className="ml-auto text-xs font-medium text-blue-300">{own.start}–{own.end}</span>}
-                </label>
-                {own && (
-                  <div className="mt-3 grid grid-cols-2 gap-3">
-                    <TimeInput24 label={`${DAY_NAMES[d]} od`} value={own.start} onChange={(v) => setDayHours(d, { ...own, start: v })} />
-                    <TimeInput24 label={`${DAY_NAMES[d]} do`} value={own.end} onChange={(v) => setDayHours(d, { ...own, end: v })} />
-                  </div>
-                )}
-                {own && !validRange(own.start, own.end) && <p className="mt-2 text-[11px] text-red-300">Kraj mora biti poslije početka (inače se ne čuva).</p>}
-              </div>
-            );
-          })}
-        </div>
+    <div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/[0.03] px-3 py-2.5">
+        <span className="text-[13px] font-semibold text-slate-200">Uobičajeno radno vrijeme</span>
+        <span className="flex items-center gap-1.5">
+          <TimeSelect label="Uobičajeno od" value={start} onChange={(v) => setWorkHours(v, end)} />
+          <span className="text-slate-500">–</span>
+          <TimeSelect label="Uobičajeno do" value={end} onChange={(v) => setWorkHours(start, v)} />
+        </span>
       </div>
+      <div className="space-y-1">
+        {WEEK_ORDER.map((d) => {
+          const on = active.has(d);
+          const own = hours[d];
+          const span = own || { start, end };
+          return (
+            <div key={d} className={`flex min-h-12 items-center gap-3 rounded-xl px-3 py-1.5 transition ${on ? (own ? 'bg-blue-500/[0.08]' : 'bg-white/[0.025]') : 'bg-transparent'}`}>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={on}
+                aria-label={`${DAY_NAMES[d]}: ${on ? 'radi' : 'ne radi'}`}
+                onClick={() => toggle(d)}
+                className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${on ? 'bg-blue-500' : 'bg-white/[0.12]'}`}
+              >
+                <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? 'left-[1.125rem]' : 'left-0.5'}`} />
+              </button>
+              <span className={`min-w-0 flex-1 text-sm font-semibold ${on ? 'text-white' : 'text-slate-500'}`}>
+                {DAY_NAMES[d]}
+                {on && own && (
+                  <button type="button" onClick={() => setDay(d, null)} className="ml-2 align-middle text-[11px] font-medium text-blue-300 hover:underline">
+                    kao ostali
+                  </button>
+                )}
+              </span>
+              {on ? (
+                <span className="flex items-center gap-1.5">
+                  <TimeSelect label={`${DAY_NAMES[d]} od`} value={span.start} onChange={(v) => setDay(d, { start: v, end: span.end })} />
+                  <span className="text-slate-500">–</span>
+                  <TimeSelect label={`${DAY_NAMES[d]} do`} value={span.end} onChange={(v) => setDay(d, { start: span.start, end: v })} />
+                </span>
+              ) : (
+                <span className="text-[13px] font-medium text-slate-500">Ne radi</span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-[11px] text-slate-500">Promijenite sate u redu i taj dan dobije svoje radno vrijeme (npr. subota kraće).</p>
+    </div>
+  );
+}
 
-      <div>
-        <p className="text-xs font-medium text-slate-300">Pauza tokom dana</p>
-        <p className="mt-0.5 text-[11px] text-slate-500">U pauzi niko ne može zakazati, a ni termin koji bi upao u nju.</p>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <TimeInput24 label="Pauza od" value={bStart} onChange={setBStart} />
-          <TimeInput24 label="Pauza do" value={bEnd} onChange={setBEnd} />
-        </div>
+// Pauze tokom dana (npr. 13–14 svaki radni dan).
+export function Breaks({ schedule, setSchedule, workDays }: { schedule: Schedule; setSchedule: (fn: (s: Schedule) => Schedule) => void; workDays: string[] }) {
+  const ordered = WEEK_ORDER.filter((d) => (workDays.length ? workDays.map(dayKey) : WEEK_ORDER.slice(0, 6)).includes(d));
+  const [bStart, setBStart] = useState('13:00');
+  const [bEnd, setBEnd] = useState('14:00');
+  const [bDays, setBDays] = useState<DayKey[]>([]);
+  const breakDays = bDays.length ? bDays : ordered;
+  const breaks = schedule.breaks || [];
+  return (
+    <div>
+      <p className="text-[13px] font-semibold text-slate-200">Pauza tokom dana</p>
+      <p className="mt-0.5 text-[11px] text-slate-500">U pauzi niko ne može zakazati, a ni termin koji bi upao u nju.</p>
+      {breaks.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
+          {breaks.map((b, i) => (
+            <span key={`${b.start}-${b.end}-${i}`} className={`${chip} border-blue-500/30 bg-blue-500/10 text-blue-100`}>
+              {b.start}–{b.end} · {daysLabel(b.days)}
+              <RemoveBtn label={`Ukloni pauzu ${b.start}–${b.end}`} tone="text-blue-300 hover:bg-blue-500/20" onClick={() => setSchedule((s) => ({ ...s, breaks: (s.breaks || []).filter((_, j) => j !== i) }))} />
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="mt-3 rounded-xl bg-white/[0.03] p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <TimeSelect label="Pauza od" value={bStart} onChange={setBStart} />
+          <span className="text-slate-500">–</span>
+          <TimeSelect label="Pauza do" value={bEnd} onChange={setBEnd} />
+        </div>
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
           {ordered.map((d) => {
             const on = breakDays.includes(d);
             return (
@@ -110,36 +170,24 @@ export function DayHoursAndBreaks({
                 type="button"
                 aria-pressed={on}
                 onClick={() => setBDays(on ? breakDays.filter((x) => x !== d) : [...breakDays, d])}
-                className={`min-h-9 rounded-lg border px-3 text-xs font-semibold transition ${on ? 'border-blue-500/60 bg-blue-500/15 text-blue-200' : 'border-gray-700 text-slate-400'}`}
+                className={`h-8 min-w-11 rounded-full px-3 text-xs font-semibold transition ${on ? 'bg-blue-500 text-white' : 'bg-white/[0.06] text-slate-400'}`}
               >
                 {DAY_SHORT[d]}
               </button>
             );
           })}
-          <button
-            type="button"
-            disabled={!validRange(bStart, bEnd) || breakDays.length === 0}
-            onClick={() => {
-              setSchedule((s) => ({ ...s, breaks: [...(s.breaks || []), { days: WEEK_ORDER.filter((d) => breakDays.includes(d)), start: bStart, end: bEnd }] }));
-              setBDays([]);
-            }}
-            className={`${addBtn} ml-auto`}
-          >
-            Dodaj pauzu
-          </button>
         </div>
-        {breaks.length > 0 ? (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {breaks.map((b, i) => (
-              <span key={`${b.start}-${b.end}-${i}`} className={`${chip} border-blue-500/30 bg-blue-500/10 text-blue-100`}>
-                {b.start}–{b.end} · {daysLabel(b.days)}
-                <RemoveBtn label={`Ukloni pauzu ${b.start}–${b.end}`} tone="text-blue-300 hover:bg-blue-500/20" onClick={() => setSchedule((s) => ({ ...s, breaks: (s.breaks || []).filter((_, j) => j !== i) }))} />
-              </span>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-3 text-xs text-slate-500">Nema pauza.</p>
-        )}
+        <button
+          type="button"
+          disabled={!validRange(bStart, bEnd) || breakDays.length === 0}
+          onClick={() => {
+            setSchedule((s) => ({ ...s, breaks: [...(s.breaks || []), { days: WEEK_ORDER.filter((d) => breakDays.includes(d)), start: bStart, end: bEnd }] }));
+            setBDays([]);
+          }}
+          className={`${addBtn} mt-3 w-full`}
+        >
+          Dodaj pauzu
+        </button>
       </div>
     </div>
   );
@@ -165,16 +213,17 @@ export function PartDayBlocks({
   const blocks = (schedule.blocks || []).filter((b) => b.date >= todayKey);
 
   return (
-    <div className="space-y-3 border-t border-white/[0.06] pt-5">
-      <p className="text-xs font-medium text-slate-300">Zaključaj samo dio dana</p>
+    <div className="space-y-3">
+      <p className="text-[13px] font-semibold text-slate-200">Zaključaj samo dio dana</p>
       <p className="-mt-2 text-[11px] text-slate-500">Npr. imate obavezu od 9 do 11: ostatak dana klijenti i dalje mogu zakazati.</p>
       <label className="block text-xs font-medium text-slate-300">
         Datum
         <DateField value={date} min={todayKey} onChange={setDate} className={inputClass} />
       </label>
-      <div className="grid grid-cols-2 gap-3">
-        <TimeInput24 label="Zaključano od" value={start} onChange={setStart} />
-        <TimeInput24 label="Zaključano do" value={end} onChange={setEnd} />
+      <div className="flex items-center gap-1.5">
+        <TimeSelect label="Zaključano od" value={start} onChange={setStart} />
+        <span className="text-slate-500">–</span>
+        <TimeSelect label="Zaključano do" value={end} onChange={setEnd} />
       </div>
       <button
         type="button"

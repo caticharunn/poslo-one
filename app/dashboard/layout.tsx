@@ -329,7 +329,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   // rail = uska traka (samo na računaru); u mobilnom meniju je uvijek raširen.
   const brand = (rail: boolean, onClose?: () => void) => (
-    <div className={`flex items-center gap-2.5 ${rail ? "justify-center" : ""} px-1 pb-3 pt-1`}>
+    <div className={`flex items-center gap-2.5 ${rail ? "flex-col justify-center" : ""} px-1 pb-3 pt-1`}>
       <button
         type="button"
         onClick={onClose ? undefined : toggleRail}
@@ -343,6 +343,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <span className="flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-white" style={{ background: "linear-gradient(135deg, var(--color-blue-400), var(--color-blue-700))" }}>{initials}</span>
         )}
       </button>
+      {rail && (
+        <button
+          type="button"
+          onClick={toggleRail}
+          aria-label="Raširi meni"
+          className="group relative flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-gray-300 transition hover:bg-white/[0.08] hover:text-white"
+        >
+          <Icon name="sidebar" className="h-[18px] w-[18px]" />
+          <span className="rail-tip">Raširi meni</span>
+        </button>
+      )}
       {!rail && (
         <>
           <div className="min-w-0 flex-1">

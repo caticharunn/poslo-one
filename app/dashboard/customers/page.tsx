@@ -60,7 +60,7 @@ function tagsOf(customer: Customer) {
 }
 
 const inputClass =
-  'w-full rounded-[calc(var(--po-radius)*0.6)] border border-gray-700 bg-gray-950 px-3 py-2.5 text-base text-white outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 sm:text-sm';
+  'w-full rounded-[calc(var(--po-radius)*0.6)] border border-transparent bg-white/[0.05] px-3 py-2.5 text-base text-white outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 sm:text-sm';
 
 export default function CustomersPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -190,13 +190,14 @@ export default function CustomersPage() {
           <h2 className="text-3xl font-bold tracking-tight text-white">Klijenti</h2>
           <p className="mt-1 text-sm text-slate-400">Klijenti koji su rezervisali termin za vaš biznis. Kliknite na klijenta za historiju i bilješke.</p>
         </div>
-        <label className="text-xs font-semibold text-slate-400">
-          Pretraga
+        <label className="relative block w-full sm:w-80">
+          <span className="sr-only">Pretraga klijenata</span>
+          <Icon name="search" className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Ime, email ili telefon"
-            className={`${inputClass} mt-2 min-h-11 sm:w-72`}
+            placeholder="Pretraži ime, e-mail ili telefon"
+            className={`${inputClass} min-h-12 !pl-11 !pr-4`}
           />
         </label>
       </header>

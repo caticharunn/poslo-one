@@ -78,7 +78,7 @@ export default function ReferralsPage() {
           <h3 className="font-display text-[15px] font-semibold tracking-tight text-white">Vaš link za preporuku</h3>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <code className="min-w-0 flex-1 truncate rounded-[calc(var(--po-radius)*0.6)] border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-slate-200">
+          <code className="min-w-0 flex-1 truncate rounded-[calc(var(--po-radius)*0.6)] border border-transparent bg-white/[0.05] px-3 py-2.5 text-sm text-slate-200">
             {link || 'Link se učitava...'}
           </code>
           <button

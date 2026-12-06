@@ -138,7 +138,7 @@ export default function ReviewsPage() {
                 rows={3}
                 maxLength={replyFor ? 1000 : 500}
                 placeholder={replyFor ? 'Vaš javni odgovor (vidi se ispod recenzije)' : 'Zašto je recenzija neprimjerena ili lažna?'}
-                className="w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2.5 text-base text-white outline-none focus:border-blue-500 sm:text-sm"
+                className="w-full rounded-lg border border-transparent bg-white/[0.05] px-3 py-2.5 text-base text-white outline-none focus:border-blue-500 sm:text-sm"
               />
               <div className="flex gap-2">
                 <button

@@ -22,7 +22,7 @@ type Draft = { id: string; name: string; description: string; duration: string; 
 const EMPTY: Draft = { id: '', name: '', description: '', duration: '', price: '', priceOnRequest: false };
 const panel = 'min-w-0 rounded-[var(--po-radius)] border border-white/[0.07] bg-gray-900/70 p-[var(--po-pad)] backdrop-blur';
 const input =
-  'mt-2 w-full rounded-[calc(var(--po-radius)*0.6)] border border-gray-700 bg-gray-950 px-3 py-2.5 text-base text-white outline-none transition sm:text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20';
+  'mt-2 w-full rounded-[calc(var(--po-radius)*0.6)] border border-transparent bg-white/[0.05] px-3 py-2.5 text-base text-white outline-none transition sm:text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20';
 
 async function bearer() {
   const { data: { session } } = await supabase.auth.getSession();
