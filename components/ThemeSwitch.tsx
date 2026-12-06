@@ -12,7 +12,7 @@ const OPTIONS: { id: ColorMode; icon: IconName; bs: string; en: string }[] = [
   { id: 'system', icon: 'monitor', bs: 'Sistem', en: 'System' },
 ];
 
-export default function ThemeSwitch({ lang = 'bs' }: { lang?: 'bs' | 'en' }) {
+export default function ThemeSwitch({ lang = 'bs', compact = false }: { lang?: 'bs' | 'en'; compact?: boolean }) {
   const [mode, setLocal] = useState<ColorMode>('dark');
   const [resolved, setResolved] = useState<'light' | 'dark'>('dark');
 
@@ -37,11 +37,11 @@ export default function ThemeSwitch({ lang = 'bs' }: { lang?: 'bs' | 'en' }) {
 
   return (
     <div>
-      <div className="flex items-center justify-between">
+      {!compact && <div className="flex items-center justify-between">
         <span className="text-[15px] font-semibold">{lang === 'en' ? 'App appearance' : 'Izgled aplikacije'}</span>
         {mode === 'system' && <span className="text-xs text-slate-400">{sysLabel}</span>}
-      </div>
-      <div role="radiogroup" aria-label={lang === 'en' ? 'App appearance' : 'Izgled aplikacije'} className="relative mt-3 grid grid-cols-3 rounded-xl border border-white/[0.07] bg-white/[0.04] p-1">
+      </div>}
+      <div role="radiogroup" aria-label={lang === 'en' ? 'App appearance' : 'Izgled aplikacije'} className={`relative ${compact ? "" : "mt-3"} grid grid-cols-3 rounded-xl border border-white/[0.07] bg-white/[0.04] p-1`}>
         <span
           aria-hidden="true"
           className="absolute bottom-1 left-1 top-1 rounded-[10px] bg-blue-600 shadow-[0_6px_16px_-6px_var(--color-blue-500)] transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)]"
@@ -56,7 +56,7 @@ export default function ThemeSwitch({ lang = 'bs' }: { lang?: 'bs' | 'en' }) {
               role="radio"
               aria-checked={on}
               onClick={(e) => pick(o.id, e)}
-              className={`relative z-10 flex h-10 items-center justify-center gap-1.5 rounded-[10px] text-[13px] font-bold transition-colors duration-300 ${on ? 'text-white' : 'text-slate-400'}`}
+              className={`relative z-10 flex ${compact ? 'h-9 text-[12px]' : 'h-10 text-[13px]'} items-center justify-center gap-1.5 rounded-[10px] font-bold transition-colors duration-300 ${on ? 'text-white' : 'text-slate-400'}`}
             >
               <span className={`transition-transform duration-500 ${on && o.id === 'light' ? 'rotate-180' : ''} ${on && o.id === 'dark' ? '-rotate-12' : ''}`}>
                 <Icon name={o.icon} className="h-4 w-4" />
@@ -66,7 +66,7 @@ export default function ThemeSwitch({ lang = 'bs' }: { lang?: 'bs' | 'en' }) {
           );
         })}
       </div>
-      <p className="mt-2 text-xs text-slate-400">{lang === 'en' ? 'System follows your phone or computer setting.' : 'Sistem prati postavku vašeg telefona ili računara.'}</p>
+      {!compact && <p className="mt-2 text-xs text-slate-400">{lang === 'en' ? 'System follows your phone or computer setting.' : 'Sistem prati postavku vašeg telefona ili računara.'}</p>}
     </div>
   );
 }

@@ -187,6 +187,10 @@ const PATHS = {
   grid: <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />,
   moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />,
   monitor: <path d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 20h8M12 16v4" />,
+  chevron: <path d="M6 9l6 6 6-6" />,
+  updown: <path d="M8 9l4-4 4 4M8 15l4 4 4-4" />,
+  logout: <path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H3" />,
+  sidebar: <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4v16M15 10l-2 2 2 2" />,
   party: <path d="M4 20l4.5-12L16 15.5zM14 4l.5 2M19 9l-2 .5M18 4l-2.5 2.5" />,
 } satisfies Record<string, ReactNode>;
 
