@@ -9,7 +9,7 @@ import PartnerLogo from '../../../components/PartnerLogo';
 import { CATALOG_CATEGORIES, categoryOf } from '../../../utils/catalog';
 import { canEditCatalogData, setupEndsAt } from '../../../utils/plan';
 import { normalizeSchedule, type Schedule } from '../../../utils/schedule';
-import { DayHoursAndBreaks, PartDayBlocks } from './ScheduleEditor';
+import { Breaks, PartDayBlocks, WorkWeek } from './ScheduleEditor';
 const MONTHS_GEN = ['januara', 'februara', 'marta', 'aprila', 'maja', 'juna', 'jula', 'augusta', 'septembra', 'oktobra', 'novembra', 'decembra'];
 const fmtDay = (t: number) => { const d = new Date(t); return `${d.getDate()}. ${MONTHS_GEN[d.getMonth()]}`; };
 
@@ -21,7 +21,17 @@ const supabase = createClient(
 const panel =
   'min-w-0 rounded-[var(--po-radius)] border border-white/[0.07] bg-gray-900/70 p-[var(--po-pad)] backdrop-blur';
 const inputClass =
-  'mt-2 w-full rounded-[calc(var(--po-radius)*0.6)] border border-gray-700 bg-gray-950 px-3 py-2.5 text-base text-white outline-none transition sm:text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20';
+  'w-full min-h-11 rounded-[calc(var(--po-radius)*0.6)] border border-transparent bg-white/[0.05] px-3.5 py-2.5 text-base text-white outline-none transition sm:text-sm hover:bg-white/[0.07] focus:border-blue-500/60 focus:bg-white/[0.06] focus:ring-2 focus:ring-blue-500/15';
+
+// Polje s jasnim nazivom iznad (naziv se vidi više od upisane vrijednosti, ali ne bode oči).
+function Field({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <label className={`block ${wide ? 'sm:col-span-2' : ''}`}>
+      <span className="mb-1.5 block text-[13px] font-semibold text-slate-200">{label}</span>
+      {children}
+    </label>
+  );
+}
 
 function SectionTitle({ icon, title, text }: { icon: 'palette' | 'building' | 'star' | 'calendar'; title: string; text: ReactNode }) {
   return (
@@ -204,183 +214,113 @@ export default function SettingsPage() {
         <p className="mt-1 text-sm text-slate-400">Naziv, kontakt i radno vrijeme koje klijenti vide na vašoj stranici.</p>
       </div>
 
-      {/* PODACI O BIZNISU */}
-      <section className={panel} aria-label="Podaci o biznisu">
-        <SectionTitle icon="building" title="Podaci o biznisu" text="Uređujete podatke povezane s vašim vlasničkim profilom." />
+      {errorMessage && <p role="alert" className="rounded-lg border border-red-800 bg-red-950/50 p-3 text-sm text-red-200">{errorMessage}</p>}
+      {locked && (
+        <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-200">
+          Vaš paket je Starter: radno vrijeme, radni dani i zaključani dani su zaključani. <a href="/dashboard/paket" className="font-semibold underline">Pređite na Pro</a> da ih uređujete sami.
+        </p>
+      )}
+      {setupUntil > 0 && (
+        <p className="rounded-lg border border-blue-500/25 bg-blue-500/10 p-3 text-xs leading-relaxed text-blue-100">
+          Starter paket: radno vrijeme i radne dane možete uređivati do {fmtDay(setupUntil)}. Poslije se zaključaju, a mijenjati ih možete na Pro paketu.
+        </p>
+      )}
 
-        {errorMessage && <p role="alert" className="mb-4 rounded-lg border border-red-800 bg-red-950/50 p-3 text-sm text-red-200">{errorMessage}</p>}
+      <form onSubmit={saveBusiness} className="space-y-5">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          {/* PROFIL FIRME */}
+          <section className={panel} aria-label="Profil firme">
+            <SectionTitle icon="building" title="Profil firme" text="Ovo klijenti vide na vašoj stranici." />
+            <div className="mb-5 flex items-center gap-4">
+              <PartnerLogo slug={ctxBusiness.slug} name={business.name || 'Firma'} src={ctxBusiness.logo_url} className="h-16 w-16 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-semibold text-slate-200">Logo firme</p>
+                <div className="mt-1.5 flex flex-wrap gap-2">
+                  <label className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg bg-blue-500 px-3.5 text-xs font-semibold text-white transition hover:bg-blue-400 ${logoBusy ? 'pointer-events-none opacity-50' : ''}`}>
+                    {logoBusy ? 'Čuvanje...' : ctxBusiness.logo_url ? 'Promijeni' : 'Dodaj logo'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0] || null;
+                        e.target.value = '';
+                        if (f) void changeLogo(f);
+                      }}
+                    />
+                  </label>
+                  {ctxBusiness.logo_url && (
+                    <button type="button" disabled={logoBusy} onClick={() => void changeLogo(null)} className="min-h-9 rounded-lg bg-white/[0.05] px-3 text-xs font-semibold text-slate-300 transition hover:text-red-300 disabled:opacity-50">
+                      Ukloni
+                    </button>
+                  )}
+                </div>
+                {logoMessage && <p role="status" className="mt-1.5 text-xs text-blue-300">{logoMessage}</p>}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Naziv biznisa" wide>
+                <input required type="text" value={business.name} onChange={(e) => setBusiness((c) => ({ ...c, name: e.target.value }))} className={inputClass} />
+              </Field>
+              <Field label="Djelatnost" wide>
+                <select
+                  value={CATALOG_CATEGORIES.some((c) => c.slug === business.category) ? business.category : categoryOf(business.category)}
+                  onChange={(e) => setBusiness((c) => ({ ...c, category: e.target.value }))}
+                  className={inputClass}
+                >
+                  {CATALOG_CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.short}</option>)}
+                </select>
+              </Field>
+              <Field label="Grad">
+                <input type="text" value={business.city} onChange={(e) => setBusiness((c) => ({ ...c, city: e.target.value }))} className={inputClass} />
+              </Field>
+              <Field label="Telefon">
+                <input type="tel" value={business.phone} onChange={(e) => setBusiness((c) => ({ ...c, phone: e.target.value }))} className={inputClass} />
+              </Field>
+              <Field label="Adresa" wide>
+                <input type="text" value={business.address} onChange={(e) => setBusiness((c) => ({ ...c, address: e.target.value }))} className={inputClass} />
+              </Field>
+              <Field label="E-mail biznisa" wide>
+                <input type="email" value={business.owner_email} onChange={(e) => setBusiness((c) => ({ ...c, owner_email: e.target.value }))} className={inputClass} />
+              </Field>
+              <Field label="Ime i prezime vlasnika" wide>
+                <input type="text" maxLength={100} value={ownerName} onChange={(e) => setOwnerName(e.target.value)} disabled={loading} className={inputClass} />
+              </Field>
+            </div>
+          </section>
 
-        <div className="mb-6 flex flex-col gap-4 rounded-[calc(var(--po-radius)*0.7)] bg-white/[0.03] p-4 sm:flex-row sm:items-center">
-          <div className="flex min-w-0 flex-1 items-center gap-4">
-          <PartnerLogo slug={ctxBusiness.slug} name={business.name || 'Firma'} src={ctxBusiness.logo_url} className="h-16 w-16 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-white">Logo firme</p>
-            {logoMessage && <p role="status" className="mt-1.5 text-xs text-blue-300">{logoMessage}</p>}
-          </div>
-          </div>
-          <div className="flex shrink-0 gap-2">
-            <label className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg bg-blue-500 px-4 text-xs font-semibold text-white transition hover:bg-blue-400 ${logoBusy ? 'pointer-events-none opacity-50' : ''}`}>
-              <Icon name="download" className="h-4 w-4 rotate-180" />
-              {logoBusy ? 'Čuvanje...' : ctxBusiness.logo_url ? 'Promijeni' : 'Dodaj logo'}
-              <input
-                type="file"
-                accept="image/*"
-                className="sr-only"
-                onChange={(e) => {
-                  const f = e.target.files?.[0] || null;
-                  e.target.value = '';
-                  if (f) void changeLogo(f);
-                }}
+          {/* RADNO VRIJEME */}
+          <section className={panel} aria-label="Radno vrijeme">
+            <SectionTitle icon="calendar" title="Radno vrijeme" text="Prekidač pali dan. Sati u redu važe samo za taj dan." />
+            <fieldset disabled={locked} className={`space-y-6 ${locked ? 'opacity-60' : ''}`}>
+              <WorkWeek
+                workDays={business.work_days}
+                setWorkDays={(days) => setBusiness((c) => ({ ...c, work_days: days }))}
+                workStart={business.work_start}
+                workEnd={business.work_end}
+                setWorkHours={(start, end) => setBusiness((c) => ({ ...c, work_start: start, work_end: end }))}
+                schedule={schedule}
+                setSchedule={setSchedule}
               />
-            </label>
-            {ctxBusiness.logo_url && (
-              <button type="button" disabled={logoBusy} onClick={() => void changeLogo(null)} className="min-h-10 rounded-lg border border-white/10 px-3 text-xs font-semibold text-slate-300 transition hover:border-red-500/40 hover:text-red-300 disabled:opacity-50">
-                Ukloni
-              </button>
-            )}
-          </div>
+              <Breaks schedule={schedule} setSchedule={setSchedule} workDays={business.work_days} />
+            </fieldset>
+          </section>
         </div>
 
-        {locked && (
-          <p className="mb-5 rounded-lg border border-amber-500/25 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-200">
-            Vaš paket je Starter: radno vrijeme, radni dani i zaključani dani su zaključani. <a href="/dashboard/paket" className="font-semibold underline">Pređite na Pro</a> da ih uređujete sami.
-          </p>
-        )}
-        {setupUntil > 0 && (
-          <p className="mb-5 rounded-lg border border-blue-500/25 bg-blue-500/10 p-3 text-xs leading-relaxed text-blue-100">
-            Starter paket: radno vrijeme i radne dane možete uređivati do {fmtDay(setupUntil)}. Poslije se zaključaju, a mijenjati ih možete na Pro paketu.
-          </p>
-        )}
-
-        <form onSubmit={saveBusiness} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="block text-xs font-medium text-slate-300">
-            Djelatnost (kategorija u katalogu)
-            <select
-              value={CATALOG_CATEGORIES.some((c) => c.slug === business.category) ? business.category : categoryOf(business.category)}
-              onChange={(event) => setBusiness((current) => ({ ...current, category: event.target.value }))}
-              className={inputClass}
-            >
-              {CATALOG_CATEGORIES.map((c) => (
-                <option key={c.slug} value={c.slug}>{c.short}</option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-xs font-medium text-slate-300">
-            Ime i prezime vlasnika
-            <input
-              type="text"
-              maxLength={100}
-              value={ownerName}
-              onChange={(event) => setOwnerName(event.target.value)}
-              disabled={loading}
-              className={inputClass}
-            />
-          </label>
-          {([
-            ['name', 'Naziv biznisa', 'text'],
-            ['city', 'Grad / lokacija', 'text'],
-            ['phone', 'Telefon', 'tel'],
-            ['owner_email', 'Email biznisa', 'email'],
-            ['address', 'Adresa', 'text'],
-          ] as const).map(([field, label, type]) => (
-            <label key={field} className="block text-xs font-medium text-slate-300">
-              {label}
-              <input
-                required={field === 'name'}
-                type={type}
-                value={business[field]}
-                onChange={(event) => setBusiness((current) => ({ ...current, [field]: event.target.value }))}
-                className={inputClass}
-              />
-            </label>
-          ))}
-          <fieldset disabled={locked} className={`grid gap-4 sm:col-span-2 sm:grid-cols-2 ${locked ? 'opacity-60' : ''}`}>
-          <TimeInput24
-            label="Početak radnog vremena"
-            value={business.work_start.slice(0, 5)}
-            onChange={(value) => setBusiness((current) => ({ ...current, work_start: value }))}
-          />
-          <TimeInput24
-            label="Kraj radnog vremena"
-            value={business.work_end.slice(0, 5)}
-            onChange={(value) => setBusiness((current) => ({ ...current, work_end: value }))}
-          />
-          <fieldset className="sm:col-span-2">
-            <legend className="mb-2 text-xs font-medium text-slate-300">Radni dani</legend>
-            <div className="flex flex-wrap gap-2">
-              {['Pon', 'Uto', 'Sri', 'Cet', 'Pet', 'Sub', 'Ned'].map((day) => (
-                <label key={day} className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-700 px-3 py-2 text-xs text-slate-300 transition hover:border-blue-500/40">
-                  <input
-                    type="checkbox"
-                    checked={business.work_days.includes(day)}
-                    onChange={(event) =>
-                      setBusiness((current) => ({
-                        ...current,
-                        work_days: event.target.checked ? [...current.work_days, day] : current.work_days.filter((item) => item !== day),
-                      }))
-                    }
-                    className="accent-blue-500"
-                  />
-                  {day}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <DayHoursAndBreaks
-            schedule={schedule}
-            setSchedule={setSchedule}
-            workDays={business.work_days}
-            workStart={business.work_start}
-            workEnd={business.work_end}
-            inputClass={inputClass}
-          />
-          </fieldset>
-          <div className="space-y-5 border-t border-white/[0.06] pt-6 sm:col-span-2">
-            <SectionTitle icon="star" title="Više klijenata i recenzija" text="Automatski mailovi koji vam vraćaju klijente i donose recenzije." />
-            <label className="block text-xs font-medium text-slate-300">
-              Link za Google recenzije
-              <input
-                type="url"
-                inputMode="url"
-                placeholder="https://g.page/r/..."
-                maxLength={500}
-                value={business.google_review_url}
-                onChange={(event) => setBusiness((current) => ({ ...current, google_review_url: event.target.value }))}
-                className={inputClass}
-              />
-              <span className="mt-1.5 block text-[11px] font-normal leading-relaxed text-slate-500">
-                Kad kliknete „Završi” na terminu, klijent dobije mail s molbom za recenziju. Link nađete u Google Business profilu pod „Zatražite recenzije”. Prazno = isključeno.
-              </span>
-            </label>
-            <label className="block text-xs font-medium text-slate-300">
-              Poziv klijentu da ponovo zakaže
-              <select
-                value={business.rebook_weeks ?? ''}
-                onChange={(event) => setBusiness((current) => ({ ...current, rebook_weeks: event.target.value ? Number(event.target.value) : null }))}
-                className={inputClass}
-              >
-                <option value="">Isključeno</option>
-                {[2, 3, 4, 5, 6, 8, 10, 12, 26].map((w) => (
-                  <option key={w} value={w}>{`${w} sedmica nakon posjete`}</option>
-                ))}
-              </select>
-              <span className="mt-1.5 block text-[11px] font-normal leading-relaxed text-slate-500">
-                Ako klijent od tada nije ništa zakazao, dobije mail „Vrijeme je za novi termin?” s linkom vaše stranice.
-              </span>
-            </label>
-          </div>
-
-          <fieldset disabled={locked} className={`space-y-4 border-t border-white/[0.06] pt-6 sm:col-span-2 ${locked ? 'opacity-60' : ''}`}>
-            <SectionTitle icon="calendar" title="Zaključani dani i sati" text="Godišnji odmor, slobodan dan ili samo par sati: klijenti to vrijeme ne mogu zakazati." />
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-              <label className="block text-xs font-medium text-slate-300">
-                Od
-                <DateField value={newClosed} onChange={setNewClosed} className={inputClass} />
-              </label>
-              <label className="block text-xs font-medium text-slate-300">
-                Do (nije obavezno)
-                <DateField value={closedTo} min={newClosed || undefined} onChange={setClosedTo} className={inputClass} />
-              </label>
+        {/* ZAKLJUČANI DANI I SATI */}
+        <section className={panel} aria-label="Zaključani dani i sati">
+          <SectionTitle icon="calendar" title="Zaključani dani i sati" text="Godišnji odmor, slobodan dan ili samo par sati: klijenti to vrijeme ne mogu zakazati." />
+          <fieldset disabled={locked} className={`grid grid-cols-1 gap-6 lg:grid-cols-2 ${locked ? 'opacity-60' : ''}`}>
+            <div className="space-y-3">
+              <p className="text-[13px] font-semibold text-slate-200">Zaključaj cijele dane</p>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Od">
+                  <DateField value={newClosed} onChange={setNewClosed} className={inputClass} />
+                </Field>
+                <Field label="Do (nije obavezno)">
+                  <DateField value={closedTo} min={newClosed || undefined} onChange={setClosedTo} className={inputClass} />
+                </Field>
+              </div>
               <button
                 type="button"
                 disabled={!newClosed}
@@ -390,46 +330,79 @@ export default function SettingsPage() {
                   setNewClosed('');
                   setClosedTo('');
                 }}
-                className="min-h-11 rounded-[calc(var(--po-radius)*0.6)] border border-blue-500/40 px-4 text-sm font-semibold text-blue-300 transition hover:bg-blue-500/10 disabled:opacity-40"
+                className="min-h-11 w-full rounded-[calc(var(--po-radius)*0.6)] border border-blue-500/40 px-4 text-sm font-semibold text-blue-300 transition hover:bg-blue-500/10 disabled:opacity-40"
               >
-                Zaključaj
+                Zaključaj dane
               </button>
+              {business.closed_dates.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {business.closed_dates.map((day) => (
+                    <span key={day} className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 py-1 pl-3 pr-1 text-xs font-medium text-amber-200">
+                      {prettyDate(day)}
+                      <button
+                        type="button"
+                        aria-label={`Otključaj ${prettyDate(day)}`}
+                        onClick={() => setBusiness((current) => ({ ...current, closed_dates: current.closed_dates.filter((d) => d !== day) }))}
+                        className="flex h-5 w-5 items-center justify-center rounded-full text-amber-300 hover:bg-amber-500/20"
+                      >
+                        <Icon name="close" className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500">Nema zaključanih dana.</p>
+              )}
             </div>
-            {business.closed_dates.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {business.closed_dates.map((day) => (
-                  <span key={day} className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 py-1 pl-3 pr-1 text-xs font-medium text-amber-200">
-                    {prettyDate(day)}
-                    <button
-                      type="button"
-                      aria-label={`Otključaj ${prettyDate(day)}`}
-                      onClick={() => setBusiness((current) => ({ ...current, closed_dates: current.closed_dates.filter((d) => d !== day) }))}
-                      className="flex h-5 w-5 items-center justify-center rounded-full text-amber-300 hover:bg-amber-500/20"
-                    >
-                      <Icon name="close" className="h-3 w-3" />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-slate-500">Nema zaključanih dana.</p>
-            )}
             <PartDayBlocks schedule={schedule} setSchedule={setSchedule} DateField={DateField} inputClass={inputClass} />
-            <p className="text-[11px] text-slate-500">Promjene se primjenjuju kad kliknete „Sačuvaj podatke”.</p>
           </fieldset>
+        </section>
 
-          <div className="flex items-center gap-3 sm:col-span-2">
-            <button
-              type="submit"
-              disabled={saving || loading || !business.id}
-              className="rounded-[calc(var(--po-radius)*0.7)] bg-blue-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-400 disabled:opacity-50"
-            >
-              {saving ? 'Čuvanje...' : 'Sačuvaj podatke'}
-            </button>
-            {saveMessage && <p role="status" className="text-sm text-emerald-400">{saveMessage}</p>}
+        {/* VIŠE KLIJENATA */}
+        <section className={panel} aria-label="Više klijenata i recenzija">
+          <SectionTitle icon="star" title="Više klijenata i recenzija" text="Automatski e-mailovi koji vam vraćaju klijente i donose recenzije." />
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <Field label="Link za Google recenzije" wide>
+              <input
+                type="url"
+                inputMode="url"
+                placeholder="https://g.page/r/..."
+                maxLength={500}
+                value={business.google_review_url}
+                onChange={(e) => setBusiness((c) => ({ ...c, google_review_url: e.target.value }))}
+                className={inputClass}
+              />
+              <span className="mt-1.5 block text-[11px] font-normal leading-relaxed text-slate-500">
+                Kad kliknete „Završi” na terminu, klijent dobije e-mail s molbom za recenziju. Prazno = isključeno.
+              </span>
+            </Field>
+            <Field label="Poziv klijentu da ponovo zakaže" wide>
+              <select
+                value={business.rebook_weeks ?? ''}
+                onChange={(e) => setBusiness((c) => ({ ...c, rebook_weeks: e.target.value ? Number(e.target.value) : null }))}
+                className={inputClass}
+              >
+                <option value="">Isključeno</option>
+                {[2, 3, 4, 5, 6, 8, 10, 12, 26].map((w) => <option key={w} value={w}>{`${w} sedmica nakon posjete`}</option>)}
+              </select>
+              <span className="mt-1.5 block text-[11px] font-normal leading-relaxed text-slate-500">
+                Ako klijent od tada nije ništa zakazao, dobije e-mail „Vrijeme je za novi termin?”.
+              </span>
+            </Field>
           </div>
-        </form>
-      </section>
+        </section>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            disabled={saving || loading || !business.id}
+            className="min-h-12 rounded-[calc(var(--po-radius)*0.7)] bg-blue-500 px-6 text-sm font-semibold text-white transition hover:bg-blue-400 disabled:opacity-50"
+          >
+            {saving ? 'Čuvanje...' : 'Sačuvaj promjene'}
+          </button>
+          {saveMessage && <p role="status" className="text-sm text-emerald-400">{saveMessage}</p>}
+        </div>
+      </form>
 
       <BookingConfirmCard />
     </div>
@@ -502,7 +475,7 @@ function BookingConfirmCard() {
 function DateField({ value, onChange, min, className }: { value: string; onChange: (v: string) => void; min?: string; className: string }) {
   const shown = value ? value.split('-').reverse().join('.') + '.' : '';
   return (
-    <div className="relative mt-2">
+    <div className="relative">
       <div className={`${className} !mt-0 pointer-events-none flex min-h-11 items-center justify-between`} aria-hidden="true">
         <span className={value ? 'text-white' : 'text-slate-500'}>{shown || 'Izaberite datum'}</span>
         <Icon name="calendar" className="h-4 w-4 text-slate-400" />

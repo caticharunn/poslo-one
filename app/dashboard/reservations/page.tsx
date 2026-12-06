@@ -183,7 +183,7 @@ export default function AdminReservationsPage() {
             type="datetime-local"
             value={rescheduleValue}
             onChange={(event) => setRescheduleValue(event.target.value)}
-            className="min-h-11 rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-base text-white sm:text-xs"
+            className="min-h-11 rounded-lg border border-transparent bg-white/[0.05] px-3 py-2 text-base text-white sm:text-xs"
             aria-label="Novi termin"
           />
           <button disabled={busy || !rescheduleValue} onClick={() => updateStatus(res.id, 'reschedule', rescheduleValue)} className={btnConfirm}>Sačuvaj termin</button>
