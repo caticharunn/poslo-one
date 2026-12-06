@@ -544,7 +544,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           />
         </div>
 
-        <header className="relative z-10 flex h-16 shrink-0 items-center justify-between border-b border-white/[0.06] bg-gray-900/60 px-3 backdrop-blur-md sm:px-4 md:px-8">
+        <header className="relative z-10 flex h-[calc(4rem+env(safe-area-inset-top))] shrink-0 items-center pt-[env(safe-area-inset-top)] justify-between border-b border-white/[0.06] bg-gray-900/60 px-3 backdrop-blur-md sm:px-4 md:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               onClick={() => setMobileMenuOpen(true)}
