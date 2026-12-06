@@ -92,4 +92,4 @@ export function watchSystem() {
 }
 
 // Ista logika kao paint(), kao tekst za <head>, da se tema postavi prije prvog prikaza.
-export const THEME_BOOT = `try{(function(){var d=document.documentElement,m=localStorage.getItem('${MODE_KEY}');if(m!=='light'&&m!=='system')m='dark';var r=m==='system'?(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m;d.dataset.theme=r;d.style.colorScheme=r;d.style.backgroundColor=r==='light'?'${THEME_BG.light}':'${THEME_BG.dark}';var n=window.PosloNative;if(n&&typeof n.setTheme==='function')n.setTheme(r)})()}catch(e){}`;
+export const THEME_BOOT = `try{(function(){var d=document.documentElement,q=/[?&]tema=(light|dark|system)/.exec(location.search);if(q)localStorage.setItem('${MODE_KEY}',q[1]);var m=localStorage.getItem('${MODE_KEY}');if(m!=='light'&&m!=='system')m='dark';var r=m==='system'?(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m;d.dataset.theme=r;d.style.colorScheme=r;d.style.backgroundColor=r==='light'?'${THEME_BG.light}':'${THEME_BG.dark}';var n=window.PosloNative;if(n&&typeof n.setTheme==='function')n.setTheme(r)})()}catch(e){}`;
