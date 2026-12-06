@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import "./globals.css";
 import SiteShell from "../components/site/SiteShell";
+import { THEME_BOOT } from "../utils/colorMode";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://poslo.one"),
@@ -41,11 +42,11 @@ export default function RootLayout({
       lang="bs"
       data-scroll-behavior="smooth"
       className="antialiased"
-      // Tamna pozadina od prvog bajta: na sporim telefonima nema bijelog ekrana dok se CSS ne učita.
-      style={{ backgroundColor: "#030712" }}
       suppressHydrationWarning
     >
       <head>
+        {/* Tema (svijetla/tamna/sistem) i boja pozadine od prvog bajta: na sporim telefonima nema bljeska dok se CSS ne učita. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
         {/* Ako je izabran engleski, sakrij sadržaj na tren dok se tekst ne prebaci (bez bljeska bosanskog). */}
         <script
           dangerouslySetInnerHTML={{

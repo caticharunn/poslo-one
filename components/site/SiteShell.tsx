@@ -12,6 +12,7 @@ import AppChrome from '../app/AppChrome';
 
 import { GENERAL_SUBJECT, SiteContext } from './siteContext';
 import { refreshNativePush, syncNativeToken } from '../../utils/nativePush';
+import { THEME_BG, currentResolved, watchSystem } from '../../utils/colorMode';
 
 // Meni, pozadina i kontakt žive ovdje, iznad stranica, pa se ne učitavaju ponovo pri svakom prelazu.
 
@@ -23,6 +24,12 @@ const hasChrome = (path: string) =>
 
 export default function SiteShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() || '/';
+  // Tema: boja trake preglednika prema temi i praćenje sistemske postavke (kad je izabrano "Sistem").
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', THEME_BG[currentResolved()]);
+    return watchSystem();
+  }, []);
   // Sigurnosna mreža: ako React ili Safari (vraćanje stranice iz keša) skine klase app-ui/app-mode s <html>,
   // ponovo ih postavi pri svakoj promjeni stranice i kad se stranica vrati iz pozadine.
   useEffect(() => {

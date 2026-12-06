@@ -11,6 +11,7 @@ import { PARTNER_LOGOS } from "../../utils/partnerLogos";
 import NotificationBell from "./_components/NotificationBell";
 import InstallButton from "../../components/InstallButton";
 import { DEFAULT_THEME, THEME_EVENT, loadTheme, themeVars, type ThemeSettings } from "./_lib/theme";
+import { MODE_EVENT, currentResolved } from "../../utils/colorMode";
 import { useSwipeMenu } from "./_lib/useSwipeMenu";
 import { pullPrefs } from "./_lib/prefs";
 import { readQuick, writeQuick } from "../../utils/quickCache";
@@ -67,6 +68,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [checkingAccess, setCheckingAccess] = useState(true);
   const [accessStatus, setAccessStatus] = useState("none");
   const [theme, setTheme] = useState<ThemeSettings>(DEFAULT_THEME);
+  // Svijetla/tamna tema iz Profila (odvojeno od boje akcenta iz "Prilagodi izgled").
+  const [light, setLight] = useState(false);
+  useEffect(() => {
+    setLight(currentResolved() === "light");
+    const on = (e: Event) => setLight((e as CustomEvent<string>).detail === "light");
+    window.addEventListener(MODE_EVENT, on);
+    return () => window.removeEventListener(MODE_EVENT, on);
+  }, []);
   const drawerRef = useRef<HTMLElement>(null);
   const [isAdmin, setIsAdmin] = useState(false);
 
@@ -368,7 +377,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div
-      style={themeVars(theme) as CSSProperties}
+      style={themeVars(theme, light) as CSSProperties}
       className="flex h-dvh w-full min-w-0 overflow-hidden bg-gray-950 text-gray-100"
     >
       {/* DESKTOP SIDEBAR */}
@@ -398,7 +407,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <aside
           ref={drawerRef}
           style={{
-            ...(themeVars(theme) as CSSProperties),
+            ...(themeVars(theme, light) as CSSProperties),
             transform: dragX !== null ? `translateX(calc(${dragX}px - 100%))` : mobileMenuOpen ? "translateX(0)" : "translateX(-100%)",
             transition: dragX !== null ? "none" : "transform 320ms cubic-bezier(0.22, 1, 0.36, 1)",
           }}

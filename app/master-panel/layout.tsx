@@ -58,7 +58,7 @@ export default function MasterLayout({ children }: { children: React.ReactNode }
 
   if (state !== "ok") {
     return (
-      <div style={themeVars(theme) as CSSProperties} className="flex min-h-dvh items-center justify-center bg-gray-950 px-4 text-center">
+      <div style={themeVars(theme) as CSSProperties} className="theme-dark flex min-h-dvh items-center justify-center bg-gray-950 px-4 text-center">
         {state === "loading" ? (
           <p className="text-sm text-gray-400">Učitavanje...</p>
         ) : (
@@ -146,7 +146,7 @@ export default function MasterLayout({ children }: { children: React.ReactNode }
   );
 
   return (
-    <div style={themeVars(theme) as CSSProperties} className="flex h-dvh w-full min-w-0 overflow-hidden bg-gray-950 text-gray-100">
+    <div style={themeVars(theme) as CSSProperties} className="theme-dark flex h-dvh w-full min-w-0 overflow-hidden bg-gray-950 text-gray-100">
       <aside className="hidden w-72 shrink-0 flex-col justify-between border-r border-white/[0.06] bg-gray-900/80 md:flex">
         <div>
           <div className="border-b border-white/[0.06] p-5">{brand}</div>
