@@ -529,12 +529,19 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
           </div>
         </div>
 
-        <div className={`relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#0e172a] to-[#0b0f19] border border-white/10 p-6 md:p-10 shadow-2xl ${businessProfile.cover_url ? 'pt-44 sm:pt-56 md:pt-72' : ''}`}>
-          {businessProfile.cover_url ? (
-            // Naslovna slika: gore čista, prema nazivu firme se postepeno zamuti i stopi s pozadinom.
-            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[78%] fade-in">
+        <div className={`relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#0e172a] to-[#0b0f19] border border-white/10 p-6 md:p-10 shadow-2xl ${businessProfile.cover_url ? 'md:pt-72' : ''}`}>
+          {businessProfile.cover_url && (
+            // Telefon: naslovna slika cijela, iznad naziva (bez preklapanja s tekstom na slici).
+            <div aria-hidden="true" className="-mx-6 -mt-6 mb-5 md:hidden">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={businessProfile.cover_url} alt="" decoding="async" fetchPriority="high" onError={() => setBusinessProfile((p) => ({ ...p, cover_url: '' }))} className="absolute inset-0 h-full w-full object-cover" />
+              <img src={businessProfile.cover_url} alt="" decoding="async" fetchPriority="high" onError={() => setBusinessProfile((p) => ({ ...p, cover_url: '' }))} className="block h-auto max-h-[300px] w-full object-cover" />
+            </div>
+          )}
+          {businessProfile.cover_url ? (
+            // Računar: naslovna slika gore čista, prema nazivu firme se postepeno zamuti i stopi s pozadinom.
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 hidden h-[78%] fade-in md:block">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={businessProfile.cover_url} alt="" decoding="async" onError={() => setBusinessProfile((p) => ({ ...p, cover_url: '' }))} className="absolute inset-0 h-full w-full object-cover" />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={businessProfile.cover_url} alt="" decoding="async" className="absolute inset-0 h-full w-full scale-110 object-cover blur-xl [mask-image:linear-gradient(to_bottom,transparent_35%,black_80%)]" />
               <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-[#0b0f19]/30 to-[#0b0f19]" />
@@ -553,7 +560,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
                   <PartnerLogo slug={slug} name={businessProfile.name} src={businessProfile.logo_url} className="h-16 w-16 md:h-20 md:w-20" />
                 )}
                 <div className="min-w-0">
-                  <h1 className="text-4xl md:text-5xl font-black text-white tracking-tight">
+                  <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight [overflow-wrap:anywhere]">
                     {businessProfile.name}
                   </h1>
                   {businessProfile.category && (

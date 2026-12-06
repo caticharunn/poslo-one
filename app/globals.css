@@ -422,3 +422,4 @@ html.theme-anim,html.theme-anim *,html.theme-anim *::before,html.theme-anim *::a
 html[data-theme="light"] img[src*="poslo.one.png"]{content:url(/icons/icon-512.png)}
 /* Kartice u svijetloj temi: lagana sjena bez blura (štedi memoriju na telefonima). */
 html[data-theme="light"] [class~="bg-gray-900/70"]{backdrop-filter:none;-webkit-backdrop-filter:none}
+html[data-theme="light"] [class*="via-[#0b0f19]/"],html[data-theme="light"] [class*="via-[#030712]/"]{--tw-gradient-via:rgb(245 248 255 / 0.35)}
