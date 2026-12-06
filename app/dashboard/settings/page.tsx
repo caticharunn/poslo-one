@@ -8,6 +8,8 @@ import TimeInput24 from '../_components/TimeInput24';
 import PartnerLogo from '../../../components/PartnerLogo';
 import { CATALOG_CATEGORIES, categoryOf } from '../../../utils/catalog';
 import { canEditCatalogData, setupEndsAt } from '../../../utils/plan';
+import { normalizeSchedule, type Schedule } from '../../../utils/schedule';
+import { DayHoursAndBreaks, PartDayBlocks } from './ScheduleEditor';
 const MONTHS_GEN = ['januara', 'februara', 'marta', 'aprila', 'maja', 'juna', 'jula', 'augusta', 'septembra', 'oktobra', 'novembra', 'decembra'];
 const fmtDay = (t: number) => { const d = new Date(t); return `${d.getDate()}. ${MONTHS_GEN[d.getMonth()]}`; };
 
@@ -84,6 +86,8 @@ const prettyDate = (key: string) => {
 export default function SettingsPage() {
   const { business: ctxBusiness, ownerName: ctxOwnerName, refresh } = useBusiness();
   const [business, setBusiness] = useState({ id: '', name: '', city: '', category: '', phone: '', owner_email: '', address: '', work_start: '', work_end: '', work_days: [] as string[], google_review_url: '', rebook_weeks: null as number | null, closed_dates: [] as string[] });
+  const [schedule, setScheduleState] = useState<Schedule>({});
+  const setSchedule = (fn: (s: Schedule) => Schedule) => setScheduleState((s) => fn(s));
   const [newClosed, setNewClosed] = useState('');
   const [closedTo, setClosedTo] = useState('');
   const [logoBusy, setLogoBusy] = useState(false);
@@ -148,6 +152,7 @@ export default function SettingsPage() {
       rebook_weeks: ctxBusiness.rebook_weeks,
       closed_dates: ctxBusiness.closed_dates,
     });
+    setScheduleState(ctxBusiness.schedule || {});
     setOwnerName(ctxOwnerName);
     setLoading(false);
   }, [ctxBusiness, ctxOwnerName]);
@@ -180,6 +185,7 @@ export default function SettingsPage() {
         google_review_url: business.google_review_url.trim() || null,
         rebook_weeks: business.rebook_weeks,
         closed_dates: business.closed_dates,
+        schedule: normalizeSchedule(schedule),
       }),
     });
     const result = await response.json();
@@ -320,6 +326,14 @@ export default function SettingsPage() {
               ))}
             </div>
           </fieldset>
+          <DayHoursAndBreaks
+            schedule={schedule}
+            setSchedule={setSchedule}
+            workDays={business.work_days}
+            workStart={business.work_start}
+            workEnd={business.work_end}
+            inputClass={inputClass}
+          />
           </fieldset>
           <div className="space-y-5 border-t border-white/[0.06] pt-6 sm:col-span-2">
             <SectionTitle icon="star" title="Više klijenata i recenzija" text="Automatski mailovi koji vam vraćaju klijente i donose recenzije." />
@@ -357,7 +371,7 @@ export default function SettingsPage() {
           </div>
 
           <fieldset disabled={locked} className={`space-y-4 border-t border-white/[0.06] pt-6 sm:col-span-2 ${locked ? 'opacity-60' : ''}`}>
-            <SectionTitle icon="calendar" title="Pauza i godišnji odmor" text="Zaključani dani se klijentima ne nude za zakazivanje." />
+            <SectionTitle icon="calendar" title="Zaključani dani i sati" text="Godišnji odmor, slobodan dan ili samo par sati: klijenti to vrijeme ne mogu zakazati." />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
               <label className="block text-xs font-medium text-slate-300">
                 Od
@@ -400,6 +414,7 @@ export default function SettingsPage() {
             ) : (
               <p className="text-xs text-slate-500">Nema zaključanih dana.</p>
             )}
+            <PartDayBlocks schedule={schedule} setSchedule={setSchedule} DateField={DateField} inputClass={inputClass} />
             <p className="text-[11px] text-slate-500">Promjene se primjenjuju kad kliknete „Sačuvaj podatke”.</p>
           </fieldset>
 

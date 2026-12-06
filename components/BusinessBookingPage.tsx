@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
@@ -35,6 +35,8 @@ const DAY_EN: Record<string, string> = { pon: 'Mon', uto: 'Tue', sri: 'Wed', cet
 const dayLabel = (day: string, en: boolean) => (en ? DAY_EN[day.trim().toLocaleLowerCase('bs').slice(0, 3)] || day : day);
 import { PARTNER_LOGOS } from '../utils/partnerLogos';
 import InstallButton from './InstallButton';
+import BusinessReviews from './BusinessReviews';
+import { normalizeSchedule, slotAllowed, slotsFor, type Schedule } from '../utils/schedule';
 
 interface ServicePackage {
   id: string;
@@ -78,6 +80,7 @@ interface BusinessProfile {
   work_end: string;
   work_days: string[];
   closed_dates: string[];
+  schedule?: Schedule | null;
   logo_url: string;
   cover_url: string;
 }
@@ -87,22 +90,6 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key',
 );
 
-
-// Termini svakih 30 min unutar radnog vremena firme (zadnji počinje 30 min prije kraja).
-const generateTimeSlots = (start: string, end: string) => {
-  const toMin = (v: string) => {
-    const m = /^(\d{1,2}):(\d{2})/.exec(v || '');
-    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-  };
-  const from = toMin(start) ?? 8 * 60;
-  let to = toMin(end) ?? 17 * 60;
-  if (to <= from) to = from + 9 * 60;
-  const slots: string[] = [];
-  for (let t = from; t + 30 <= to; t += 30) {
-    slots.push(`${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`);
-  }
-  return slots;
-};
 
 // Oznake radnih dana iz baze ('Pon'...'Ned', i 'Cet' bez kvačice) prema Date.getDay().
 const DAY_CODES = ['Ned', 'Pon', 'Uto', 'Sri', 'Cet', 'Pet', 'Sub'];
@@ -158,6 +145,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
   const [checkOut, setCheckOut] = useState('');
   const { lang } = useLang();
   const t = BOOKING_TEXT[lang];
+  const getReviewToken = useCallback(async () => (await supabase.auth.getSession()).data.session?.access_token ?? null, []);
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
   // Kontakt iz profila prijavljenog korisnika (jedini izvor istine). null = još se provjerava prijava.
@@ -169,10 +157,9 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
   const [businessProfile, setBusinessProfile] = useState<BusinessProfile>(EMPTY_PROFILE);
   const [packages, setPackages] = useState<ServicePackage[]>([]);
 
-  const timeSlots = useMemo(
-    () => generateTimeSlots(businessProfile.work_start, businessProfile.work_end),
-    [businessProfile.work_start, businessProfile.work_end]
-  );
+  // Termini za odabrani datum: radno vrijeme tog dana, bez pauza i zaključanih sati.
+  const slotsOn = (date: string) => slotsFor(date, businessProfile, businessProfile.schedule)
+    .filter((time) => slotAllowed(date, time, activeDurationMinutes, businessProfile, businessProfile.schedule));
   const workDaySet = useMemo(() => new Set(businessProfile.work_days.map(normalizeDay)), [businessProfile.work_days]);
   // Bez upisanih radnih dana: radi se od ponedjeljka do subote.
   const isWorkDay = (d: Date) => (workDaySet.size === 0 ? d.getDay() !== 0 : workDaySet.has(normalizeDay(DAY_CODES[d.getDay()])));
@@ -257,6 +244,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
           work_end: String(profile.work_end || '').slice(0, 5),
           work_days: Array.isArray(profile.work_days) ? profile.work_days : [],
           closed_dates: Array.isArray(profile.closed_dates) ? profile.closed_dates : [],
+          schedule: normalizeSchedule(profile.schedule),
           logo_url: typeof profile.logo_url === 'string' ? profile.logo_url : '',
           cover_url: typeof profile.cover_url === 'string' ? profile.cover_url : '',
         });
@@ -782,13 +770,14 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
                     const dStr = dayNum < 10 ? `0${dayNum}` : `${dayNum}`;
                     const fullDateStr = `${calYear}-${mStr}-${dStr}`;
 
-                    const freeSlotsCount = timeSlots.filter((t) => {
+                    const daySlots = slotsOn(fullDateStr);
+                    const freeSlotsCount = daySlots.filter((t) => {
                       const slotStart = new Date(`${fullDateStr}T${t}:00`).getTime();
                       const slotEnd = slotStart + activeDurationMinutes * 60000;
                       return slotStart > Date.now() && !rangesOverlap(slotStart, slotEnd, busyRanges);
                     }).length;
 
-                    const isFullyBooked = timeSlots.length > 0 && freeSlotsCount === 0;
+                    const isFullyBooked = freeSlotsCount === 0;
                     const isClosed = businessProfile.closed_dates.includes(fullDateStr);
                     const isDisabled = isPast || isSunday || isFullyBooked || isClosed;
                     const isSelected = resDate === fullDateStr;
@@ -829,7 +818,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
                     {selectedPackage && <span className="text-gray-500"> ({t.durationLower}: {selectedPackage.duration})</span>}:
                   </label>
                   <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                    {timeSlots.filter((time) => new Date(`${resDate}T${time}:00`).getTime() > Date.now()).map((time) => {
+                    {slotsOn(resDate).filter((time) => new Date(`${resDate}T${time}:00`).getTime() > Date.now()).map((time) => {
                       const slotStart = new Date(`${resDate}T${time}:00`).getTime();
                       const slotEnd = slotStart + activeDurationMinutes * 60000;
                       const isTaken = rangesOverlap(slotStart, slotEnd, busyRanges);
@@ -1118,6 +1107,8 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
         </div>
       </section>
       )}
+
+      <BusinessReviews slug={BUSINESS_SLUG} lang={lang} getToken={getReviewToken} />
 
       <Footer onOpenPrivacy={() => {}} />
     </main>

@@ -5,6 +5,7 @@ import { safeHttpUrl } from '../../../utils/growthEmails';
 import { jobsEnabled } from '../../../utils/jobs';
 import { categoryOf } from '../../../utils/catalog';
 import { canEditCatalogData, PLAN_LOCK_MESSAGE, PRO_ONLY_BUSINESS_FIELDS } from '../../../utils/plan';
+import { normalizeSchedule } from '../../../utils/schedule';
 
 const RESERVATION_FIELDS = 'id, business_id, user_id, customer_name, customer_phone, customer_email, service_name, reservation_date, status, created_at, price, duration_minutes';
 
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
     const { admin, businessId, user } = result.context;
     // scope=business: lagan odgovor bez rezervacija (za layout i postavke).
     const lightweight = request.nextUrl.searchParams.get('scope') === 'business';
-    const [businessResult, reservations, servicesResult, profileResult] = await Promise.all([
+    const [businessResult, reservations, servicesResult, profileResult, scheduleResult] = await Promise.all([
       admin.from('businesses')
         .select('id, name, slug, category, city, address, phone, owner_email, work_start, work_end, work_days, google_review_url, rebook_weeks, closed_dates, logo_url, plan, plan_until, auto_confirm, jobs_mode, created_at')
         .eq('id', businessId)
@@ -41,6 +42,8 @@ export async function GET(request: NextRequest) {
       lightweight ? Promise.resolve([] as Record<string, unknown>[]) : loadReservations(admin, businessId),
       admin.from('services').select('id, price_on_request').eq('business_id', businessId),
       admin.from('profiles').select('name').eq('id', user.id).maybeSingle(),
+      // Posebno: ako kolona schedule još ne postoji, panel radi kao prije.
+      admin.from('businesses').select('schedule').eq('id', businessId).maybeSingle(),
     ]);
 
     if (businessResult.error) throw businessResult.error;
@@ -48,7 +51,7 @@ export async function GET(request: NextRequest) {
 
     const services = servicesResult.data || [];
     return NextResponse.json({
-      business: { ...businessResult.data, jobs_enabled: jobsEnabled(businessResult.data || {}, services, categoryOf) },
+      business: { ...businessResult.data, schedule: scheduleResult.error ? null : normalizeSchedule((scheduleResult.data as { schedule?: unknown } | null)?.schedule), jobs_enabled: jobsEnabled(businessResult.data || {}, services, categoryOf) },
       reservations,
       serviceCount: services.length,
       ownerName: typeof profileResult.data?.name === 'string' ? profileResult.data.name : '',
@@ -65,7 +68,7 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const allowedFields = ['name', 'category', 'city', 'address', 'phone', 'owner_email', 'work_start', 'work_end', 'work_days', 'google_review_url', 'rebook_weeks', 'closed_dates', 'auto_confirm', 'jobs_mode'];
+    const allowedFields = ['name', 'category', 'city', 'address', 'phone', 'owner_email', 'work_start', 'work_end', 'work_days', 'google_review_url', 'rebook_weeks', 'closed_dates', 'auto_confirm', 'jobs_mode', 'schedule'];
     const changes = Object.fromEntries(
       Object.entries(body).filter(([key]) => allowedFields.includes(key)),
     );
@@ -119,6 +122,13 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: 'Zaključani dani nisu ispravni.' }, { status: 400 });
       }
       changes.closed_dates = [...new Set(list as string[])].sort();
+    }
+
+    if ('schedule' in changes) {
+      if (changes.schedule !== null && (typeof changes.schedule !== 'object' || JSON.stringify(changes.schedule).length > 20000)) {
+        return NextResponse.json({ error: 'Raspored nije ispravan.' }, { status: 400 });
+      }
+      changes.schedule = normalizeSchedule(changes.schedule);
     }
 
     const limits: Record<string, number> = { name: 150, category: 150, city: 100, address: 200, phone: 40, owner_email: 120 };

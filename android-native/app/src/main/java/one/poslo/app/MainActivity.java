@@ -32,6 +32,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.google.firebase.messaging.FirebaseMessaging;
 
@@ -49,7 +50,9 @@ public class MainActivity extends Activity {
     private static final int FILE_REQUEST = 41;
     private static final int PUSH_REQUEST = 42;
 
+    private static final int BG_LIGHT = Color.parseColor("#EEF3FF");
     private WebView web;
+    private FrameLayout root;
     private ValueCallback<Uri[]> fileCallback;
     private boolean offline;
 
@@ -61,7 +64,7 @@ public class MainActivity extends Activity {
 
         // Pun ekran; sadržaj se odmiče od statusne i navigacijske trake.
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(BG);
         web = new WebView(this);
         web.setBackgroundColor(BG);
@@ -72,6 +75,8 @@ public class MainActivity extends Activity {
             return WindowInsetsCompat.CONSUMED;
         });
         setContentView(root);
+        // Zadnja tema odmah pri otvaranju (da nema bljeska tamne trake u svijetloj temi).
+        applyTheme(getSharedPreferences("poslo", Context.MODE_PRIVATE).getBoolean("light", false));
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -298,10 +303,28 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Stranica javlja temu (light/dark): statusna i donja traka dobiju istu boju i čitljive ikone. */
+        @JavascriptInterface
+        public void setTheme(String mode) {
+            final boolean light = "light".equals(mode);
+            runOnUiThread(() -> applyTheme(light));
+        }
+
         @JavascriptInterface
         public void refreshToken() {
             if (pushAllowed()) deliverToken();
         }
+    }
+
+    private void applyTheme(boolean light) {
+        int bg = light ? BG_LIGHT : BG;
+        if (root != null) root.setBackgroundColor(bg);
+        if (web != null) web.setBackgroundColor(bg);
+        getWindow().getDecorView().setBackgroundColor(bg);
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        c.setAppearanceLightStatusBars(light);
+        c.setAppearanceLightNavigationBars(light);
+        getSharedPreferences("poslo", Context.MODE_PRIVATE).edit().putBoolean("light", light).apply();
     }
 
     @Override
