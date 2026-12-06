@@ -10,6 +10,8 @@ import PartnerLogo from "../../components/PartnerLogo";
 import { PARTNER_LOGOS } from "../../utils/partnerLogos";
 import NotificationBell from "./_components/NotificationBell";
 import InstallButton from "../../components/InstallButton";
+import { categoryOf } from "../../utils/catalog";
+import { panelModeOf, type PanelMode } from "../../utils/panelMode";
 import ThemeSwitch from "../../components/ThemeSwitch";
 import { DEFAULT_THEME, THEME_EVENT, loadTheme, themeVars, type ThemeSettings } from "./_lib/theme";
 import { MODE_EVENT, currentResolved } from "../../utils/colorMode";
@@ -57,6 +59,42 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
   },
 ];
 
+// Firme koje rade na upite (građevina, solari) i smještaj (vile, apartmani) imaju svoj, jednostavniji meni.
+const MAIN_BY_MODE: Record<PanelMode, NavItem[]> = {
+  termini: SECTIONS[0].items,
+  poslovi: [
+    { href: "/dashboard", label: "Kontrolna ploča", icon: "dashboard", exact: true },
+    { href: "/dashboard/inquiries", label: "Poslovi", icon: "briefcase" },
+    { href: "/dashboard/customers", label: "Klijenti", icon: "users" },
+    { href: "/dashboard/services", label: "Usluge i cijene", icon: "tag" },
+    { href: "/dashboard/recenzije", label: "Recenzije", icon: "star" },
+  ],
+  smjestaj: [
+    { href: "/dashboard", label: "Kontrolna ploča", icon: "dashboard", exact: true },
+    { href: "/dashboard/kalendar", label: "Kalendar zauzetosti", icon: "calendar" },
+    { href: "/dashboard/reservations", label: "Boravci", icon: "bed" },
+    { href: "/dashboard/services", label: "Smještajne jedinice", icon: "home" },
+    { href: "/dashboard/customers", label: "Gosti", icon: "users" },
+    { href: "/dashboard/inquiries", label: "Upiti", icon: "bell" },
+    { href: "/dashboard/recenzije", label: "Recenzije", icon: "star" },
+  ],
+};
+const BOTTOM_BY_MODE: Record<PanelMode, NavItem[]> = {
+  termini: BOTTOM_NAV,
+  poslovi: [
+    { href: "/dashboard", label: "Danas", icon: "home", exact: true },
+    { href: "/dashboard/inquiries", label: "Poslovi", icon: "briefcase" },
+    { href: "/dashboard/customers", label: "Klijenti", icon: "users" },
+    { href: "/dashboard/recenzije", label: "Recenzije", icon: "star" },
+  ],
+  smjestaj: [
+    { href: "/dashboard", label: "Danas", icon: "home", exact: true },
+    { href: "/dashboard/kalendar", label: "Kalendar", icon: "calendar" },
+    { href: "/dashboard/reservations", label: "Boravci", icon: "bed" },
+    { href: "/dashboard/customers", label: "Gosti", icon: "users" },
+  ],
+};
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -64,6 +102,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [business, setBusiness] = useState<DashboardBusiness>(normalizeBusiness(null));
   // Firme koje rade po upitima vide "Poslovi" umjesto "Upiti".
   const labelOf = (item: NavItem) => (item.href === "/dashboard/inquiries" && business.jobs_enabled ? "Poslovi" : item.label);
+  const mode = panelModeOf(categoryOf(business.category), business.jobs_enabled);
+  const sections = [{ title: SECTIONS[0].title, items: MAIN_BY_MODE[mode] }, SECTIONS[1]];
+  const bottomNav = BOTTOM_BY_MODE[mode];
   const [prefsVersion, setPrefsVersion] = useState(0);
   const [ownerName, setOwnerName] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -319,11 +360,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     item.exact ? pathname === item.href : Boolean(pathname && pathname.startsWith(item.href));
 
   const currentTitle =
-    SECTIONS.flatMap((section) => section.items).find(isActive)?.label || "Panel za upravljanje";
+    sections.flatMap((section) => section.items).find(isActive)?.label || "Panel za upravljanje";
 
   const q = query.trim().toLowerCase();
   const match = (item: NavItem) => !q || labelOf(item).toLowerCase().includes(q);
-  const [mainSection, firmaSection] = SECTIONS;
+  const [mainSection, firmaSection] = sections;
   const firmaActive = firmaSection.items.some(isActive);
   const firmaShown = firmaOpen || firmaActive || Boolean(q);
 
@@ -613,7 +654,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           aria-label="Brza navigacija"
           className="relative z-10 grid shrink-0 grid-cols-5 border-t border-white/[0.07] bg-gray-900/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
         >
-          {BOTTOM_NAV.map((item) => {
+          {bottomNav.map((item) => {
             const active = isActive(item);
             return (
               <Link

@@ -11,6 +11,10 @@ import SetupChecklist from './_components/SetupChecklist';
 import MonthlyGoal from './_components/MonthlyGoal';
 import JobsSummaryCard from './_components/JobsSummaryCard';
 import { useBusiness } from './_lib/business-context';
+import { categoryOf } from '../../utils/catalog';
+import { panelModeOf } from '../../utils/panelMode';
+import JobsHome from './_components/JobsHome';
+import StayHome from './_components/StayHome';
 import CountUp from './_components/CountUp';
 import { fullDate, longToday, monthShort, shortDateTime, timeOf, weekdayShort } from './_lib/dates';
 
@@ -216,7 +220,7 @@ function ReservationRow({
   );
 }
 
-export default function DashboardPage() {
+function TerminiHome() {
   const [business, setBusiness] = useState<Business>({ id: '', slug: '', name: '', city: '', address: '', phone: '', work_start: '', work_end: '', work_days: [], logo_url: '' });
   const [ownerName, setOwnerName] = useState('');
   const [loading, setLoading] = useState(true);
@@ -842,4 +846,18 @@ export default function DashboardPage() {
       </section>
     </div>
   );
+}
+// Kontrolna ploča zavisi od djelatnosti: termini, poslovi (građevina, solari) ili smještaj.
+export default function DashboardPage() {
+  const { business } = useBusiness();
+  const mode = panelModeOf(categoryOf(business.category), business.jobs_enabled);
+  if (!business.id) return <TerminiHomeGate />;
+  if (mode === 'poslovi') return <JobsHome />;
+  if (mode === 'smjestaj') return <StayHome />;
+  return <TerminiHome />;
+}
+
+// Dok se podaci firme ne učitaju (kratko), samo okvir bez sadržaja.
+function TerminiHomeGate() {
+  return <div className="mx-auto h-64 max-w-7xl animate-pulse rounded-[var(--po-radius)] bg-white/[0.03]" />;
 }

@@ -10,6 +10,8 @@ import { CATALOG_CATEGORIES, categoryOf } from '../../../utils/catalog';
 import { canEditCatalogData, setupEndsAt } from '../../../utils/plan';
 import { normalizeSchedule, type Schedule } from '../../../utils/schedule';
 import { Breaks, PartDayBlocks, WorkWeek } from './ScheduleEditor';
+import { panelModeOf } from '../../../utils/panelMode';
+import { CHECK_OUT_TIME, checkInTime } from '../../../utils/stay';
 const MONTHS_GEN = ['januara', 'februara', 'marta', 'aprila', 'maja', 'juna', 'jula', 'augusta', 'septembra', 'oktobra', 'novembra', 'decembra'];
 const fmtDay = (t: number) => { const d = new Date(t); return `${d.getDate()}. ${MONTHS_GEN[d.getMonth()]}`; };
 
@@ -103,6 +105,8 @@ export default function SettingsPage() {
   const [logoBusy, setLogoBusy] = useState(false);
   const [logoMessage, setLogoMessage] = useState('');
   const locked = !canEditCatalogData(ctxBusiness.plan, ctxBusiness.created_at);
+  // Građevina i solari rade na upite, vile i apartmani na noćenja: drugačiji dio za vrijeme.
+  const mode = panelModeOf(categoryOf(ctxBusiness.category), ctxBusiness.jobs_enabled);
   const setupUntil = ctxBusiness.plan === 'starter' && !locked ? setupEndsAt(ctxBusiness.created_at) : 0;
 
   const changeLogo = async (file: File | null) => {
@@ -290,8 +294,29 @@ export default function SettingsPage() {
           </section>
 
           {/* RADNO VRIJEME */}
+          {mode === 'smjestaj' ? (
+          <section className={panel} aria-label="Prijava i odjava">
+            <SectionTitle icon="calendar" title="Prijava i odjava" text="Kada gosti mogu doći i do kada moraju napustiti smještaj." />
+            <fieldset disabled={locked} className={`space-y-3 ${locked ? 'opacity-60' : ''}`}>
+              <Field label="Prijava od">
+                <select
+                  value={checkInTime(business.work_start)}
+                  onChange={(e) => setBusiness((c) => ({ ...c, work_start: e.target.value }))}
+                  className={inputClass}
+                >
+                  {Array.from({ length: 23 }, (_, i) => `${String(11 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`).map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </Field>
+              <div className="flex items-center justify-between rounded-xl bg-white/[0.03] px-3.5 py-3 text-sm">
+                <span className="font-semibold text-slate-200">Odjava do</span>
+                <span className="font-semibold text-white">{CHECK_OUT_TIME}</span>
+              </div>
+              <p className="text-[11px] text-slate-500">Gosti rezervišu od datuma do datuma. Zauzete noći vidite u "Kalendar zauzetosti".</p>
+            </fieldset>
+          </section>
+          ) : (
           <section className={panel} aria-label="Radno vrijeme">
-            <SectionTitle icon="calendar" title="Radno vrijeme" text="Prekidač pali dan. Sati u redu važe samo za taj dan." />
+            <SectionTitle icon="calendar" title="Radno vrijeme" text={mode === 'poslovi' ? 'Kada se javljate klijentima. Vidi se na vašoj stranici.' : 'Prekidač pali dan. Sati u redu važe samo za taj dan.'} />
             <fieldset disabled={locked} className={`space-y-6 ${locked ? 'opacity-60' : ''}`}>
               <WorkWeek
                 workDays={business.work_days}
@@ -302,12 +327,14 @@ export default function SettingsPage() {
                 schedule={schedule}
                 setSchedule={setSchedule}
               />
-              <Breaks schedule={schedule} setSchedule={setSchedule} workDays={business.work_days} />
+              {mode === 'termini' && <Breaks schedule={schedule} setSchedule={setSchedule} workDays={business.work_days} />}
             </fieldset>
           </section>
+          )}
         </div>
 
-        {/* ZAKLJUČANI DANI I SATI */}
+        {/* ZAKLJUČANI DANI I SATI (ne treba firmama koje rade na upite) */}
+        {mode !== 'poslovi' && (
         <section className={panel} aria-label="Zaključani dani i sati">
           <SectionTitle icon="calendar" title="Zaključani dani i sati" text="Godišnji odmor, slobodan dan ili samo par sati: klijenti to vrijeme ne mogu zakazati." />
           <fieldset disabled={locked} className={`grid grid-cols-1 gap-6 lg:grid-cols-2 ${locked ? 'opacity-60' : ''}`}>
@@ -354,9 +381,10 @@ export default function SettingsPage() {
                 <p className="text-xs text-slate-500/70">Nema zaključanih dana.</p>
               )}
             </div>
-            <PartDayBlocks schedule={schedule} setSchedule={setSchedule} DateField={DateField} inputClass={inputClass} />
+            {mode === 'termini' && <PartDayBlocks schedule={schedule} setSchedule={setSchedule} DateField={DateField} inputClass={inputClass} />}
           </fieldset>
         </section>
+        )}
 
         {/* VIŠE KLIJENATA */}
         <section className={panel} aria-label="Više klijenata i recenzija">
@@ -404,7 +432,7 @@ export default function SettingsPage() {
         </div>
       </form>
 
-      <BookingConfirmCard />
+      {mode !== 'poslovi' && <BookingConfirmCard />}
     </div>
   );
 }

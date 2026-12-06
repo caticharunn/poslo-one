@@ -185,7 +185,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
   // Firme koje rade po ponudi (građevina ili sve usluge "na upit"): nema kalendara, klijent šalje upit.
   const inquiryOnly =
     !isStay &&
-    (categoryOf(businessProfile.category) === 'gradjevina-i-radovi' || (packages.length > 0 && packages.every((p) => p.price === 'Na upit')));
+    (['gradjevina-i-radovi', 'solarni-sistemi'].includes(categoryOf(businessProfile.category)) || (packages.length > 0 && packages.every((p) => p.price === 'Na upit')));
   const stayCheckInAt = checkInTime(businessProfile.work_start);
   const occupied = useMemo(
     () => (selectedPackage ? occupiedNights(takenRows, selectedPackage.name) : new Set<string>()),

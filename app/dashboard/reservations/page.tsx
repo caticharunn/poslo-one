@@ -8,6 +8,8 @@ import PushToggle from '../_components/PushToggle';
 import { allowedActions, statusKind, TARGET_STATUS, type ReservationAction } from '../../../utils/reservationFlow';
 import Board from './Board';
 import { useBusiness } from '../_lib/business-context';
+import { categoryOf } from '../../../utils/catalog';
+import { isStayCategory } from '../../../utils/stay';
 
 const VIEW_KEY = 'poslo-reservations-view';
 
@@ -212,8 +214,8 @@ export default function AdminReservationsPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-12 text-gray-100">
       <div>
-        <h2 className="text-3xl font-bold tracking-tight text-white">Rezervacije i kalendar</h2>
-        <p className="mt-1 text-sm text-slate-400">Automatski pregled svih prijava klijenata, termina i statusa.</p>
+        <h2 className="text-3xl font-bold tracking-tight text-white">{isStayCategory(categoryOf(business.category)) ? 'Boravci' : 'Rezervacije i kalendar'}</h2>
+        <p className="mt-1 text-sm text-slate-400">{isStayCategory(categoryOf(business.category)) ? 'Sve rezervacije smještaja i njihov status. Zauzete noći vidite u "Kalendar zauzetosti".' : 'Automatski pregled svih prijava klijenata, termina i statusa.'}</p>
       </div>
 
       <PushToggle />
