@@ -29,6 +29,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // iPhone: env(safe-area-inset-*) dobija stvarne vrijednosti, pa donja traka ne ide ispod linije za povratak.
+  viewportFit: "cover",
   themeColor: "#030712",
 };
 
