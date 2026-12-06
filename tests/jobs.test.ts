@@ -55,7 +55,9 @@ test('ko vidi Poslove: građevina, sve usluge na upit ili ručni izbor', () => {
   assert.equal(jobsEnabled({ category: 'Građevinski radovi' }, [], categoryOf), true);
   assert.equal(jobsEnabled({ category: 'gradjevina-i-radovi' }, [{ price_on_request: false }], categoryOf), true);
   assert.equal(jobsEnabled({ category: 'Frizerski salon' }, [{ price_on_request: false }], categoryOf), false);
-  assert.equal(jobsEnabled({ category: 'Solarni sistemi' }, [{ price_on_request: true }, { price_on_request: false }], categoryOf), false);
+  assert.equal(jobsEnabled({ category: 'Solarni sistemi' }, [{ price_on_request: true }, { price_on_request: false }], categoryOf), true);
+  assert.equal(jobsEnabled({ category: 'solarni-sistemi', jobs_mode: 'off' }, [], categoryOf), false);
+  assert.equal(jobsEnabled({ category: 'vile-apartmani' }, [{ price_on_request: true }], categoryOf), false);
   assert.equal(jobsEnabled({ category: 'Ostalo' }, [{ price_on_request: true }, { price_on_request: true }], categoryOf), true);
   assert.equal(jobsEnabled({ category: 'Ostalo' }, [], categoryOf), false);
   assert.equal(jobsEnabled({ category: 'Građevina', jobs_mode: 'off' }, [], categoryOf), false);

@@ -117,7 +117,7 @@ export function summarizeJobs(rows: JobRow[], now = new Date()) {
   return out;
 }
 
-// Ko vidi "Poslove": ručni izbor firme ima prednost; inače građevina ili firma kojoj su sve usluge "na upit".
+// Ko vidi "Poslove": ručni izbor firme ima prednost; inače građevina, solari ili firma kojoj su sve usluge "na upit".
 export function jobsEnabled(
   business: { jobs_mode?: string | null; category?: string | null },
   services: { price_on_request?: boolean | null }[],
@@ -125,6 +125,8 @@ export function jobsEnabled(
 ) {
   if (business.jobs_mode === 'on') return true;
   if (business.jobs_mode === 'off') return false;
-  if (categoryOf(business.category) === 'gradjevina-i-radovi') return true;
+  const slug = categoryOf(business.category);
+  if (slug === 'gradjevina-i-radovi' || slug === 'solarni-sistemi') return true;
+  if (slug === 'vile-apartmani') return false; // smještaj ima svoj panel
   return services.length > 0 && services.every((s) => s.price_on_request === true);
 }
