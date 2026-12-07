@@ -10,7 +10,7 @@ const securityHeaders = [
   // Ne otkriva pune adrese stranica drugim sajtovima.
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   // Isključuje funkcije uređaja koje aplikacija ne koristi.
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=(), usb=()" },
   { key: "X-DNS-Prefetch-Control", value: "on" },
 ];
 
