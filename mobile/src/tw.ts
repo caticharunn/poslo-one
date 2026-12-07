@@ -138,6 +138,9 @@ function one(cls: string, s: Style) {
   }
 
   let m: RegExpMatchArray | null;
+  // Širina/visina u postocima: w-1/2, w-[86%].
+  if ((m = c.match(/^(w|h)-(\d+)\/(\d+)$/))) { s[m[1] === 'w' ? 'width' : 'height'] = `${(Number(m[2]) / Number(m[3])) * 100}%`; return; }
+  if ((m = c.match(/^(w|h)-\[(\d+(?:\.\d+)?)%\]$/))) { s[m[1] === 'w' ? 'width' : 'height'] = `${m[2]}%`; return; }
   if ((m = c.match(/^opacity-(\d+)$/))) { s.opacity = Number(m[1]) / 100; return; }
   if ((m = c.match(/^z-(\d+)$/))) { s.zIndex = Number(m[1]); return; }
   if ((m = c.match(/^rounded(?:-(t|b|l|r|tl|tr|bl|br))?(?:-(.+))?$/))) {
@@ -154,7 +157,7 @@ function one(cls: string, s: Style) {
     return;
   }
   if ((m = c.match(/^text-(xs|sm|base|lg|xl|2xl|3xl|4xl|5xl)$/))) { s.fontSize = SIZE[m[1]][0]; s.lineHeight = SIZE[m[1]][1]; return; }
-  if ((m = c.match(/^text-\[(\d+)px\]$/))) { s.fontSize = Number(m[1]); s.lineHeight = Math.round(Number(m[1]) * 1.4); return; }
+  if ((m = c.match(/^text-\[(\d+(?:\.\d+)?)px\]$/))) { s.fontSize = Number(m[1]); s.lineHeight = Math.round(Number(m[1]) * 1.4); return; }
   if ((m = c.match(/^font-(normal|medium|semibold|bold|extrabold|black)$/))) { s.fontWeight = WEIGHT[m[1]]; return; }
   if ((m = c.match(/^tracking-(tighter|tight|normal|wide|wider|widest)$/))) { s._tracking = TRACK[m[1]]; return; }
   if ((m = c.match(/^leading-(none|tight|snug|normal|relaxed|loose)$/))) { s._leading = LEAD[m[1]]; return; }
