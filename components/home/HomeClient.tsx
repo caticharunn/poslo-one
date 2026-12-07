@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import StoreButtons from "./StoreButtons";
 import Footer from "../Footer";
@@ -80,30 +79,9 @@ export default function HomeClient({ businesses, retry }: { businesses: CatalogB
 
   return (
     <main className="relative min-h-screen overflow-x-hidden bg-[#030712] font-sans text-white">
-      <div className="relative z-10 mx-auto max-w-7xl px-4 pb-16 pt-28 sm:pt-36">
+      <div className="relative z-10 mx-auto max-w-7xl px-4 pb-16 pt-24 sm:pt-28">
         {/* Vlasnik firme u aplikaciji: brz pregled i ulaz u panel */}
         <OwnerCard />
-
-        {/* Vrh: odmah jasno da se ovdje zakazuje. Na webu desno telefoni i dugmad za aplikacije; u aplikaciji samo naslov. */}
-        <div className="home-hero mb-12 grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
-          <div className="home-hero-text mx-auto max-w-3xl space-y-4 text-center lg:mx-0 lg:text-left">
-            <span className="inline-block rounded-full border border-blue-500/20 bg-blue-500/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-blue-400">
-              {t.kicker}
-            </span>
-            <h1 className="text-4xl font-extrabold leading-[1.05] tracking-tight text-white sm:text-5xl md:text-6xl lg:text-7xl">
-              {t.title1}
-              <br />
-              <span className="bg-gradient-to-r from-blue-400 to-violet-400 bg-clip-text text-transparent">{t.title2}</span>
-            </h1>
-            <p className="mx-auto max-w-xl text-sm leading-relaxed text-slate-400 md:text-base lg:mx-0 lg:text-lg">{t.lead}</p>
-            <StoreButtons className="pt-3" />
-          </div>
-          <div className="web-only relative hidden h-[460px] lg:block" role="img" aria-label={t.phones}>
-            <div className="pointer-events-none absolute left-1/2 top-1/2 h-[380px] w-[380px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-600/[0.16] blur-[110px]" />
-            <Image src="/app-preview/termini.webp" alt="" width={459} height={954} priority className="absolute left-[8%] top-10 h-[400px] w-auto -rotate-6 opacity-80 drop-shadow-2xl" />
-            <Image src="/app-preview/pocetna.webp" alt="" width={459} height={954} priority className="absolute right-[10%] top-0 h-[440px] w-auto drop-shadow-2xl" />
-          </div>
-        </div>
 
         {/* Djelatnosti, pa video i kako radi, pa firme: isti podaci i linkovi kao ranije */}
         <CatalogBrowser
