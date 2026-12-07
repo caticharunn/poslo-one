@@ -69,7 +69,7 @@ export default function Djelatnost() {
       <T display cls="mb-3 text-center text-3xl font-extrabold text-white">{t.emptyTitle}</T>
       <T cls="mb-8 text-center text-sm text-gray-400">{t.emptyText}</T>
       <V cls="w-full gap-2">
-        <P onPress={() => Linking.openURL(`${SITE}/registracija`)} cls="items-center rounded-xl bg-blue-600 px-6 py-3">
+        <P onPress={() => router.push('/registracija')} cls="items-center rounded-xl bg-blue-600 px-6 py-3">
           <T cls="text-sm font-bold text-white">{t.add}</T>
         </P>
         <P onPress={() => router.back()} cls="items-center rounded-xl border border-white/10 px-6 py-3">

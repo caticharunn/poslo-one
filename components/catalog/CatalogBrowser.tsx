@@ -248,6 +248,7 @@ export default function CatalogBrowser({
                 ) : (
                   <span className="rounded-md bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-bold text-blue-300">{t.noReviews}</span>
                 )}
+                {b.city && <span className="ml-1 truncate text-slate-400">· {b.city}</span>}
                 {mode === 'near' && distOf(b) !== null && <span className="ml-1 text-slate-400">· {t.km(distOf(b)!)}</span>}
               </p>
             )}
@@ -256,7 +257,7 @@ export default function CatalogBrowser({
                 const c = categoryBySlug(b.category);
                 return c ? categoryText(c, lang).short : t.services;
               })()}
-              {b.city ? ` · ${b.city}` : ''}
+              {!homeLayout && b.city ? ` · ${b.city}` : ''}
             </p>
           </div>
           <span className="text-xs font-semibold text-blue-300">{t.book}</span>
