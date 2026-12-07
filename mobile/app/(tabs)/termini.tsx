@@ -82,7 +82,7 @@ export default function Termini() {
   const data = [...upcoming.map((r) => ({ r, past: false })), ...past.map((r) => ({ r, past: true }))];
 
   return (
-    <SafeAreaView style={s.screen} edges={['top']}>
+    <SafeAreaView style={s.screen} edges={[]}>
       <FlatList
         data={data}
         keyExtractor={(x) => String(x.r.id)}

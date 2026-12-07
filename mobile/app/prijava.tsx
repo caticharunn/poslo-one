@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
+import { AppHeader } from '../src/chrome';
 import { supabase } from '../src/supabase';
 import { C, SITE } from '../src/theme';
 
@@ -59,6 +60,7 @@ export default function Prijava() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <AppHeader back />
       <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <Text style={s.title}>{register ? 'Napravi nalog' : 'Prijavi se'}</Text>
         <Text style={s.sub}>Isti nalog kao na poslo.one.</Text>

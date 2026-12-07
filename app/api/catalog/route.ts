@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getCatalogBusinesses } from '../../../utils/catalogData';
 
-export const revalidate = 60;
+// Bez keša: nova firma se u aplikaciji pojavi čim sačuva profil i usluge.
+export const dynamic = 'force-dynamic';
 
 // Javni katalog: samo aktivne firme i samo podaci koji su ionako javni na njihovoj stranici.
 export async function GET() {

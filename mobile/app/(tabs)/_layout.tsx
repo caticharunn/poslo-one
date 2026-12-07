@@ -1,30 +1,23 @@
+import { View } from 'react-native';
 import { Tabs } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { C } from '../../src/theme';
+import { AppHeader, MoreSheet, TabBar } from '../../src/chrome';
 
+// Isto kao u aplikaciji na webu: zaglavlje gore, četiri taba dolje, meni "Više" odozdo.
 export default function TabsLayout() {
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: C.blue,
-        tabBarInactiveTintColor: C.mute,
-        tabBarStyle: { backgroundColor: C.card, borderTopColor: C.line },
-        sceneStyle: { backgroundColor: C.bg },
-      }}
-    >
-      <Tabs.Screen
-        name="index"
-        options={{ title: 'Početna', tabBarIcon: ({ color, size }) => <Ionicons name="search" color={color as string} size={size} /> }}
-      />
-      <Tabs.Screen
-        name="termini"
-        options={{ title: 'Moji termini', tabBarIcon: ({ color, size }) => <Ionicons name="calendar-outline" color={color as string} size={size} /> }}
-      />
-      <Tabs.Screen
-        name="profil"
-        options={{ title: 'Profil', tabBarIcon: ({ color, size }) => <Ionicons name="person-circle-outline" color={color as string} size={size} /> }}
-      />
-    </Tabs>
+    <View style={{ flex: 1, backgroundColor: '#030712' }}>
+      <AppHeader />
+      <View style={{ flex: 1 }}>
+        <Tabs
+          tabBar={(props) => <TabBar {...(props as any)} />}
+          screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: '#030712' } }}
+        >
+          <Tabs.Screen name="index" />
+          <Tabs.Screen name="termini" />
+          <Tabs.Screen name="profil" />
+        </Tabs>
+        <MoreSheet />
+      </View>
+    </View>
   );
 }

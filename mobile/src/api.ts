@@ -127,3 +127,15 @@ export function logoOf(url: string | null | undefined, slug?: string | null): st
   if (!u) return '';
   return u.startsWith('/') ? `${SITE}${u}` : u;
 }
+
+export type OwnerSummary = { name: string; logo: string | null; slug: string; today: number; newInquiries: number };
+
+// Kartica "Tvoj biznis" na početnoj (isti API kao na webu); null ako korisnik nema firmu.
+export async function ownerSummary(): Promise<OwnerSummary | null> {
+  const headers = await authHeader();
+  if (!headers.Authorization) return null;
+  const res = await fetch(`${SITE}/api/dashboard/summary`, { headers });
+  if (res.status === 401 || res.status === 403) return null;
+  if (!res.ok) throw new Error('summary');
+  return (await res.json()) as OwnerSummary;
+}
