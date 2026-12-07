@@ -83,6 +83,9 @@ export default function HomeClient({ businesses, retry }: { businesses: CatalogB
         {/* Vlasnik firme u aplikaciji: brz pregled i ulaz u panel */}
         <OwnerCard />
 
+        {/* Samo na web stranici: aplikacije uskoro u trgovinama. U instaliranoj aplikaciji (Android, iPhone s početnog zaslona) skriveno. */}
+        <StoreButtons className="mb-6" />
+
         {/* Djelatnosti, pa video i kako radi, pa firme: isti podaci i linkovi kao ranije */}
         <CatalogBrowser
           businesses={businesses}
