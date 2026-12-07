@@ -130,12 +130,12 @@ export function MoreSheet() {
 
   const links: { label: string; icon: IconName; sub?: string; go: () => void }[] = [
     ...(notOwner ? [] : [{ label: t.panel, sub: t.panelSub, icon: 'dashboard' as IconName, go: () => router.push('/panel') }]),
-    { label: t.business, icon: 'building', go: () => Linking.openURL(`${SITE}/za-firme`) },
-    { label: t.about, icon: 'users', go: () => Linking.openURL(`${SITE}/o-nama`) },
-    { label: t.faq, icon: 'message', go: () => Linking.openURL(`${SITE}/faq`) },
-    { label: t.privacy, icon: 'shield', go: () => Linking.openURL(`${SITE}/privatnost`) },
-    { label: t.terms, icon: 'check', go: () => Linking.openURL(`${SITE}/uslovi`) },
-    { label: t.contact, icon: 'mail', go: () => Linking.openURL('mailto:info@poslo.one') },
+    { label: t.business, icon: 'building', go: () => router.push('/za-firme') },
+    { label: t.about, icon: 'users', go: () => router.push('/o-nama') },
+    { label: t.faq, icon: 'message', go: () => router.push('/faq') },
+    { label: t.privacy, icon: 'shield', go: () => router.push('/privatnost') },
+    { label: t.terms, icon: 'check', go: () => router.push('/uslovi') },
+    { label: t.contact, icon: 'mail', go: () => router.push('/kontakt') },
   ];
 
   if (!open) return null;

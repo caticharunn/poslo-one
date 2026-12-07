@@ -303,9 +303,9 @@ export default function Profil() {
         </Card>
 
         <Card>
-          <Row first icon="check" label={t.terms} onPress={() => Linking.openURL(`${SITE}/uslovi`)} />
-          <Row icon="shield" label={t.privacy} onPress={() => Linking.openURL(`${SITE}/privatnost`)} />
-          <Row icon="mail" label={t.contact} onPress={() => Linking.openURL('mailto:info@poslo.one')} />
+          <Row first icon="check" label={t.terms} onPress={() => router.push('/uslovi')} />
+          <Row icon="shield" label={t.privacy} onPress={() => router.push('/privatnost')} />
+          <Row icon="mail" label={t.contact} onPress={() => router.push('/kontakt')} />
         </Card>
 
         <Card>

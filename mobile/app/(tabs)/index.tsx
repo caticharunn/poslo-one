@@ -267,11 +267,11 @@ export default function Home() {
                 ) : (
                   <V cls="rounded-md bg-blue-500/15 px-1.5 py-0.5"><T cls="text-[10px] font-bold text-blue-300">{t.noReviews}</T></V>
                 )}
+                {b.city ? <T cls="ml-1 shrink text-xs text-slate-400" numberOfLines={1}>· {b.city}</T> : null}
                 {d !== null ? <T cls="ml-1 text-xs text-slate-400">· {t.km(d)}</T> : null}
               </V>
               <T cls="text-xs text-slate-400" numberOfLines={1}>
                 {c ? categoryText(c, lang).short : t.services}
-                {b.city ? ` · ${b.city}` : ''}
               </T>
             </V>
             <T cls="text-xs font-semibold text-blue-300">{t.book}</T>
