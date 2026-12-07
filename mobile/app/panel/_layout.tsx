@@ -10,9 +10,11 @@ import { panelModeOf } from '../../src/shared/panelMode';
 import { categoryOf } from '../../src/shared/catalog';
 import { supabase } from '../../src/supabase';
 import AuthForm from '../../src/AuthForm';
+import { PanelTheme, useAccent } from '../../src/panel/theme';
 
 // Panel za firme: zaglavlje, meni s lijeve strane i donja traka, prepisano iz app/dashboard/layout.tsx.
 function Shell() {
+  const A = useAccent();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const { business, ownerName, status, refresh } = useBusiness();
@@ -46,7 +48,7 @@ function Shell() {
   if (status === 'pending' || status === 'no-business' || status === 'error') {
     const text = status === 'pending' ? 'Vaša firma čeka odobrenje. Javit ćemo vam se čim bude aktivna.' : status === 'no-business' ? 'Ovaj nalog nema firmu. Registrujte firmu da dobijete panel.' : 'Podatke nije moguće učitati. Provjerite internet i pokušajte ponovo.';
     return (
-      <View style={{ flex: 1, backgroundColor: '#030712', paddingTop: insets.top, padding: 24, justifyContent: 'center', gap: 16 }}>
+      <View style={{ flex: 1, backgroundColor: A.g950, paddingTop: insets.top, padding: 24, justifyContent: 'center', gap: 16 }}>
         <T cls="text-center text-sm text-slate-300">{text}</T>
         {status === 'no-business' ? <P onPress={() => router.replace('/registracija')} cls="items-center rounded-xl bg-blue-600 py-3"><T cls="text-sm font-bold text-white">Registruj firmu</T></P> : null}
         <P onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} cls="items-center rounded-xl border border-white/10 py-3"><T cls="text-sm font-semibold text-slate-200">Nazad</T></P>
@@ -58,14 +60,14 @@ function Shell() {
     const active = isActive(item);
     return (
       <P key={item.href} onPress={() => go(item)} cls={`flex h-10 flex-row items-center gap-3 rounded-xl px-3 ${active ? 'bg-blue-500/15' : ''}`}>
-        <Icon name={item.icon} size={18} color={active ? '#93c5fd' : '#9ca3af'} />
+        <Icon name={item.icon} size={18} color={active ? A.b300 : '#9ca3af'} />
         <T cls={`text-sm ${active ? 'font-bold text-blue-300' : 'font-medium text-gray-400'}`} numberOfLines={1}>{labelOf(item)}</T>
       </P>
     );
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#030712' }}>
+    <View style={{ flex: 1, backgroundColor: A.g950 }}>
       {/* Zaglavlje */}
       <V cls="flex flex-row items-center justify-between border-b border-white/[0.06] bg-gray-900 px-3" style={{ paddingTop: insets.top, height: 64 + insets.top }}>
         <V cls="flex min-w-0 flex-1 flex-row items-center gap-3">
@@ -78,7 +80,7 @@ function Shell() {
       </V>
 
       <View style={{ flex: 1 }}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#030712' }, animation: 'fade' }} />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: A.g950 }, animation: 'fade' }} />
       </View>
 
       {/* Donji meni */}
@@ -87,7 +89,7 @@ function Shell() {
           const active = isActive(item);
           return (
             <P key={item.href} onPress={() => go(item)} cls="min-h-[60px] flex-1 items-center justify-center gap-1">
-              <Icon name={item.icon} size={22} color={active ? '#93c5fd' : '#6b7280'} />
+              <Icon name={item.icon} size={22} color={active ? A.b300 : '#6b7280'} />
               <T cls={`text-[11px] font-semibold ${active ? 'text-blue-300' : 'text-gray-500'}`}>{labelOf(item)}</T>
             </P>
           );
@@ -143,7 +145,9 @@ function Shell() {
 export default function PanelLayout() {
   return (
     <BusinessProvider>
-      <Shell />
+      <PanelTheme>
+        <Shell />
+      </PanelTheme>
     </BusinessProvider>
   );
 }

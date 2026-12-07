@@ -1,6 +1,9 @@
 import React, { createContext, useContext } from 'react';
 import { Image, Pressable, Text, TextInput, View, type ImageStyle, type PressableProps, type TextInputProps, type TextProps, type ViewProps } from 'react-native';
-import { tw } from './tw';
+import { tw, type TwTheme } from './tw';
+
+// Tema panela (boja i pozadina iz "Izgled panela"); van panela je null.
+export const ThemeCtx = createContext<TwTheme | null>(null);
 
 // Mali sloj iznad React Native-a da se className s weba prepiše 1:1:
 // V = div, T = tekst, P = dugme/link, Img = slika, Input = polje.
@@ -25,8 +28,9 @@ function split(style: Record<string, any>) {
 }
 
 export function V({ cls = '', style, children, ...rest }: ViewProps & { cls?: string }) {
+  const th = useContext(ThemeCtx);
   const parent = useContext(Inherit);
-  const { text, box } = split(tw(cls));
+  const { text, box } = split(tw(cls, th));
   const inner = Object.keys(text).length ? { ...parent, ...text } : parent;
   return (
     <Inherit.Provider value={inner}>
@@ -37,8 +41,9 @@ export function V({ cls = '', style, children, ...rest }: ViewProps & { cls?: st
 
 // display = naslovi (h1, h2) u fontu Bricolage Grotesque, kao na webu.
 export function T({ cls = '', style, display, children, ...rest }: TextProps & { cls?: string; display?: boolean }) {
+  const th = useContext(ThemeCtx);
   const parent = useContext(Inherit);
-  const own = tw(cls);
+  const own = tw(cls, th);
   const s: TextStyle = { ...parent, ...split(own).text };
   const weight = String(s.fontWeight || '400');
   const fontFamily = (display ? BRICOLAGE : MANROPE)[weight] || MANROPE['400'];
@@ -52,13 +57,14 @@ export function T({ cls = '', style, display, children, ...rest }: TextProps & {
 }
 
 export function P({ cls = '', style, children, pressedCls, ...rest }: PressableProps & { cls?: string; pressedCls?: string; children?: React.ReactNode }) {
+  const th = useContext(ThemeCtx);
   const parent = useContext(Inherit);
-  const { text, box } = split(tw(cls));
+  const { text, box } = split(tw(cls, th));
   const inner = Object.keys(text).length ? { ...parent, ...text } : parent;
   return (
     <Inherit.Provider value={inner}>
       <Pressable
-        style={({ pressed }) => [box, pressed ? (pressedCls ? split(tw(pressedCls)).box : { opacity: 0.75 }) : null, style as any]}
+        style={({ pressed }) => [box, pressed ? (pressedCls ? split(tw(pressedCls, th)).box : { opacity: 0.75 }) : null, style as any]}
         {...rest}
       >
         {children}
@@ -68,13 +74,15 @@ export function P({ cls = '', style, children, pressedCls, ...rest }: PressableP
 }
 
 export function Img({ cls = '', uri, style }: { cls?: string; uri: string; style?: ImageStyle }) {
-  const s = tw(cls);
+  const th = useContext(ThemeCtx);
+  const s = tw(cls, th);
   const { resizeMode, ...rest } = s;
   return <Image source={{ uri }} resizeMode={resizeMode || 'cover'} style={[rest as ImageStyle, style]} />;
 }
 
 export function Input({ cls = '', style, ...rest }: TextInputProps & { cls?: string }) {
-  const s = tw(cls);
+  const th = useContext(ThemeCtx);
+  const s = tw(cls, th);
   const weight = String(s.fontWeight || '400');
   return (
     <TextInput

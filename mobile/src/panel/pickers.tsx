@@ -3,12 +3,14 @@ import { FlatList, Modal, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../Icon';
 import { P, T, V } from '../ui';
+import { useAccent } from './theme';
 
 // Izbori iz panela (zamjena za <select> i polje za datum na webu).
 
 export function Select<Vv extends string | number>({ value, options, onChange, label, cls = '', textCls = 'text-sm text-white', disabled, placeholder }: {
   value: Vv; options: { value: Vv; label: string }[]; onChange: (v: Vv) => void; label: string; cls?: string; textCls?: string; disabled?: boolean; placeholder?: string;
 }) {
+  const A = useAccent();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   const list = useRef<FlatList>(null);
@@ -32,7 +34,7 @@ export function Select<Vv extends string | number>({ value, options, onChange, l
                 return (
                   <P onPress={() => { onChange(item.value); setOpen(false); }} cls={`h-12 flex-row items-center justify-between px-5 ${on ? 'bg-blue-500/15' : ''}`}>
                     <T cls={`text-[15px] ${on ? 'font-semibold text-blue-300' : 'text-slate-200'}`}>{item.label}</T>
-                    {on ? <Icon name="check" size={16} color="#93c5fd" /> : null}
+                    {on ? <Icon name="check" size={16} color={A.b300} /> : null}
                   </P>
                 );
               }} />

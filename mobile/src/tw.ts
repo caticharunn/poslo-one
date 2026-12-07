@@ -32,6 +32,10 @@ export function hexA(hex: string, a = 1): string {
 }
 
 // "blue-500/15", "white/[0.05]", "[#030712]", "[#030712]/90" -> boja
+// Boje panela koje korisnik izabere (Izgled panela) zamijene npr. blue-500 i gray-900.
+export type TwTheme = { id: string; colors: Record<string, string> };
+let OVERRIDE: Record<string, string> | null = null;
+
 export function color(token: string): string | null {
   let alpha = 1;
   let base = token;
@@ -51,7 +55,8 @@ export function color(token: string): string | null {
   else if (/^\[#[0-9a-fA-F]{3,8}\]$/.test(base)) hex = base.slice(1, -1);
   else {
     const m = base.match(/^([a-z]+)-(\d{2,3})$/);
-    if (m && PALETTE[m[1]]?.[m[2]]) hex = PALETTE[m[1]][m[2]];
+    if (m && OVERRIDE?.[`${m[1]}-${m[2]}`]) hex = OVERRIDE[`${m[1]}-${m[2]}`];
+    else if (m && PALETTE[m[1]]?.[m[2]]) hex = PALETTE[m[1]][m[2]];
   }
   if (!hex) return null;
   if (hex.length === 9) return hexA(hex.slice(0, 7), (parseInt(hex.slice(7), 16) / 255) * alpha);
@@ -185,11 +190,17 @@ function one(cls: string, s: Style) {
 const cache = new Map<string, Style>();
 
 // Glavna funkcija: tw('flex items-center gap-2 rounded-2xl bg-white/[0.05] p-4')
-export function tw(classes: string): Style {
-  const hit = cache.get(classes);
+export function tw(classes: string, theme?: TwTheme | null): Style {
+  const key = theme ? `${theme.id}|${classes}` : classes;
+  const hit = cache.get(key);
   if (hit) return hit;
   const s: Style = {};
-  for (const c of classes.split(/\s+/).filter(Boolean)) one(c, s);
+  OVERRIDE = theme ? theme.colors : null;
+  try {
+    for (const c of classes.split(/\s+/).filter(Boolean)) one(c, s);
+  } finally {
+    OVERRIDE = null;
+  }
   if (s._tracking !== undefined) {
     s.letterSpacing = s._tracking * (s.fontSize || 14);
     delete s._tracking;
@@ -198,6 +209,6 @@ export function tw(classes: string): Style {
     s.lineHeight = Math.round(s._leading * (s.fontSize || 14));
     delete s._leading;
   }
-  cache.set(classes, s);
+  cache.set(key, s);
   return s;
 }

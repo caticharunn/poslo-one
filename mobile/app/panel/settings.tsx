@@ -14,6 +14,7 @@ import { normalizeSchedule, type Schedule } from '../../src/shared/schedule';
 import { panelModeOf } from '../../src/shared/panelMode';
 import { CHECK_OUT_TIME, checkInTime } from '../../src/shared/stay';
 import { logoOf } from '../../src/api';
+import { useAccent } from '../../src/panel/theme';
 
 // Podaci o firmi: prepisano iz app/dashboard/settings/page.tsx.
 
@@ -26,9 +27,10 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <V><T cls="mb-1.5 text-[13px] font-semibold text-slate-200">{label}</T>{children}</V>;
 }
 function SectionTitle({ icon, title, text }: { icon: IconName; title: string; text: string }) {
+  const A = useAccent();
   return (
     <V cls="mb-5 flex flex-row items-start gap-3">
-      <V cls="h-9 w-9 items-center justify-center rounded-lg bg-blue-500/10"><Icon name={icon} size={18} color="#60a5fa" /></V>
+      <V cls="h-9 w-9 items-center justify-center rounded-lg bg-blue-500/10"><Icon name={icon} size={18} color={A.b400} /></V>
       <V cls="flex-1"><T cls="text-base font-semibold text-white">{title}</T><T cls="mt-0.5 text-xs text-slate-400">{text}</T></V>
     </V>
   );

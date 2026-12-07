@@ -8,6 +8,7 @@ import { dayMonthTime, fullDate } from '../../src/panel/dates';
 import { BOARD_COLUMNS, TARGET_STATUS, allowedActions, columnOf, localToday, sortForColumn, statusKind, type BoardColumn, type ReservationAction } from '../../src/shared/reservationFlow';
 import { categoryOf } from '../../src/shared/catalog';
 import { isStayCategory } from '../../src/shared/stay';
+import { useAccent } from '../../src/panel/theme';
 
 // Rezervacije i kalendar: prepisano iz app/dashboard/reservations/page.tsx i Board.tsx (prikaz za mobitel).
 
@@ -48,6 +49,7 @@ function toLocalInput(v: string) {
 }
 
 export default function Reservations() {
+  const A = useAccent();
   const { business } = useBusiness();
   const params = useLocalSearchParams<{ id?: string }>();
   const highlightId = typeof params.id === 'string' ? params.id : '';
@@ -202,7 +204,7 @@ export default function Reservations() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 24 }} keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={refreshing} tintColor="#3b82f6" onRefresh={() => { setRefreshing(true); void fetchReservations(true); }} />}>
+      refreshControl={<RefreshControl refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void fetchReservations(true); }} />}>
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">{stay ? 'Boravci' : 'Rezervacije i kalendar'}</T>
         <T cls="mt-1 text-sm text-slate-400">{stay ? 'Sve rezervacije smještaja i njihov status. Zauzete noći vidite u "Kalendar zauzetosti".' : 'Automatski pregled svih prijava klijenata, termina i statusa.'}</T>

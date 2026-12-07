@@ -3,6 +3,7 @@ import Icon from '../Icon';
 import { P, T, V } from '../ui';
 import { DateField, TimeSelect } from './pickers';
 import { DAY_NAMES, DAY_SHORT, WEEK_ORDER, dayKey, toMin, type DayKey, type Schedule } from '../shared/schedule';
+import { useAccent } from './theme';
 
 // Radno vrijeme, pauze i zaključani sati: prepisano iz app/dashboard/settings/ScheduleEditor.tsx.
 
@@ -88,6 +89,7 @@ export function WorkWeek({ workDays, setWorkDays, workStart, workEnd, setWorkHou
 }
 
 export function Breaks({ schedule, setSchedule, workDays, disabled }: { schedule: Schedule; setSchedule: (fn: (s: Schedule) => Schedule) => void; workDays: string[]; disabled?: boolean }) {
+  const A = useAccent();
   const ordered = WEEK_ORDER.filter((d) => (workDays.length ? workDays.map(dayKey) : WEEK_ORDER.slice(0, 6)).includes(d));
   const [bStart, setBStart] = useState('13:00');
   const [bEnd, setBEnd] = useState('14:00');
@@ -101,7 +103,7 @@ export function Breaks({ schedule, setSchedule, workDays, disabled }: { schedule
       <T cls="mt-0.5 text-[11px] text-slate-500">U pauzi niko ne može zakazati, a ni termin koji bi upao u nju.</T>
       {breaks.length > 0 ? (
         <V cls="mt-3 flex flex-row flex-wrap gap-2">
-          {breaks.map((b, i) => <Chip key={`${b.start}-${b.end}-${i}`} text={`${b.start}–${b.end} · ${daysLabel(b.days)}`} tone="border-blue-500/30 bg-blue-500/10" textTone="text-blue-100" x="#93c5fd" label={`Ukloni pauzu ${b.start}–${b.end}`} onRemove={() => !disabled && setSchedule((s) => ({ ...s, breaks: (s.breaks || []).filter((_, j) => j !== i) }))} />)}
+          {breaks.map((b, i) => <Chip key={`${b.start}-${b.end}-${i}`} text={`${b.start}–${b.end} · ${daysLabel(b.days)}`} tone="border-blue-500/30 bg-blue-500/10" textTone="text-blue-100" x={A.b300} label={`Ukloni pauzu ${b.start}–${b.end}`} onRemove={() => !disabled && setSchedule((s) => ({ ...s, breaks: (s.breaks || []).filter((_, j) => j !== i) }))} />)}
         </V>
       ) : null}
       <V cls="mt-3 rounded-xl bg-white/[0.03] p-3">

@@ -13,6 +13,8 @@ import Soon from '../../src/panel/Soon';
 import { BookingLinkCard, JobsSummaryCard, MonthlyGoal } from '../../src/panel/cards';
 import { usePref } from '../../src/panel/prefs';
 import { useLocalSearchParams } from 'expo-router';
+import { useAccent } from '../../src/panel/theme';
+import { hexA } from '../../src/tw';
 
 // Kontrolna ploča (Danas): prepisano iz app/dashboard/page.tsx (TerminiHome).
 
@@ -46,10 +48,11 @@ const greeting = () => { const h = new Date().getHours(); return h >= 5 && h < 1
 const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.07] bg-gray-900/70 p-[22px]';
 
 function PanelTitle({ icon, title, hint }: { icon: IconName; title: string; hint?: React.ReactNode }) {
+  const A = useAccent();
   return (
     <V cls="mb-5 flex flex-row items-center justify-between gap-3">
       <V cls="flex flex-row items-center gap-2.5">
-        <V cls="h-8 w-8 items-center justify-center rounded-lg bg-blue-500/10"><Icon name={icon} size={16} color="#60a5fa" /></V>
+        <V cls="h-8 w-8 items-center justify-center rounded-lg bg-blue-500/10"><Icon name={icon} size={16} color={A.b400} /></V>
         <T cls="text-[15px] font-semibold tracking-tight text-white">{title}</T>
       </V>
       {hint}
@@ -77,6 +80,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 const ACTION = 'min-h-10 flex-1 flex-row items-center justify-center gap-1.5 rounded-lg border px-3';
 function Row({ res, mode, busy, onStatus }: { res: Res; mode: 'upcoming' | 'pending'; busy: boolean; onStatus: (id: string, s: NewStatus) => void }) {
+  const A = useAccent();
   const d = new Date(res.reservation_date as string);
   const wa = waNumber(res.customer_phone);
   return (
@@ -95,12 +99,12 @@ function Row({ res, mode, busy, onStatus }: { res: Res; mode: 'upcoming' | 'pend
         {mode === 'upcoming' ? (
           <>
             {!isConfirmed(res.status) ? <P disabled={busy} onPress={() => onStatus(res.id, 'Potvrđeno')} cls={`${ACTION} border-emerald-500/30 bg-emerald-600/15`}><Icon name="check" size={14} color="#6ee7b7" /><T cls="text-xs font-semibold text-emerald-300">Potvrdi</T></P> : null}
-            {res.customer_phone ? <P onPress={() => Linking.openURL(`tel:${res.customer_phone!.replace(/\s/g, '')}`)} cls={`${ACTION} border-white/10`}><Icon name="phone" size={14} color="#60a5fa" /><T cls="text-xs font-semibold text-slate-200">Nazovi</T></P> : null}
+            {res.customer_phone ? <P onPress={() => Linking.openURL(`tel:${res.customer_phone!.replace(/\s/g, '')}`)} cls={`${ACTION} border-white/10`}><Icon name="phone" size={14} color={A.b400} /><T cls="text-xs font-semibold text-slate-200">Nazovi</T></P> : null}
             {wa ? <P onPress={() => Linking.openURL(`https://wa.me/${wa}`)} cls={`${ACTION} border-white/10`}><Icon name="message" size={14} color="#34d399" /><T cls="text-xs font-semibold text-slate-200">WhatsApp</T></P> : null}
             {wa ? <P onPress={() => Linking.openURL(`viber://chat?number=%2B${wa}`)} cls={`${ACTION} border-white/10`}><Icon name="message" size={14} color="#a78bfa" /><T cls="text-xs font-semibold text-slate-200">Viber</T></P> : null}
           </>
         ) : (
-          <P disabled={busy} onPress={() => onStatus(res.id, 'Završeno')} cls={`${ACTION} border-blue-500/30 bg-blue-600/15`}><Icon name="check" size={14} color="#93c5fd" /><T cls="text-xs font-semibold text-blue-300">Završi</T></P>
+          <P disabled={busy} onPress={() => onStatus(res.id, 'Završeno')} cls={`${ACTION} border-blue-500/30 bg-blue-600/15`}><Icon name="check" size={14} color={A.b300} /><T cls="text-xs font-semibold text-blue-300">Završi</T></P>
         )}
         <P disabled={busy} onPress={() => onStatus(res.id, 'Otkazano')} cls={`${ACTION} border-red-500/30 bg-red-600/10`}><Icon name="cancel" size={14} color="#fca5a5" /><T cls="text-xs font-semibold text-red-300">Otkaži</T></P>
       </V>
@@ -109,6 +113,7 @@ function Row({ res, mode, busy, onStatus }: { res: Res; mode: 'upcoming' | 'pend
 }
 
 function TerminiHome() {
+  const A = useAccent();
   const { business: ctxBiz, ownerName } = useBusiness();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -232,7 +237,7 @@ function TerminiHome() {
   const nextIndex = data.todayList.findIndex((r) => new Date(r.reservation_date as string).getTime() >= Date.now());
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor="#3b82f6" onRefresh={() => { setRefreshing(true); void load(); }} />}>
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void load(); }} />}>
       {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-4"><T cls="text-sm text-red-200">{error}</T></V> : null}
 
       {jobsEnabled ? <JobsSummaryCard onRevenue={setJobsRevenue} /> : null}
@@ -251,7 +256,7 @@ function TerminiHome() {
 
       {/* Pozdrav i sljedeći termin */}
       <V cls="overflow-hidden rounded-[14px] border border-blue-500/20">
-        <LinearGradient colors={['rgba(59,130,246,0.24)', '#111827']} start={{ x: 0, y: 0 }} end={{ x: 0.62, y: 0.62 }} style={{ padding: 22, gap: 24 }}>
+        <LinearGradient colors={[hexA(A.b500, 0.24), A.g900]} start={{ x: 0, y: 0 }} end={{ x: 0.62, y: 0.62 }} style={{ padding: 22, gap: 24 }}>
           <V>
             <T cls="text-sm text-blue-300/80">{todayLabel.charAt(0).toUpperCase() + todayLabel.slice(1)}</T>
             <T display cls="mt-1 text-3xl font-bold tracking-tight text-white">{greetingName ? `${greeting()}, ${greetingName}` : greeting()}</T>
@@ -279,7 +284,7 @@ function TerminiHome() {
             <V cls="flex flex-row gap-2.5">
               {quick.map((a) => (
                 <P key={a.href} onPress={() => router.replace(a.href as any)} cls="flex-1 items-center gap-1.5 rounded-[11px] border border-white/10 bg-white/[0.04] px-2 py-3">
-                  <Icon name={a.icon} size={16} color="#60a5fa" /><T cls="text-xs font-medium text-slate-200">{a.label}</T>
+                  <Icon name={a.icon} size={16} color={A.b400} /><T cls="text-xs font-medium text-slate-200">{a.label}</T>
                 </P>
               ))}
             </V>
@@ -335,7 +340,7 @@ function TerminiHome() {
         <V cls="rounded-[14px] border border-blue-500/20 bg-gray-900/70 p-[22px]">
           <V cls="mb-4 flex flex-row items-start justify-between gap-3">
             <V cls="flex flex-1 flex-row items-start gap-3">
-              <V cls="h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/10"><Icon name="star" size={16} color="#60a5fa" /></V>
+              <V cls="h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/10"><Icon name="star" size={16} color={A.b400} /></V>
               <V cls="flex-1">
                 <T cls="text-sm font-semibold text-white">Pripremite biznis za prve klijente</T>
                 <T cls="mt-0.5 text-xs text-slate-400">{doneCount} od {checklist.length} koraka završeno</T>
@@ -394,7 +399,7 @@ function TerminiHome() {
                   <V key={day.key} cls="min-w-0 flex-1 items-center gap-1.5">
                     <V cls="w-full flex-1 items-center justify-end rounded-lg bg-white/[0.025]">
                       {day.isToday ? (
-                        <LinearGradient colors={['#60a5fa', '#2563eb']} style={{ width: '100%', maxWidth: 48, height: v > 0 ? `${Math.max(pct, 8)}%` : 2, borderTopLeftRadius: 6, borderTopRightRadius: 6 }} />
+                        <LinearGradient colors={[A.b400, A.b600]} style={{ width: '100%', maxWidth: 48, height: v > 0 ? `${Math.max(pct, 8)}%` : 2, borderTopLeftRadius: 6, borderTopRightRadius: 6 }} />
                       ) : <V cls="w-full rounded-t-md bg-blue-500/40" style={{ maxWidth: 48, height: v > 0 ? `${Math.max(pct, 8)}%` : 2 }} />}
                     </V>
                     <T cls={`text-xs ${day.isToday ? 'font-semibold text-white' : 'text-slate-500'}`}>{day.label}</T>
@@ -460,7 +465,7 @@ function TerminiHome() {
                   <T cls="flex-1 text-sm font-medium text-white" numberOfLines={1}>{s.name}</T>
                   <T cls="text-xs text-slate-400">{s.count}× {s.revenue > 0 ? `· ${money(s.revenue)}` : ''}</T>
                 </V>
-                <V cls="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10"><LinearGradient colors={['#2563eb', '#60a5fa']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: '100%', width: `${(s.count / topMax) * 100}%`, borderRadius: 999 }} /></V>
+                <V cls="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10"><LinearGradient colors={[A.b600, A.b400]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: '100%', width: `${(s.count / topMax) * 100}%`, borderRadius: 999 }} /></V>
               </V>
             ))}
           </V>

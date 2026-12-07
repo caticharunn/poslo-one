@@ -5,6 +5,7 @@ import Icon from '../../src/Icon';
 import { Input, P, T, V } from '../../src/ui';
 import { dashFetch } from '../../src/panel/business';
 import { fullDate } from '../../src/panel/dates';
+import { useAccent } from '../../src/panel/theme';
 
 // Klijenti: prepisano iz app/dashboard/customers/page.tsx.
 
@@ -43,6 +44,7 @@ const Tag = ({ t }: { t: ReturnType<typeof tagsOf>[number] }) => <V cls={`rounde
 const INPUT = 'w-full rounded-[8px] bg-white/[0.05] px-3 py-2.5 text-base text-white';
 
 export default function Customers() {
+  const A = useAccent();
   const insets = useSafeAreaInsets();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -198,7 +200,7 @@ export default function Customers() {
               </V>
               <ScrollView contentContainerStyle={{ padding: 20, gap: 24, paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
                 <V cls="flex flex-row gap-2">
-                  {selected.phone ? <P onPress={() => Linking.openURL(`tel:${selected.phone.replace(/\s/g, '')}`)} cls="min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-lg border border-white/10"><Icon name="phone" size={16} color="#60a5fa" /><T cls="text-sm font-medium text-slate-200">Nazovi</T></P> : null}
+                  {selected.phone ? <P onPress={() => Linking.openURL(`tel:${selected.phone.replace(/\s/g, '')}`)} cls="min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-lg border border-white/10"><Icon name="phone" size={16} color={A.b400} /><T cls="text-sm font-medium text-slate-200">Nazovi</T></P> : null}
                   {waNumber(selected.phone) ? <P onPress={() => Linking.openURL(`https://wa.me/${waNumber(selected.phone)}`)} cls="min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-lg border border-white/10"><Icon name="message" size={16} color="#34d399" /><T cls="text-sm font-medium text-slate-200">WhatsApp</T></P> : null}
                 </V>
                 <V cls="flex flex-row flex-wrap gap-3">
