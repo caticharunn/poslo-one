@@ -1,350 +1,623 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Image, Linking, Modal, ScrollView, View, useWindowDimensions } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
+import Icon from '../../src/Icon';
+import { Input, P, T, V } from '../../src/ui';
 import { AppHeader } from '../../src/chrome';
-import { book, getBusiness, logoOf, getReviews, getTaken, type BusinessProfile, type Review, type Service, type TakenRow } from '../../src/api';
-import { bookableDays, busyRanges, dayShort, durationMinutes, freeSlots, monthShort, priceText, prettyDate } from '../../src/booking';
-import { categoryOf, catTitle, isInquiry, isStay } from '../../src/catalog';
-import { contactOf, isValidPhone, useAuth } from '../../src/auth';
+import { useLang } from '../../src/lang';
+import { useAuth } from '../../src/auth';
 import { supabase } from '../../src/supabase';
-import { C, SITE } from '../../src/theme';
+import { book, bookStay, cancelAppointment, customerReservations, getBusiness, getTaken, logoOf, type CustomerReservation, type TakenRow } from '../../src/api';
+import { BOOKING_TEXT, statusText } from '../../src/shared/bookingText';
+import { categoryLabel, categoryOf } from '../../src/shared/catalog';
+import { normalizeSchedule, slotAllowed, slotsFor, type Schedule } from '../../src/shared/schedule';
+import { CHECK_OUT_TIME, checkInTime, isStayCategory, nightsBetween, occupiedNights } from '../../src/shared/stay';
+import { statusKind } from '../../src/shared/reservationFlow';
+import { isValidName, isValidPhone, normalizePhone, profileContact } from '../../src/shared/customerContact';
+import { PARTNER_LOGOS } from '../../src/shared/partnerLogos';
+import Reviews from '../../src/firm/Reviews';
+import Inquiry from '../../src/firm/Inquiry';
+import StayPicker from '../../src/firm/StayPicker';
+import Photos from '../../src/firm/Photos';
 
-export default function BusinessScreen() {
-  const { slug } = useLocalSearchParams<{ slug: string }>();
-  const insets = useSafeAreaInsets();
+// Stranica firme i zakazivanje: prepisano iz components/BusinessBookingPage.tsx (isti koraci, tekstovi i pravila).
+
+type Pkg = { id: string; serviceId: string; name: string; price: string; duration: string; durationMinutes: number; badge?: string; desc: string; features: string[]; photos: string[] };
+type Profile = { id: string; name: string; category: string; city: string; address: string; phone: string; work_start: string; work_end: string; work_days: string[]; closed_dates: string[]; schedule: Schedule | null; logo_url: string; cover_url: string };
+type Busy = { start: number; end: number };
+
+const LEGACY_PACKAGES = [
+  { name: 'Basic Paket', duration: '2h', durationMinutes: 120, badge: 'Brzo & Efikasno', desc: 'Idealan za parcijalno čišćenje i osvježenje enterijera.', features: ['Dubinsko pranje 2 prednja sjedišta', 'Osvježavanje mirisa', 'Osnovno usisavanje'] },
+  { name: 'Premium Paket', duration: '5h', durationMinutes: 300, badge: 'Najpopularnije', desc: 'Kompletno detaljno dubinsko pranje cijelog vozila.', features: ['Vađenje i pranje svih sjedišta', 'Tepisi i krovni tapacirung', 'Zaštita i sjaj svih plastika', 'Kompletno vanjsko pranje'] },
+];
+const DAY_CODES = ['Ned', 'Pon', 'Uto', 'Sri', 'Cet', 'Pet', 'Sub'];
+const normalizeDay = (d: string) => d.normalize('NFD').replace(/[̀-ͯ]/g, '').slice(0, 3).toLowerCase();
+const DAY_EN: Record<string, string> = { pon: 'Mon', uto: 'Tue', sri: 'Wed', cet: 'Thu', čet: 'Thu', pet: 'Fri', sub: 'Sat', ned: 'Sun' };
+const dayLabel = (day: string, en: boolean) => (en ? DAY_EN[day.trim().toLocaleLowerCase('bs').slice(0, 3)] || day : day);
+const balkan = (d: string) => { if (!d) return ''; const [y, m, dd] = d.split('-'); return `${dd}.${m}.${y}.`; };
+const at = (date: string, time: string) => { const [y, mo, d] = date.split('-').map(Number); const [h, mi] = time.split(':').map(Number); return new Date(y, mo - 1, d, h, mi).getTime(); };
+const overlaps = (s: number, e: number, ranges: Busy[]) => ranges.some((r) => s < r.end && e > r.start);
+
+function isUpcomingActive(res: { status?: string; reservation_date: string; duration_minutes?: number }) {
+  const kind = statusKind(res.status);
+  if (kind !== 'pending' && kind !== 'confirmed' && kind !== 'rescheduling') return false;
+  const start = new Date(String(res.reservation_date).slice(0, 19));
+  if (isNaN(start.getTime())) return true;
+  return start.getTime() + (Number(res.duration_minutes) || 60) * 60000 >= Date.now();
+}
+
+function Step({ n, title }: { n: number; title: string }) {
+  return (
+    <V cls="flex items-center gap-3">
+      <V cls="h-8 w-8 items-center justify-center rounded-full bg-blue-600"><T cls="text-sm font-black text-white">{n}</T></V>
+      <T display cls="flex-1 text-xl font-bold text-white">{title}</T>
+    </V>
+  );
+}
+
+export default function Firma() {
+  const { slug: rawSlug } = useLocalSearchParams<{ slug: string }>();
+  const slug = String(rawSlug || '');
+  const { lang } = useLang();
+  const t = BOOKING_TEXT[lang] as any;
   const { user } = useAuth();
+  const { width } = useWindowDimensions();
+  const scrollRef = useRef<any>(null);
+  const step2Y = useRef(0);
 
-  const [biz, setBiz] = useState<BusinessProfile | null>(null);
-  const [services, setServices] = useState<Service[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [biz, setBiz] = useState<Profile | null>(null);
+  const [packages, setPackages] = useState<Pkg[]>([]);
   const [taken, setTaken] = useState<TakenRow[]>([]);
-  const [reviews, setReviews] = useState<{ reviews: Review[]; average: number; count: number }>({ reviews: [], average: 0, count: 0 });
-  const [error, setError] = useState('');
-  const [service, setService] = useState<Service | null>(null);
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('');
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+  const [mine, setMine] = useState<CustomerReservation[]>([]);
+  const [selected, setSelected] = useState<Pkg | null>(null);
+  const [resDate, setResDate] = useState('');
+  const [resTime, setResTime] = useState('');
+  const [checkOut, setCheckOut] = useState('');
+  const [clientName, setClientName] = useState('');
+  const [clientPhone, setClientPhone] = useState('');
   const [sending, setSending] = useState(false);
+  const [success, setSuccess] = useState<{ service: string; price: string; date: string; checkOut?: string; status: string } | null>(null);
+  const [showMine, setShowMine] = useState(false);
+  const [toCancel, setToCancel] = useState<CustomerReservation | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const now = new Date();
+  const [calYear, setCalYear] = useState(now.getFullYear());
+  const [calMonth, setCalMonth] = useState(now.getMonth());
 
-  const load = useCallback(async () => {
-    if (!slug) return;
-    try {
-      setError('');
-      const [p, t] = await Promise.all([getBusiness(slug), getTaken(slug).catch(() => [])]);
-      setBiz(p.business);
-      setServices(p.services || []);
-      setTaken(t);
-      getReviews(slug).then(setReviews).catch(() => {});
-    } catch (e: any) {
-      setError(e?.message || 'Firma nije dostupna.');
-    }
-  }, [slug]);
+  const account = user ? profileContact(user) : null;
+
+  const loadTaken = useCallback(() => { getTaken(slug).then(setTaken).catch(() => {}); }, [slug]);
+  const loadMine = useCallback(() => {
+    if (!user) { setMine([]); return; }
+    customerReservations().then((rows) => {
+      setMine(rows);
+      const lastPhone = rows.map((r) => r.customer_phone).find((v) => isValidPhone(v));
+      if (lastPhone) setClientPhone((cur) => cur || String(lastPhone));
+    }).catch(() => {});
+  }, [user]);
 
   useEffect(() => {
-    load();
-  }, [load]);
-
-  const contact = contactOf(user);
+    getBusiness(slug)
+      .then(({ business: p, services }) => {
+        setBiz({
+          id: String(p.id || ''), name: p.name || '', category: p.category || '', city: p.city || '', address: p.address || '', phone: p.phone || '',
+          work_start: String(p.work_start || '').slice(0, 5), work_end: String(p.work_end || '').slice(0, 5),
+          work_days: Array.isArray(p.work_days) ? p.work_days : [], closed_dates: Array.isArray(p.closed_dates) ? p.closed_dates : [],
+          schedule: normalizeSchedule(p.schedule), logo_url: p.logo_url || '', cover_url: p.cover_url || '',
+        });
+        setPackages((services || []).map((s, index) => {
+          const legacy = slug === 'dubinsko-catic' ? LEGACY_PACKAGES.find((l) => l.name === s.name) || LEGACY_PACKAGES[index] : undefined;
+          const duration = String(s.duration || legacy?.duration || '');
+          const hours = duration.match(/(\d+(?:[.,]\d+)?)\s*h/i);
+          const minutes = duration.match(/(\d+(?:[.,]\d+)?)\s*(?:min|m)\b/i);
+          const n = hours ? Number(hours[1].replace(',', '.')) * 60 : minutes ? Number(minutes[1].replace(',', '.')) : Number(duration);
+          const price = Number(s.price);
+          return {
+            id: s.id, serviceId: s.id, name: s.name,
+            price: s.price_on_request ? 'Na upit' : `${Number.isFinite(price) ? price.toLocaleString('bs-BA') : '0'} KM`,
+            duration: duration || '2h',
+            durationMinutes: Number.isFinite(n) && n >= 30 && n <= 720 ? n : legacy?.durationMinutes || 120,
+            desc: s.description || legacy?.desc || '', features: legacy?.features || [], badge: legacy?.badge,
+            photos: (s.photos || []).filter((u) => typeof u === 'string' && u.startsWith('https://')),
+          };
+        }));
+      })
+      .catch(() => setBiz(null))
+      .finally(() => setLoaded(true));
+    loadTaken();
+  }, [slug, loadTaken]);
   useEffect(() => {
-    setName(contact.name);
-    setPhone(contact.phone);
-  }, [contact.name, contact.phone]);
+    loadMine();
+    if (account) { setClientName((c) => account.name || c); setClientPhone((c) => account.phone || c); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
-  const cat = categoryOf(biz?.category);
-  const webOnly = isStay(cat) || isInquiry(cat) || (services.length > 0 && services.every((s) => s.price_on_request));
-  const duration = service ? durationMinutes(service) : 30;
-  const busy = useMemo(() => busyRanges(taken), [taken]);
-  const days = useMemo(() => (biz && service ? bookableDays(biz, duration, busy) : []), [biz, service, duration, busy]);
-  const slots = useMemo(() => (biz && service && date ? freeSlots(date, biz, duration, busy) : []), [biz, service, date, duration, busy]);
+  const category = categoryOf(biz?.category);
+  const isStay = isStayCategory(category);
+  const inquiryOnly = !isStay && (['gradjevina-i-radovi', 'solarni-sistemi'].includes(category) || (packages.length > 0 && packages.every((p) => p.price === 'Na upit')));
+  const stayCheckInAt = checkInTime(biz?.work_start);
+  const occupied = useMemo(() => (selected ? occupiedNights(taken, selected.name) : new Set<string>()), [taken, selected]);
+  const busy = useMemo<Busy[]>(() => taken
+    .filter((r) => !['otkazano', 'cancelled', 'canceled', 'isteklo', 'expired'].includes(String(r.status || '').toLocaleLowerCase('bs')))
+    .map((r) => { const s = new Date(String(r.reservation_date).slice(0, 19)).getTime(); return { start: s, end: s + (Number(r.duration_minutes) || 120) * 60000 }; }), [taken]);
+  const activeMine = useMemo(() => mine.filter((r) => isUpcomingActive(r) && (!r.business_id || !biz?.id || r.business_id === biz.id)), [mine, biz]);
+  const dur = selected ? selected.durationMinutes : 30;
+  const workDaySet = useMemo(() => new Set((biz?.work_days || []).map(normalizeDay)), [biz]);
+  const isWorkDay = (d: Date) => (workDaySet.size === 0 ? d.getDay() !== 0 : workDaySet.has(normalizeDay(DAY_CODES[d.getDay()])));
+  const base = { work_start: biz?.work_start, work_end: biz?.work_end };
+  const slotsOn = (date: string) => slotsFor(date, base, biz?.schedule).filter((time) => slotAllowed(date, time, dur, base, biz?.schedule));
 
-  const needName = name.trim().length < 2;
-  const needPhone = !isValidPhone(phone);
-  const profileMissing = Boolean(user) && (contact.name.length < 2 || !isValidPhone(contact.phone));
+  const pickPackage = (pkg: Pkg) => {
+    setSelected(pkg);
+    setResTime('');
+    if (isStay && selected?.id !== pkg.id) { setResDate(''); setCheckOut(''); }
+    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, step2Y.current - 12), animated: true }), 50);
+  };
 
   const submit = async () => {
-    if (!slug || !service || !date || !time) return;
+    if (!selected || !resDate || (isStay ? !checkOut : !resTime)) {
+      Alert.alert(isStay ? t.alertMissingStay : t.alertMissing);
+      return;
+    }
     if (!user) {
       router.push('/prijava');
       return;
     }
-    if (needName || needPhone) {
-      Alert.alert('Nedostaju podaci', 'Upišite ime i broj telefona da firma zna ko dolazi.');
-      return;
-    }
     setSending(true);
     try {
-      if (profileMissing) {
-        const fill: Record<string, string> = {};
-        if (contact.name.length < 2) fill.poslo_name = name.trim();
-        if (!isValidPhone(contact.phone)) fill.phone = phone.trim();
-        const { error: e } = await supabase.auth.updateUser({ data: fill });
-        if (e) throw e;
+      let contact = profileContact(user);
+      const fill: Record<string, string> = {};
+      if (!isValidName(contact.name)) { if (!isValidName(clientName)) { Alert.alert(t.badName); return; } fill.poslo_name = clientName.trim(); }
+      if (!isValidPhone(contact.phone)) { if (!isValidPhone(clientPhone)) { Alert.alert(t.badPhone); return; } fill.phone = normalizePhone(clientPhone); }
+      if (Object.keys(fill).length) {
+        const { data: saved, error } = await supabase.auth.updateUser({ data: fill });
+        if (error || !saved.user) { Alert.alert(t.profileSaveError); return; }
+        contact = profileContact(saved.user);
       }
-      const row = await book({ slug, service, date, time, durationMinutes: duration });
-      const confirmed = String(row?.status || '').toLowerCase().startsWith('potvr');
-      setService(null);
-      setDate('');
-      setTime('');
-      getTaken(slug).then(setTaken).catch(() => {});
-      Alert.alert(
-        confirmed ? 'Termin je potvrđen' : 'Zahtjev je poslan',
-        `${service.name}\n${prettyDate(`${date}T${time}`)}\n\n${confirmed ? 'Vidimo se!' : 'Firma će potvrditi termin. Status pratite u Mojim terminima.'}`,
-        [{ text: 'Moji termini', onPress: () => router.navigate('/termini') }, { text: 'U redu' }],
-      );
+      const unit = Number(selected.price.replace(/[^0-9]/g, '')) || 0;
+      const row = isStay
+        ? await bookStay({ slug, serviceId: selected.serviceId, serviceName: selected.name, checkIn: resDate, checkOut, checkInAt: stayCheckInAt })
+        : await book({ slug, service: { id: selected.serviceId, name: selected.name } as any, date: resDate, time: resTime, durationMinutes: selected.durationMinutes });
+      setSuccess({
+        service: selected.name,
+        price: String(isStay ? unit * Math.max(1, nightsBetween(resDate, checkOut)) : unit),
+        date: isStay ? `${resDate}T${stayCheckInAt}` : `${resDate}T${resTime}`,
+        checkOut: isStay ? checkOut : undefined,
+        status: row?.status || 'Na čekanju',
+      });
+      setSelected(null); setResDate(''); setResTime(''); setCheckOut('');
+      loadTaken(); loadMine();
     } catch (e: any) {
-      Alert.alert('Termin nije zakazan', e?.message || 'Pokušajte ponovo.');
-      getTaken(slug).then(setTaken).catch(() => {});
+      Alert.alert(t.bookingError + (e?.message || ''));
+      loadTaken();
     } finally {
       setSending(false);
     }
   };
 
-  if (error) {
+  const confirmCancel = async () => {
+    if (!toCancel) return;
+    setDeleting(true);
+    try {
+      await cancelAppointment(String(toCancel.id)).catch((e) => { if (e?.status !== 404) throw e; });
+      setMine((m) => m.filter((r) => r.id !== toCancel.id));
+      loadTaken();
+      setToCancel(null);
+    } catch (e: any) {
+      Alert.alert(t.cancelError + (e?.message || ''));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  if (!loaded) {
     return (
-      <View style={[s.screen, s.center]}>
+      <View style={{ flex: 1, backgroundColor: '#030712' }}>
         <AppHeader back />
-        <Text style={s.err}>{error}</Text>
-        <Pressable style={s.btnGhost} onPress={load}>
-          <Text style={s.btnGhostText}>Pokušaj ponovo</Text>
-        </Pressable>
+        <V cls="space-y-10 px-4 pt-6">
+          <V cls="h-56 rounded-3xl border border-white/10 bg-[#0b0f19]" />
+          <V cls="h-80 rounded-3xl border border-white/10 bg-[#0b0f19]" />
+        </V>
       </View>
     );
   }
   if (!biz) {
     return (
-      <View style={[s.screen, s.center]}>
-        <ActivityIndicator color={C.blue} />
+      <View style={{ flex: 1, backgroundColor: '#030712' }}>
+        <AppHeader back />
+        <V cls="flex-1 items-center justify-center p-6"><T cls="text-center text-sm text-gray-400">{t.serverError}</T></V>
       </View>
     );
   }
 
-  const ready = Boolean(service && date && time);
+  const logo = logoOf(biz.logo_url, slug) || (PARTNER_LOGOS[slug] ? logoOf(PARTNER_LOGOS[slug]) : '');
+  const cardW = width - 32 - 48;
+  const firstDay = new Date(calYear, calMonth, 1).getDay();
+  const lead = firstDay === 0 ? 6 : firstDay - 1;
+  const today0 = new Date(); today0.setHours(0, 0, 0, 0);
+  const cells: (number | null)[] = [...Array.from({ length: lead }, () => null), ...Array.from({ length: new Date(calYear, calMonth + 1, 0).getDate() }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
 
   return (
-    <View style={s.screen}>
+    <View style={{ flex: 1, backgroundColor: '#030712' }}>
       <AppHeader back />
-      <ScrollView contentContainerStyle={{ paddingBottom: 140 + insets.bottom }} keyboardShouldPersistTaps="handled">
-        {biz.cover_url ? <Image source={{ uri: logoOf(biz.cover_url) }} style={s.cover} /> : null}
-        <View style={s.pad}>
-          <View style={s.head}>
-            {logoOf(biz.logo_url, slug) ? <Image source={{ uri: logoOf(biz.logo_url, slug) }} style={s.logo} /> : null}
-            <View style={{ flex: 1 }}>
-              <Text style={s.name}>{biz.name}</Text>
-              <Text style={s.sub}>
-                {catTitle(cat)}
-                {biz.city ? ` · ${biz.city}` : ''}
-              </Text>
-              {reviews.count > 0 ? (
-                <View style={s.stars}>
-                  <Ionicons name="star" size={13} color={C.amber} />
-                  <Text style={s.starsText}>
-                    {reviews.average.toFixed(1)} ({reviews.count})
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          </View>
-
-          <View style={s.info}>
-            {biz.address ? <InfoRow icon="location-outline" text={biz.address} /> : null}
-            {biz.work_start && biz.work_end ? (
-              <InfoRow icon="time-outline" text={`${(biz.work_days || []).length ? `${biz.work_days!.join(', ')}: ` : ''}${biz.work_start} – ${biz.work_end}`} />
+      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+        <V cls="space-y-10">
+          <V cls="flex flex-wrap items-center gap-2">
+            {activeMine.length > 0 ? (
+              <P onPress={() => setShowMine(true)} cls="flex items-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3.5 py-2.5">
+                <Icon name="calendar" size={16} color="#60a5fa" />
+                <T cls="text-xs font-bold text-blue-400">{t.myBookings} ({activeMine.length})</T>
+              </P>
             ) : null}
-            {biz.phone ? <InfoRow icon="call-outline" text={biz.phone} onPress={() => Linking.openURL(`tel:${biz.phone!.replace(/\s/g, '')}`)} /> : null}
+            <V cls="flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-2">
+              <V cls="h-2 w-2 rounded-full bg-emerald-400" />
+              <T cls="text-xs font-semibold text-emerald-400">{t.slotsAvailable}</T>
+            </V>
+          </V>
+
+          {/* Kartica firme */}
+          <V cls="overflow-hidden rounded-3xl border border-white/10">
+            <LinearGradient colors={['#0e172a', '#0b0f19']} style={{ padding: 24 }}>
+              {biz.cover_url ? (
+                <Image source={{ uri: biz.cover_url }} onError={() => setBiz({ ...biz, cover_url: '' })} style={{ marginHorizontal: -24, marginTop: -24, marginBottom: 20, height: 200 }} resizeMode="cover" />
+              ) : null}
+              <V cls="space-y-3">
+                <V cls="self-start rounded-full border border-blue-500/20 bg-blue-500/10 px-3 py-1">
+                  <T cls="text-xs font-bold uppercase tracking-wider text-blue-400">{t.certified}</T>
+                </V>
+                <V cls="flex items-center gap-4">
+                  {logo ? <Image source={{ uri: logo }} resizeMode="contain" style={{ width: 64, height: 64, borderRadius: 16 }} /> : null}
+                  <V cls="min-w-0 flex-1">
+                    <T display cls="text-3xl font-black tracking-tight text-white">{biz.name}</T>
+                    {biz.category ? <T cls="mt-1 text-sm font-medium text-blue-300/90">{categoryLabel(biz.category, lang)}</T> : null}
+                  </V>
+                </V>
+                <V cls="flex flex-wrap items-center gap-2 pt-1">
+                  {biz.address || biz.city ? (
+                    <P onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([biz.name, biz.address, biz.city].filter(Boolean).join(', '))}`)} cls="flex items-center gap-1.5 rounded-lg border border-white/5 bg-white/5 px-3 py-1.5">
+                      <Icon name="mapPin" size={14} color="#60a5fa" />
+                      <T cls="text-xs font-medium text-gray-300">{[biz.address, biz.city].filter(Boolean).join(', ')}</T>
+                      <T cls="text-[10px] font-semibold text-blue-300">{t.map}</T>
+                    </P>
+                  ) : null}
+                  {biz.phone ? (
+                    <P onPress={() => Linking.openURL(`tel:${biz.phone.replace(/[^\d+]/g, '')}`)} cls="flex items-center gap-1.5 rounded-lg border border-white/5 bg-white/5 px-3 py-1.5">
+                      <Icon name="phone" size={14} color="#60a5fa" />
+                      <T cls="text-xs font-medium text-gray-300">{biz.phone}</T>
+                      <T cls="text-[10px] font-semibold text-blue-300">{t.call}</T>
+                    </P>
+                  ) : null}
+                  {biz.work_start && biz.work_end ? (
+                    <V cls="flex items-center gap-1.5 rounded-lg border border-white/5 bg-white/5 px-3 py-1.5">
+                      <Icon name="clock" size={14} color="#60a5fa" />
+                      <T cls="text-xs font-medium text-blue-400">{biz.work_days.length > 0 ? `${biz.work_days.map((d) => dayLabel(d, lang === 'en')).join(' – ')}: ` : ''}{biz.work_start} – {biz.work_end}</T>
+                    </V>
+                  ) : null}
+                </V>
+              </V>
+            </LinearGradient>
+          </V>
+
+          {/* 1. Paketi */}
+          <V cls="space-y-4">
+            <Step n={1} title={isStay ? t.step1Stay : t.step1} />
+            {packages.length === 0 ? (
+              <V cls="rounded-2xl border border-white/10 bg-[#0b0f19] p-4"><T cls="text-center text-sm text-gray-400">{t.noServices}</T></V>
+            ) : null}
+            <V cls="gap-6">
+              {packages.map((pkg) => {
+                const on = selected?.id === pkg.id;
+                return (
+                  <P key={pkg.id} onPress={() => pickPackage(pkg)} pressedCls="opacity-90" cls={`overflow-hidden rounded-3xl border ${on ? 'border-blue-500' : 'border-white/10'}`}>
+                    <LinearGradient colors={on ? ['rgba(30,58,138,0.2)', '#0b0f19'] : ['#0b0f19', '#0b0f19']} style={{ padding: 24 }}>
+                      <Photos photos={pkg.photos} width={cardW} />
+                      <V cls="mb-3 flex flex-row items-start justify-between gap-3">
+                        <V cls="flex-1">
+                          {pkg.badge ? (
+                            <V cls="mb-2 self-start rounded-md border border-blue-500/20 bg-blue-500/10 px-2.5 py-1">
+                              <T cls="text-[10px] font-bold uppercase tracking-widest text-blue-400">{pkg.badge}</T>
+                            </V>
+                          ) : null}
+                          <T cls="text-2xl font-extrabold text-white">{pkg.name}</T>
+                          {!isStay ? (
+                            <V cls="mt-1 flex items-center gap-1">
+                              <Icon name="clock" size={14} color="#9ca3af" />
+                              <T cls="text-[11px] font-semibold text-gray-400">{t.duration}: </T>
+                              <T cls="text-[11px] font-semibold text-blue-400">{pkg.duration}</T>
+                            </V>
+                          ) : null}
+                        </V>
+                        <V cls="items-end">
+                          <T cls="text-2xl font-black text-blue-400">{pkg.price === 'Na upit' ? t.priceOnRequest : pkg.price}</T>
+                          {isStay && pkg.price !== 'Na upit' ? <T cls="text-[11px] font-semibold text-gray-400">{t.perNight}</T> : null}
+                        </V>
+                      </V>
+                      {pkg.desc ? <T cls="mb-6 text-xs leading-relaxed text-gray-400">{pkg.desc}</T> : null}
+                      {pkg.features.length > 0 ? (
+                        <V cls="space-y-2 border-t border-white/5 pt-4">
+                          {pkg.features.map((f) => (
+                            <V key={f} cls="flex items-center gap-2"><T cls="font-bold text-blue-400">✓</T><T cls="text-xs text-gray-300">{f}</T></V>
+                          ))}
+                        </V>
+                      ) : null}
+                      <V cls="mt-6 flex items-center justify-between border-t border-white/5 pt-4">
+                        <T cls="text-xs font-semibold text-gray-400">{on ? t.selected : t.clickToSelect}</T>
+                        <V cls={`h-6 w-6 items-center justify-center rounded-full border ${on ? 'border-blue-500 bg-blue-500' : 'border-white/20'}`}>
+                          {on ? <T cls="text-xs font-bold text-white">✓</T> : null}
+                        </V>
+                      </V>
+                    </LinearGradient>
+                  </P>
+                );
+              })}
+            </V>
+          </V>
+
+          {/* 2. Upit ili datum */}
+          <View onLayout={(e) => { step2Y.current = e.nativeEvent.layout.y; }}>
+            {inquiryOnly ? (
+              <V cls="space-y-4 pt-4">
+                <Step n={2} title={t.step2Inquiry} />
+                <V cls="space-y-4 rounded-3xl border border-white/10 bg-[#0b0f19] p-6">
+                  <T cls="text-sm text-gray-400">{t.inquiryHint}</T>
+                  {selected ? <T cls="font-semibold text-blue-300">{selected.name}</T> : null}
+                  <Inquiry key={selected?.id || 'none'} businessSlug={slug} t={t} service={selected?.name} services={packages.map((p) => p.name)} messagePlaceholder={t.inquiryMessage} />
+                </V>
+              </V>
+            ) : (
+              <V cls="space-y-10">
+                <V cls="space-y-4 pt-4">
+                  <Step n={2} title={isStay ? t.step2Stay : t.step2} />
+                  {!selected ? (
+                    <V cls="rounded-xl border border-amber-500/20 bg-amber-500/10 p-3">
+                      <T cls="text-center text-xs font-semibold text-amber-400">{isStay ? t.pickUnitFirst : t.pickPackageFirst}</T>
+                    </V>
+                  ) : null}
+                  {isStay ? (
+                    <StayPicker
+                      t={t} occupied={occupied} closed={biz.closed_dates} checkIn={resDate} checkOut={checkOut}
+                      onChange={(ci, co) => { setResDate(ci); setCheckOut(co); setResTime(ci ? stayCheckInAt : ''); }}
+                      disabled={!selected} checkInAt={stayCheckInAt} checkOutAt={CHECK_OUT_TIME}
+                      pricePerNight={selected && selected.price !== 'Na upit' ? Number(selected.price.replace(/[^0-9]/g, '')) || 0 : null}
+                      priceOnRequest={selected?.price === 'Na upit'}
+                    />
+                  ) : (
+                    <V cls="space-y-6 rounded-3xl border border-white/10 bg-[#0b0f19] p-6">
+                      <V cls="flex items-center justify-between">
+                        <V>
+                          <T cls="text-xs font-medium text-gray-400">{t.selectedDate}</T>
+                          <T cls="text-sm font-bold text-blue-400">{resDate ? balkan(resDate) : t.noDate}</T>
+                        </V>
+                        <V cls="flex items-center gap-2 rounded-xl border border-white/10 bg-[#030712] p-1.5">
+                          <P onPress={() => { if (calMonth === 0) { setCalMonth(11); setCalYear(calYear - 1); } else setCalMonth(calMonth - 1); }} cls="rounded-lg bg-[#0b0f19] px-2.5 py-1"><T cls="text-xs font-bold text-white">◀</T></P>
+                          <T cls="px-2 text-xs font-bold text-white">{t.months[calMonth]} {calYear}</T>
+                          <P onPress={() => { if (calMonth === 11) { setCalMonth(0); setCalYear(calYear + 1); } else setCalMonth(calMonth + 1); }} cls="rounded-lg bg-[#0b0f19] px-2.5 py-1"><T cls="text-xs font-bold text-white">▶</T></P>
+                        </V>
+                      </V>
+                      <V cls="space-y-2">
+                        <V cls="flex flex-row">
+                          {t.days.map((d: string) => <T key={d} cls="flex-1 text-center text-[11px] font-bold uppercase text-gray-500">{d}</T>)}
+                        </V>
+                        {Array.from({ length: cells.length / 7 }, (_, r) => (
+                          <V key={r} cls="flex flex-row gap-1.5">
+                            {cells.slice(r * 7, r * 7 + 7).map((dayNum, i) => {
+                              if (!dayNum) return <V key={`e${r}${i}`} cls="flex-1" />;
+                              const dObj = new Date(calYear, calMonth, dayNum);
+                              const full = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+                              const isPast = dObj < today0;
+                              const offDay = !isWorkDay(dObj);
+                              const free = slotsOn(full).filter((tm) => { const s = at(full, tm); return s > Date.now() && !overlaps(s, s + dur * 60000, busy); }).length;
+                              const fullyBooked = free === 0;
+                              const closed = biz.closed_dates.includes(full);
+                              const disabled = isPast || offDay || fullyBooked || closed;
+                              const on = resDate === full;
+                              return (
+                                <P key={full} disabled={disabled} onPress={() => { setResDate(full); setResTime(''); }} cls={`flex-1 items-center rounded-xl border py-2.5 ${disabled ? 'border-transparent bg-gray-900 opacity-30' : on ? 'border-blue-400 bg-blue-600' : 'border-white/10 bg-[#030712]'}`}>
+                                  <T cls={`text-xs font-bold ${disabled ? 'text-gray-600' : on ? 'text-white' : 'text-gray-300'}`}>{dayNum}</T>
+                                  {fullyBooked && !isPast && !offDay ? <V cls="absolute bottom-1 h-1 w-1 rounded-full bg-red-500" /> : null}
+                                </P>
+                              );
+                            })}
+                          </V>
+                        ))}
+                      </V>
+                      {resDate ? (
+                        <V cls="border-t border-white/10 pt-4">
+                          <T cls="mb-3 text-xs font-bold uppercase tracking-wider text-gray-400">
+                            {t.freeSlotsFor} <T cls="text-blue-400">{balkan(resDate)}</T>
+                            {selected ? <T cls="text-gray-500"> ({t.durationLower}: {selected.duration})</T> : null}:
+                          </T>
+                          <V cls="flex flex-row flex-wrap gap-2">
+                            {slotsOn(resDate).filter((tm) => at(resDate, tm) > Date.now()).map((tm) => {
+                              const s = at(resDate, tm);
+                              const isTaken = overlaps(s, s + dur * 60000, busy);
+                              const on = resTime === tm;
+                              return (
+                                <P key={tm} disabled={isTaken} onPress={() => setResTime(tm)} cls={`items-center rounded-xl border py-2 ${isTaken ? 'border-white/5 bg-gray-900/50 opacity-40' : on ? 'border-blue-400 bg-blue-600' : 'border-white/10 bg-[#030712]'}`} style={{ width: (width - 32 - 48 - 16) / 3 }}>
+                                  <T cls={`text-xs font-bold ${isTaken ? 'text-gray-600 line-through' : on ? 'text-white' : 'text-gray-300'}`}>{tm}{isTaken ? ` (${t.taken})` : ''}</T>
+                                </P>
+                              );
+                            })}
+                          </V>
+                        </V>
+                      ) : (
+                        <V cls="rounded-xl border border-white/5 bg-[#030712] p-3"><T cls="text-center text-xs italic text-gray-500">{t.pickDayHint}</T></V>
+                      )}
+                    </V>
+                  )}
+                </V>
+
+                {/* 3. Pregled i potvrda */}
+                <V cls="space-y-4">
+                  <Step n={3} title={t.reviewTitle} />
+                  <V cls="overflow-hidden rounded-3xl border border-blue-500/25">
+                    <LinearGradient colors={['rgba(30,58,138,0.25)', '#0b0f19', '#0b0f19']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 24, gap: 24 }}>
+                      <V>
+                        <T cls="mb-1 text-xs font-bold uppercase tracking-widest text-blue-400">{t.summary}</T>
+                        <T cls="text-base font-extrabold text-white">
+                          {selected
+                            ? isStay
+                              ? `${selected.name}${resDate && checkOut ? ` — ${t.nights(nightsBetween(resDate, checkOut))}` : ''}`
+                              : `${selected.name} — ${selected.price === 'Na upit' ? t.priceOnRequest : selected.price} (${selected.duration})`
+                            : isStay ? t.noUnit : t.noPackage}
+                        </T>
+                        <T cls="mt-1 text-xs text-gray-400">
+                          {isStay
+                            ? resDate && checkOut ? `${t.checkIn}: ${balkan(resDate)} (${t.checkInFrom} ${stayCheckInAt}) · ${t.checkOut}: ${balkan(checkOut)} (${t.checkOutUntil} ${CHECK_OUT_TIME})` : t.pickDates
+                            : resDate && resTime ? `${t.appointment}: ${balkan(resDate)} ${t.at} ${resTime}h` : t.pickDateTime}
+                        </T>
+                      </V>
+                      <V cls="border-t border-white/10 pt-5">
+                        {!account ? (
+                          <T cls="text-sm text-gray-300">{t.loginHint}</T>
+                        ) : (
+                          <V cls="space-y-3">
+                            <V cls="flex items-center justify-between gap-3">
+                              <T cls="text-xs font-bold uppercase tracking-wider text-gray-400">{t.yourDetails}</T>
+                              <P onPress={() => router.navigate('/profil')}><T cls="text-xs font-semibold text-blue-300">{t.editProfile}</T></P>
+                            </V>
+                            <V cls="gap-2">
+                              {[
+                                { k: t.namePlain, v: account.name, ok: isValidName(account.name) },
+                                { k: t.phonePlain, v: account.phone, ok: isValidPhone(account.phone) },
+                                { k: t.emailPlain, v: account.email, ok: Boolean(account.email) },
+                              ].map((row) => (
+                                <V key={row.k} cls="rounded-2xl border border-white/5 bg-[#030712]/70 px-4 py-3">
+                                  <T cls="text-[11px] text-gray-500">{row.k}</T>
+                                  <T cls={`text-sm font-semibold ${row.ok ? 'text-white' : 'text-amber-300'}`} numberOfLines={1}>{row.ok ? row.v : '—'}</T>
+                                </V>
+                              ))}
+                            </V>
+                            {!isValidName(account.name) || !isValidPhone(account.phone) ? (
+                              <V cls="space-y-3 rounded-2xl border border-amber-400/25 bg-amber-400/[0.06] p-4">
+                                <T cls="text-sm font-bold text-amber-200">{t.completeProfile}</T>
+                                {!isValidName(account.name) ? <Input placeholder={t.fullNamePh} value={clientName} onChangeText={setClientName} autoComplete="name" cls="w-full rounded-2xl border border-white/10 bg-[#030712] px-4 py-3 text-sm text-white" /> : null}
+                                {!isValidPhone(account.phone) ? <Input placeholder="061 123 456" value={clientPhone} onChangeText={setClientPhone} keyboardType="phone-pad" autoComplete="tel" cls="w-full rounded-2xl border border-white/10 bg-[#030712] px-4 py-3 text-sm text-white" /> : null}
+                                <T cls="text-xs text-amber-100/70">{t.completeHint}</T>
+                              </V>
+                            ) : (
+                              <T cls="text-[11px] text-gray-500">{t.fromProfile}</T>
+                            )}
+                          </V>
+                        )}
+                      </V>
+                      {(() => {
+                        const off = sending || !selected || !resDate || (isStay ? !checkOut : !resTime);
+                        return (
+                          <P onPress={submit} disabled={off} cls={`w-full flex-row items-center justify-center gap-2 rounded-2xl bg-blue-600 px-8 py-4 ${off ? 'opacity-40' : ''}`}>
+                            {sending ? <ActivityIndicator color="#fff" /> : null}
+                            <T cls="text-sm font-extrabold uppercase tracking-wider text-white">{sending ? t.saving : !account ? t.loginToConfirm : isStay ? t.confirmStay : t.confirmBooking}</T>
+                          </P>
+                        );
+                      })()}
+                    </LinearGradient>
+                  </V>
+                </V>
+              </V>
+            )}
           </View>
 
-          <Text style={s.h2}>Usluge</Text>
-          {services.length === 0 ? <Text style={s.mute}>Firma još nije dodala usluge.</Text> : null}
-          {services.map((sv) => {
-            const on = service?.id === sv.id;
-            return (
-              <Pressable
-                key={sv.id}
-                disabled={webOnly}
-                onPress={() => {
-                  setService(on ? null : sv);
-                  setDate('');
-                  setTime('');
-                }}
-                style={[s.service, on && s.serviceOn]}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={s.svName}>{sv.name}</Text>
-                  {sv.description ? (
-                    <Text style={s.svDesc} numberOfLines={3}>
-                      {sv.description}
-                    </Text>
-                  ) : null}
-                  {sv.duration && !isStay(cat) ? <Text style={s.svMeta}>{sv.duration}</Text> : null}
-                </View>
-                <View style={{ alignItems: 'flex-end', gap: 6 }}>
-                  <Text style={s.price}>{priceText(sv)}</Text>
-                  {!webOnly ? <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={on ? C.blue : C.mute} /> : null}
-                </View>
-              </Pressable>
-            );
-          })}
-
-          {webOnly && services.length > 0 ? (
-            <View style={s.note}>
-              <Text style={s.noteText}>
-                {isStay(cat) ? 'Rezervacija noćenja' : 'Slanje upita'} u aplikaciji stiže uskoro. Do tada možete na web stranici firme.
-              </Text>
-              <Pressable style={s.btn} onPress={() => Linking.openURL(`${SITE}/katalog/${slug}`)}>
-                <Text style={s.btnText}>Otvori na poslo.one</Text>
-              </Pressable>
-            </View>
+          {!inquiryOnly ? (
+            <V cls="rounded-3xl border border-white/10 bg-[#0b0f19] p-6">
+              <T display cls="mb-1 text-xl font-bold text-white">{t.questionTitle}</T>
+              <T cls="mb-4 text-sm text-gray-400">{t.questionText}</T>
+              <Inquiry businessSlug={slug} t={t} />
+            </V>
           ) : null}
 
-          {service ? (
-            <>
-              <Text style={s.h2}>Datum</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                {days.map((d) => {
-                  const on = d.date === date;
-                  return (
-                    <Pressable
-                      key={d.date}
-                      disabled={!d.open}
-                      onPress={() => {
-                        setDate(d.date);
-                        setTime('');
-                      }}
-                      style={[s.day, on && s.dayOn, !d.open && { opacity: 0.3 }]}
-                    >
-                      <Text style={[s.dayW, on && s.white]}>{dayShort(d.d)}</Text>
-                      <Text style={[s.dayN, on && s.white]}>{d.d.getDate()}</Text>
-                      <Text style={[s.dayM, on && s.white]}>{monthShort(d.d)}</Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-              {days.every((d) => !d.open) ? <Text style={s.mute}>Nema slobodnih termina u narednih 30 dana.</Text> : null}
-            </>
-          ) : null}
-
-          {service && date ? (
-            <>
-              <Text style={s.h2}>Vrijeme</Text>
-              <View style={s.slots}>
-                {slots.map((sl) => {
-                  const on = sl.time === time;
-                  return (
-                    <Pressable
-                      key={sl.time}
-                      disabled={sl.taken}
-                      onPress={() => setTime(sl.time)}
-                      style={[s.slot, on && s.slotOn, sl.taken && { opacity: 0.3 }]}
-                    >
-                      <Text style={[s.slotText, on && s.white, sl.taken && { textDecorationLine: 'line-through' }]}>{sl.time}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </>
-          ) : null}
-
-          {ready && user && profileMissing ? (
-            <View style={{ marginTop: 18, gap: 10 }}>
-              <Text style={s.mute}>Upišite podatke jednom, sačuvaju se u profilu.</Text>
-              {contact.name.length < 2 ? (
-                <TextInput value={name} onChangeText={setName} placeholder="Ime i prezime" placeholderTextColor={C.mute} style={s.input} />
-              ) : null}
-              {!isValidPhone(contact.phone) ? (
-                <TextInput value={phone} onChangeText={setPhone} placeholder="Broj telefona" placeholderTextColor={C.mute} keyboardType="phone-pad" style={s.input} />
-              ) : null}
-            </View>
-          ) : null}
-
-          {reviews.reviews.length > 0 ? (
-            <>
-              <Text style={s.h2}>Recenzije</Text>
-              {reviews.reviews.slice(0, 5).map((r) => (
-                <View key={r.id} style={s.review}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <Text style={s.svName}>{r.author_name || 'Klijent'}</Text>
-                    <Text style={{ color: C.amber }}>{'★'.repeat(r.rating)}</Text>
-                  </View>
-                  {r.comment ? <Text style={s.svDesc}>{r.comment}</Text> : null}
-                  {r.owner_reply ? <Text style={s.reply}>Odgovor firme: {r.owner_reply}</Text> : null}
-                </View>
-              ))}
-            </>
-          ) : null}
-        </View>
+          <Reviews slug={slug} lang={lang} />
+        </V>
       </ScrollView>
 
-      {service ? (
-        <View style={[s.bar, { paddingBottom: 12 + insets.bottom }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={s.barTitle} numberOfLines={1}>
-              {service.name}
-            </Text>
-            <Text style={s.barSub}>{ready ? prettyDate(`${date}T${time}`) : date ? 'Izaberite vrijeme' : 'Izaberite datum'}</Text>
-          </View>
-          <Pressable style={[s.btn, (!ready || sending) && { opacity: 0.4 }]} disabled={!ready || sending} onPress={submit}>
-            {sending ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>{user ? 'Rezerviši' : 'Prijavi se i rezerviši'}</Text>}
-          </Pressable>
-        </View>
-      ) : null}
+      {/* Uspješno zakazano */}
+      <Modal visible={success !== null} transparent animationType="fade" onRequestClose={() => setSuccess(null)}>
+        <V cls="flex-1 items-center justify-center bg-black/80 p-4">
+          {success ? (
+            <V cls="w-full space-y-5 rounded-3xl border border-emerald-500/40 bg-[#0b0f19] p-6">
+              <V cls="h-14 w-14 items-center justify-center self-center rounded-full border border-emerald-500/30 bg-emerald-500/10"><Icon name="check" size={28} color="#34d399" /></V>
+              <V cls="space-y-2">
+                {/^potvr/i.test(success.status) ? (
+                  <>
+                    <T display cls="text-center text-xl font-black text-white">{isStay ? t.confirmedTitleStay : t.confirmedTitle}</T>
+                    <T cls="text-center text-xs text-gray-300">{t.confirmedText(biz.name)[0]}<T cls="font-bold text-blue-400">{biz.name}</T>{t.confirmedText(biz.name)[2]}</T>
+                  </>
+                ) : (
+                  <>
+                    <T display cls="text-center text-xl font-black text-white">{isStay ? t.requestTitleStay : t.requestTitle}</T>
+                    <T cls="text-center text-xs text-gray-300"><T cls="font-bold text-blue-400">{biz.name}</T>{t.requestText(biz.name)[2]}</T>
+                  </>
+                )}
+              </V>
+              <V cls="space-y-2 rounded-2xl border border-white/10 bg-[#030712] p-4">
+                <V cls="flex flex-row justify-between gap-2"><T cls="text-xs text-gray-400">{t.service}</T><T cls="flex-1 text-right text-xs font-bold text-white">{success.service} ({success.price} KM)</T></V>
+                <V cls="flex flex-row justify-between gap-2">
+                  <T cls="text-xs text-gray-400">{success.checkOut ? `${t.checkIn} / ${t.checkOut}:` : `${t.appointment}:`}</T>
+                  <T cls="flex-1 text-right text-xs font-bold text-blue-400">
+                    {success.checkOut ? `${balkan(success.date.split('T')[0])} – ${balkan(success.checkOut)}` : `${balkan(success.date.split('T')[0])} ${t.at} ${success.date.split('T')[1]?.slice(0, 5)}h`}
+                  </T>
+                </V>
+                <V cls="flex flex-row justify-between gap-2"><T cls="text-xs text-gray-400">{t.status}</T><T cls="text-xs font-bold text-amber-400">{statusText(success.status, lang)}</T></V>
+              </V>
+              <P onPress={() => setSuccess(null)} cls="w-full items-center rounded-xl bg-blue-600 py-3.5">
+                <T cls="text-xs font-bold uppercase tracking-wider text-white">{t.gotIt}</T>
+              </P>
+            </V>
+          ) : null}
+        </V>
+      </Modal>
+
+      {/* Moji termini kod ove firme */}
+      <Modal visible={showMine} transparent animationType="fade" onRequestClose={() => setShowMine(false)}>
+        <V cls="flex-1 items-center justify-center bg-black/80 p-4">
+          <V cls="w-full space-y-4 rounded-3xl border border-white/10 bg-[#0b0f19] p-6">
+            <P onPress={() => setShowMine(false)} cls="absolute right-4 top-4 z-10 p-1"><T cls="text-lg font-bold text-gray-400">✕</T></P>
+            <T display cls="text-xl font-black text-white">{t.myBookingsTitle}</T>
+            <T cls="text-xs text-gray-400">{t.myBookingsText}</T>
+            <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: 12 }}>
+              {activeMine.length === 0 ? (
+                <T cls="p-4 text-center text-xs text-gray-500">{t.noBookings}</T>
+              ) : activeMine.map((res) => {
+                const [d, tm = ''] = String(res.reservation_date).split('T');
+                return (
+                  <V key={res.id} cls="space-y-2 rounded-2xl border border-white/10 bg-[#030712] p-4">
+                    <V cls="flex flex-row items-start justify-between">
+                      <V>
+                        <T cls="text-xs font-bold text-white">{res.service_name}</T>
+                        <T cls="text-[10px] font-bold text-blue-400">{res.price} KM</T>
+                      </V>
+                      <V cls="rounded-md border border-amber-500/20 bg-amber-500/10 px-2 py-0.5"><T cls="text-[10px] font-bold text-amber-400">{statusText(res.status, lang)}</T></V>
+                    </V>
+                    <T cls="text-xs text-gray-300">{balkan(d)} {tm ? `${t.at} ${tm.slice(0, 5)}h` : ''}</T>
+                    <V cls="flex flex-row justify-end border-t border-white/5 pt-2">
+                      <P onPress={() => setToCancel(res)} cls="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5"><T cls="text-[11px] font-bold text-red-400">{t.cancelBooking}</T></P>
+                    </V>
+                  </V>
+                );
+              })}
+            </ScrollView>
+          </V>
+        </V>
+      </Modal>
+
+      {/* Potvrda otkazivanja */}
+      <Modal visible={toCancel !== null} transparent animationType="fade" onRequestClose={() => setToCancel(null)}>
+        <V cls="flex-1 items-center justify-center bg-black/80 p-4">
+          <V cls="w-full space-y-5 rounded-3xl border border-white/10 bg-[#0b0f19] p-6">
+            <V cls="h-12 w-12 items-center justify-center self-center rounded-full border border-red-500/20 bg-red-500/10"><Icon name="alert" size={24} color="#f87171" /></V>
+            <V cls="space-y-1">
+              <T cls="text-center text-lg font-bold text-white">{t.cancelTitle}</T>
+              <T cls="text-center text-xs text-gray-400">{t.cancelText} <T cls="font-semibold text-white">{toCancel?.service_name}</T>?</T>
+            </V>
+            <V cls="flex flex-row gap-3 pt-2">
+              <P onPress={() => setToCancel(null)} cls="flex-1 items-center rounded-xl border border-white/10 bg-[#030712] py-3"><T cls="text-xs font-bold text-gray-300">{t.keep}</T></P>
+              <P onPress={confirmCancel} disabled={deleting} cls={`flex-1 items-center rounded-xl bg-red-600 py-3 ${deleting ? 'opacity-50' : ''}`}><T cls="text-xs font-bold text-white">{deleting ? t.deleting : t.yesCancel}</T></P>
+            </V>
+          </V>
+        </V>
+      </Modal>
     </View>
   );
 }
-
-function InfoRow({ icon, text, onPress }: { icon: string; text: string; onPress?: () => void }) {
-  return (
-    <Pressable style={s.infoRow} onPress={onPress} disabled={!onPress}>
-      <Ionicons name={icon as any} size={16} color={C.sub} />
-      <Text style={[s.infoText, onPress && { color: C.blue }]}>{text}</Text>
-    </Pressable>
-  );
-}
-
-const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: C.bg },
-  center: { alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },
-  pad: { padding: 16 },
-  cover: { width: '100%', height: 180, backgroundColor: C.card },
-  head: { flexDirection: 'row', gap: 14, alignItems: 'center' },
-  logo: { width: 64, height: 64, borderRadius: 16, backgroundColor: C.card },
-  name: { color: C.text, fontSize: 22, fontWeight: '800' },
-  sub: { color: C.sub, fontSize: 14, marginTop: 2 },
-  stars: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
-  starsText: { color: C.amber, fontWeight: '700' },
-  info: { backgroundColor: C.card, borderRadius: 16, padding: 14, gap: 10, marginTop: 16 },
-  infoRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
-  infoText: { color: C.text, fontSize: 14, flex: 1 },
-  h2: { color: C.text, fontSize: 17, fontWeight: '700', marginTop: 24, marginBottom: 10 },
-  mute: { color: C.mute, fontSize: 14 },
-  service: { flexDirection: 'row', gap: 12, backgroundColor: C.card, borderRadius: 16, padding: 14, marginBottom: 10, borderWidth: 1.5, borderColor: 'transparent' },
-  serviceOn: { borderColor: C.blue, backgroundColor: C.blueSoft },
-  svName: { color: C.text, fontSize: 15, fontWeight: '700' },
-  svDesc: { color: C.sub, fontSize: 13, marginTop: 4, lineHeight: 18 },
-  svMeta: { color: C.mute, fontSize: 12, marginTop: 6 },
-  price: { color: C.text, fontWeight: '800', fontSize: 15 },
-  note: { backgroundColor: C.card, borderRadius: 16, padding: 14, gap: 12 },
-  noteText: { color: C.sub, fontSize: 14, lineHeight: 20 },
-  day: { width: 62, paddingVertical: 10, alignItems: 'center', backgroundColor: C.card, borderRadius: 14 },
-  dayOn: { backgroundColor: C.blue },
-  dayW: { color: C.sub, fontSize: 12 },
-  dayN: { color: C.text, fontSize: 20, fontWeight: '800', marginVertical: 2 },
-  dayM: { color: C.mute, fontSize: 11 },
-  white: { color: '#fff' },
-  slots: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  slot: { width: '23%', paddingVertical: 12, alignItems: 'center', backgroundColor: C.card, borderRadius: 12 },
-  slotOn: { backgroundColor: C.blue },
-  slotText: { color: C.text, fontWeight: '700' },
-  input: { backgroundColor: C.card, color: C.text, borderRadius: 12, paddingHorizontal: 14, height: 48, fontSize: 16 },
-  review: { backgroundColor: C.card, borderRadius: 14, padding: 12, marginBottom: 8 },
-  reply: { color: C.sub, fontSize: 13, marginTop: 8, fontStyle: 'italic' },
-  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderTopWidth: 1, borderTopColor: C.line, paddingHorizontal: 16, paddingTop: 12 },
-  barTitle: { color: C.text, fontWeight: '700', fontSize: 15 },
-  barSub: { color: C.sub, fontSize: 13, marginTop: 2 },
-  btn: { backgroundColor: C.blue, borderRadius: 14, paddingHorizontal: 18, height: 48, alignItems: 'center', justifyContent: 'center' },
-  btnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
-  btnGhost: { borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10 },
-  btnGhostText: { color: C.text, fontWeight: '600' },
-  err: { color: C.red, textAlign: 'center' },
-});

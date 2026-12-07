@@ -139,3 +139,52 @@ export async function ownerSummary(): Promise<OwnerSummary | null> {
   if (!res.ok) throw new Error('summary');
   return (await res.json()) as OwnerSummary;
 }
+
+// Termini prijavljenog korisnika (za "Moji termini" na stranici firme), isto kao na webu.
+export type CustomerReservation = { id: string; business_id?: string; service_name: string; price: number; reservation_date: string; duration_minutes?: number; status: string; customer_phone?: string };
+export async function customerReservations(): Promise<CustomerReservation[]> {
+  const headers = await authHeader();
+  if (!headers.Authorization) return [];
+  const r = await json<{ reservations: CustomerReservation[] }>(await fetch(`${SITE}/api/customer/reservations`, { headers }));
+  return r.reservations || [];
+}
+
+export async function cancelAppointment(id: string) {
+  return json(await fetch(`${SITE}/api/cancel-appointment`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+    body: JSON.stringify({ id }),
+  }));
+}
+
+export async function sendInquiry(body: Record<string, string>) {
+  return json<{ success?: boolean; error?: string }>(await fetch(`${SITE}/api/business-inquiry`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+    body: JSON.stringify(body),
+  }));
+}
+
+export type ReviewsData = { reviews: Review[]; average: number; count: number; signedIn?: boolean; canReview?: boolean; mine?: { rating: number; comment: string | null } | null; unavailable?: boolean };
+export async function reviewsFor(slug: string): Promise<ReviewsData> {
+  return json<ReviewsData>(await fetch(`${SITE}/api/reviews?slug=${encodeURIComponent(slug)}`, { headers: await authHeader() }));
+}
+export async function postReview(slug: string, rating: number, comment: string) {
+  return json(await fetch(`${SITE}/api/reviews`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+    body: JSON.stringify({ slug, rating, comment }),
+  }));
+}
+
+export async function bookStay(input: { slug: string; serviceId: string; serviceName: string; checkIn: string; checkOut: string; checkInAt: string }) {
+  const r = await json<{ data?: { id: string; status?: string }[] }>(await fetch(`${SITE}/api/narudzbe`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+    body: JSON.stringify({
+      business_slug: input.slug, service_id: input.serviceId, service_name: input.serviceName,
+      reservation_date: `${input.checkIn}T${input.checkInAt}:00`, stay: { check_in: input.checkIn, check_out: input.checkOut }, lang: 'bs', status: 'Na čekanju',
+    }),
+  }));
+  return r.data?.[0];
+}
