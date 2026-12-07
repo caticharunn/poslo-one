@@ -1,0 +1,77 @@
+name: Mobilna aplikacija (Expo)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['mobile/**', '.github/workflows/mobile-expo.yml']
+  pull_request:
+    paths: ['mobile/**', '.github/workflows/mobile-expo.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-expo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  expo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Paketi se biraju prema najnovijem Expo SDK-u, isti kao u Expo Go aplikaciji na telefonu.
+      - name: Paketi
+        run: |
+          set -o pipefail
+          run() { "$@" 2>&1 | tee -a ../expo.log; }
+          run npm install --no-audit --no-fund expo@latest
+          run npx expo install react react-native react-dom react-native-web expo-router expo-status-bar expo-constants expo-linking \
+            expo-splash-screen expo-updates expo-font @expo/vector-icons react-native-safe-area-context react-native-screens \
+            @react-native-async-storage/async-storage react-native-url-polyfill @supabase/supabase-js
+          run npx expo install typescript @types/react -- --save-dev
+          echo "SDK=$(node -p "require('expo/package.json').version.split('.')[0]")" >> "$GITHUB_ENV"
+
+      - name: Provjera tipova (samo upozorenje)
+        continue-on-error: true
+        run: |
+          npx tsc --noEmit 2>&1 | tee ../tsc.log || {
+            echo "::warning title=TypeScript::$(head -c 3000 ../tsc.log | sed ':a;N;$!ba;s/\n/%0A/g')"
+            exit 1
+          }
+
+      - name: Pakovanje za iOS i Android
+        run: |
+          set -o pipefail
+          npx expo export --platform ios --platform android --output-dir dist 2>&1 | tee -a ../expo.log
+
+      - name: Objava na Expo (EAS Update)
+        if: github.event_name != 'pull_request'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -o pipefail
+          if [ -z "$EXPO_TOKEN" ]; then echo "::error::Nedostaje tajna EXPO_TOKEN"; exit 1; fi
+          MSG="$(git log -1 --format=%s | head -c 120)"
+          npx eas-cli@latest update --channel production --message "$MSG" --non-interactive --json > ../update.json 2> >(tee -a ../expo.log >&2)
+          cat ../update.json
+          GROUP=$(node -e "const u=require('../update.json');console.log((Array.isArray(u)?u[0]:u).group||'')")
+          RT=$(node -e "const u=require('../update.json');console.log((Array.isArray(u)?u[0]:u).runtimeVersion||'')")
+          PID=dc4427ae-3535-41fb-b568-9d0221d7441b
+          echo "::notice title=Expo Go (kanal)::exp://u.expo.dev/$PID?channel-name=production&runtime-version=$RT"
+          echo "::notice title=Expo Go (ova verzija)::exp://u.expo.dev/$PID/group/$GROUP"
+          echo "::notice title=SDK::$SDK runtime=$RT"
+
+      - name: Greška (sažetak)
+        if: failure()
+        run: |
+          [ -f ../expo.log ] && echo "::error title=Zadnje linije::$(tail -n 40 ../expo.log | head -c 3500 | sed ':a;N;$!ba;s/\n/%0A/g')" || true
