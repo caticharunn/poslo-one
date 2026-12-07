@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { useT } from '../../components/site/LangProvider';
 import { isNativeApp, nativePushStatus, requestNativePush } from '../../utils/nativePush';
+import { nativeReady } from '../../utils/appMode';
 
 const wantsNotify = () => {
   try {
@@ -106,6 +107,9 @@ export default function AppStart() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const touch = useRef<number | null>(null);
+  useEffect(() => {
+    if (stage !== 'logo') nativeReady();
+  }, [stage]);
 
   useEffect(() => {
     try {
@@ -114,9 +118,8 @@ export default function AppStart() {
     } catch {}
 
     let cancelled = false;
-    const started = Date.now();
-    // Logo ostaje barem ~1 s, da se lijepo vidi nastavak Android ekrana s logom.
-    const after = (fn: () => void) => setTimeout(() => !cancelled && fn(), Math.max(0, 1000 - (Date.now() - started)));
+    // Bez čekanja i bez drugog ekrana s logom: telefon već pokaže ikonu dok se aplikacija pali.
+    const after = (fn: () => void) => { if (!cancelled) fn(); };
 
     (async () => {
       let signedIn = false;
@@ -179,14 +182,6 @@ export default function AppStart() {
     }
   };
 
-  // Položaj loga: u sredini (kao Android ekran), pa se lagano pomjeri gore za uvod ili prijavu.
-  const logoStyle =
-    stage === 'logo'
-      ? { top: '50%', transform: 'translate(-50%, -50%) scale(1)' }
-      : stage === 'intro'
-        ? { top: 'calc(env(safe-area-inset-top) + 2.75rem)', transform: 'translate(-50%, -50%) scale(0.42)' }
-        : { top: '30%', transform: 'translate(-50%, -50%) scale(1.1)', opacity: 0 };
-
   const illustrations: ReactNode[] = [
     <div key="a" className="w-full max-w-[300px]">
       <div className="mb-4 flex h-14 items-center gap-3 rounded-full border border-blue-400/30 bg-[#0f172a] px-5 text-[15px] text-slate-500 shadow-2xl">
@@ -236,21 +231,20 @@ export default function AppStart() {
 
   return (
     <main className="relative flex min-h-[100dvh] flex-col overflow-hidden bg-[#030712] text-white">
-      {/* Sjaj u pozadini se pojavi tek kad logo krene gore, da prvi trenutak bude isti kao Android ekran. */}
-      <div aria-hidden className={`pointer-events-none absolute inset-0 transition-opacity duration-1000 ${stage === 'logo' ? 'opacity-0' : 'opacity-100'}`}>
+      {/* Sjaj u pozadini (bez animacije); dok se ne odluči kuda dalje, ekran je samo prazna pozadina. */}
+      <div aria-hidden className={`pointer-events-none absolute inset-0 ${stage === 'logo' ? 'hidden' : ''}`}>
         {/* Sjaj je obični prelaz boja (bez blur filtera): iPhone je pri animacijama iza blura crtao crne pravougaonike. */}
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_12%_22%,rgba(37,99,235,0.28),transparent_45%),radial-gradient(circle_at_95%_58%,rgba(124,58,237,0.22),transparent_45%)]" />
       </div>
 
-      <div
-        className="pointer-events-none fixed left-1/2 z-20 transition-[top,transform,opacity] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)]"
-        style={logoStyle}
-      >
-        <Image src="/poslo.one.png" alt="POSLO ONE" width={120} height={120} priority className={`h-[120px] w-[120px] ${stage === 'logo' ? 'app-logo-breathe' : ''}`} />
-      </div>
+      {stage === 'intro' && (
+        <div className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+2.75rem)] z-20 -translate-x-1/2 -translate-y-1/2">
+          <Image src="/poslo.one.png" alt="POSLO ONE" width={52} height={52} priority className="h-[52px] w-[52px]" />
+        </div>
+      )}
 
       {stage === 'intro' && (
-        <div className="app-fade relative z-10 flex min-h-[100dvh] flex-col pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]">
+        <div className="relative z-10 flex min-h-[100dvh] flex-col pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]">
           <div className="flex h-14 items-center justify-end px-5">
             <button type="button" onClick={finishIntro} className="text-[15px] font-semibold text-slate-400">
               {t.skip}
@@ -298,7 +292,7 @@ export default function AppStart() {
       )}
 
       {stage === 'notify' && (
-        <div className="app-fade relative z-10 flex min-h-[100dvh] flex-col items-center px-7 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]">
+        <div className="relative z-10 flex min-h-[100dvh] flex-col items-center px-7 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]">
           <div className="flex flex-1 flex-col items-center justify-center text-center">
             <div className="relative mb-8 flex h-28 w-28 items-center justify-center rounded-[32px] bg-blue-600/15 ring-1 ring-blue-500/30">
               <svg viewBox="0 0 24 24" className="h-14 w-14 text-blue-400" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -326,8 +320,8 @@ export default function AppStart() {
           {/* Logo je ovdje u toku stranice (ne prikovan), pa ga ništa ne može prekriti kad se ekran smanji. */}
           <div className="flex flex-1 flex-col items-center justify-center pb-6">
             <Image src="/poslo.one.png" alt="POSLO ONE" width={132} height={132} priority className="mb-8 h-[132px] w-[132px]" />
-            <h1 className="app-rise text-[34px] font-black tracking-tight" style={{ animationDelay: '0.25s' }}>{t.welcome}</h1>
-            <p className="app-rise mt-2 text-center text-[15px] text-slate-400" style={{ animationDelay: '0.32s' }}>{t.welcomeSub}</p>
+            <h1 className="text-[34px] font-black tracking-tight">{t.welcome}</h1>
+            <p className="mt-2 text-center text-[15px] text-slate-400">{t.welcomeSub}</p>
           </div>
           <div className="mx-auto w-full max-w-sm space-y-3">
             {error && <p className="text-center text-sm text-red-400">{error}</p>}
@@ -335,19 +329,17 @@ export default function AppStart() {
               type="button"
               onClick={google}
               disabled={busy}
-              className="app-press app-rise flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-white text-[16px] font-bold text-[#0b1020] disabled:opacity-60"
-              style={{ animationDelay: '0.38s' }}
+              className="app-press flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-white text-[16px] font-bold text-[#0b1020] disabled:opacity-60"
             >
               <GoogleMark /> {t.google}
             </button>
             <Link
               href="/nalog?next=/"
-              className="app-press app-rise flex h-14 w-full items-center justify-center rounded-2xl border border-white/15 bg-white/[0.06] text-[16px] font-bold"
-              style={{ animationDelay: '0.44s' }}
+              className="app-press flex h-14 w-full items-center justify-center rounded-2xl border border-white/15 bg-white/[0.06] text-[16px] font-bold"
             >
               {t.email}
             </Link>
-            <p className="app-rise pt-3 text-center text-[13px] text-slate-400" style={{ animationDelay: '0.5s' }}>
+            <p className="pt-3 text-center text-[13px] text-slate-400">
               {t.owner}{' '}
               <Link href="/registracija" className="font-semibold text-blue-300">{t.register}</Link>
             </p>

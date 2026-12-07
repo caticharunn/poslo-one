@@ -34,7 +34,7 @@ export default function LegalBody({ bosnian, english, englishTitle }: { bosnian:
         <Link href="/uslovi" className="hover:text-white">{en ? 'Terms of use' : 'Uslovi korištenja'}</Link>
         <Link href="/privatnost" className="hover:text-white">{en ? 'Privacy policy' : 'Politika privatnosti'}</Link>
         <Link href="/povrat-novca" className="hover:text-white">{en ? 'Refunds and cancellation' : 'Povrat novca i otkazivanje'}</Link>
-        <Link href="/cjenovnik" className="hover:text-white">{en ? 'Pricing' : 'Cjenovnik'}</Link>
+        <Link href="/cjenovnik" className="no-app hover:text-white">{en ? 'Pricing' : 'Cjenovnik'}</Link>
       </nav>
     </>
   );

@@ -46,6 +46,8 @@ android {
 
 dependencies {
     implementation 'androidx.core:core:1.13.1'
+    // Jedan početni ekran s ikonom na svim verzijama Androida (drži se dok stranica nije nacrtana).
+    implementation 'androidx.core:core-splashscreen:1.0.1'
     implementation 'androidx.browser:browser:1.8.0'
     // Google Play upozorenje: activity 1.0.0 (i fragment 1.0.0) stižu preko Firebasea kao stare verzije; ovdje ih dižemo na novije.
     implementation 'androidx.activity:activity:1.9.3'

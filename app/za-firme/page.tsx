@@ -8,6 +8,7 @@ import Comparison from "../../components/Comparison";
 import CTASection from "../../components/CTASection";
 import Footer from "../../components/Footer";
 import { GENERAL_SUBJECT, useSite } from "../../components/site/siteContext";
+import { startFreeHref } from "../../utils/appMode";
 
 // Stranica za vlasnike firmi: sadržaj koji je ranije bio na početnoj.
 export default function ZaFirmePage() {
@@ -23,7 +24,7 @@ export default function ZaFirmePage() {
     <main className="relative min-h-screen overflow-x-hidden bg-[#030712] font-sans text-white">
       <Hero
         animationKey={heroKey}
-        onStartFree={() => router.push("/cjenovnik")}
+        onStartFree={() => router.push(startFreeHref())}
         onCatalogJoin={() => router.push("/#djelatnosti")}
         onHowItWorks={() => {
           document.getElementById("demo")?.scrollIntoView({ behavior: "smooth" });
@@ -31,7 +32,7 @@ export default function ZaFirmePage() {
       />
       <Features />
       <Comparison />
-      <CTASection onDemoClick={() => router.push("/cjenovnik")} onContactClick={() => openContact(GENERAL_SUBJECT)} />
+      <CTASection onDemoClick={() => router.push(startFreeHref())} onContactClick={() => openContact(GENERAL_SUBJECT)} />
       <Footer />
     </main>
   );

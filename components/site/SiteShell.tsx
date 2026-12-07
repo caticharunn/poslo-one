@@ -13,6 +13,7 @@ import AppChrome from '../app/AppChrome';
 import { GENERAL_SUBJECT, SiteContext } from './siteContext';
 import { refreshNativePush, syncNativeToken } from '../../utils/nativePush';
 import { THEME_BG, currentResolved, watchSystem } from '../../utils/colorMode';
+import { nativeReady } from '../../utils/appMode';
 
 // Meni, pozadina i kontakt žive ovdje, iznad stranica, pa se ne učitavaju ponovo pri svakom prelazu.
 
@@ -24,6 +25,10 @@ const hasChrome = (path: string) =>
 
 export default function SiteShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() || '/';
+  // Android aplikacija drži ikonu na ekranu dok prva prava stranica nije nacrtana (početni /app sam javlja kad je spreman).
+  useEffect(() => {
+    if (pathname !== '/app') nativeReady();
+  }, [pathname]);
   // Tema: boja trake preglednika prema temi i praćenje sistemske postavke (kad je izabrano "Sistem").
   useEffect(() => {
     const meta = document.querySelector('meta[name="theme-color"]');

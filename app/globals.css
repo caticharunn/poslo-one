@@ -444,3 +444,6 @@ html[data-theme="light"] [class*="via-[#0b0f19]/"],html[data-theme="light"] [cla
 }
 /* Panel (tamna tema): pomoćni tekst svjetliji da se dobro čita i na laptopu. Veličina ostaje ista. */
 html:not([data-theme="light"]) .dash-ink{--color-slate-500:#8E9AB0;--color-gray-500:#959CAA;--color-slate-400:#AEB9CB;--color-gray-400:#B3B9C5}
+
+/* Instalirana aplikacija: cijene samo na sajtu. Stranica cjenovnika se u aplikaciji ni ne nacrta (bez bljeska). */
+html.app-mode .no-app { display: none !important; }

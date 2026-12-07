@@ -165,7 +165,7 @@ export default function HomeClient({ businesses, retry }: { businesses: CatalogB
               <Link href="/za-firme" className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-8 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-600/30 transition hover:bg-blue-500">
                 {t.ownerCta} →
               </Link>
-              <Link href="/cjenovnik" className="inline-flex items-center rounded-xl border border-white/15 px-6 py-3.5 text-sm font-semibold text-slate-200 transition hover:bg-white/5">
+              <Link href="/cjenovnik" className="no-app inline-flex items-center rounded-xl border border-white/15 px-6 py-3.5 text-sm font-semibold text-slate-200 transition hover:bg-white/5">
                 {t.ownerPricing}
               </Link>
             </div>

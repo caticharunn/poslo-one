@@ -127,7 +127,7 @@ export default function CjenovnikPage() {
   const t = useT(TEXT);
 
   return (
-    <main className="min-h-screen bg-[#030712] text-white selection:bg-blue-600 selection:text-white">
+    <main className="no-app min-h-screen bg-[#030712] text-white selection:bg-blue-600 selection:text-white">
       <section className="relative overflow-hidden px-6 pb-12 pt-28 text-center sm:px-8 sm:pb-20 sm:pt-32">
         <div className="pointer-events-none absolute left-1/2 top-10 h-[500px] w-[500px] -translate-x-1/2 rounded-full bg-blue-600/10 blur-[120px]" />
 
