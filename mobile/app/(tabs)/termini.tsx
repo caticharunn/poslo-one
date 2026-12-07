@@ -185,9 +185,9 @@ export default function Termini() {
         )}
       </ScrollView>
 
-      <Modal visible={confirm !== null} transparent animationType="slide" onRequestClose={() => !busy && setConfirm(null)}>
+      <Modal visible={confirm !== null} transparent animationType="slide" onRequestClose={() => { if (!busy) setConfirm(null); }}>
         <V cls="flex-1 justify-end">
-          <Pressable onPress={() => !busy && setConfirm(null)} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)' }} />
+          <Pressable onPress={() => { if (!busy) setConfirm(null); }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)' }} />
           {confirm ? (
             <V cls="w-full rounded-t-3xl border border-white/10 bg-gray-900 p-5" style={{ paddingBottom: Math.max(20, insets.bottom) }}>
               <T display cls="text-lg font-bold text-white">{t.sureTitle}</T>

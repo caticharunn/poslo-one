@@ -63,7 +63,7 @@ export default function Firma() {
   const t = BOOKING_TEXT[lang] as any;
   const { user } = useAuth();
   const { width } = useWindowDimensions();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<any>(null);
   const step2Y = useRef(0);
 
   const [loaded, setLoaded] = useState(false);
