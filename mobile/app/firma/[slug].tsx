@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { AppHeader } from '../../src/chrome';
 import { book, getBusiness, logoOf, getReviews, getTaken, type BusinessProfile, type Review, type Service, type TakenRow } from '../../src/api';
 import { bookableDays, busyRanges, dayShort, durationMinutes, freeSlots, monthShort, priceText, prettyDate } from '../../src/booking';
 import { categoryOf, catTitle, isInquiry, isStay } from '../../src/catalog';
@@ -103,6 +104,7 @@ export default function BusinessScreen() {
   if (error) {
     return (
       <View style={[s.screen, s.center]}>
+        <AppHeader back />
         <Text style={s.err}>{error}</Text>
         <Pressable style={s.btnGhost} onPress={load}>
           <Text style={s.btnGhostText}>Pokušaj ponovo</Text>
@@ -122,7 +124,7 @@ export default function BusinessScreen() {
 
   return (
     <View style={s.screen}>
-      <Stack.Screen options={{ title: biz.name }} />
+      <AppHeader back />
       <ScrollView contentContainerStyle={{ paddingBottom: 140 + insets.bottom }} keyboardShouldPersistTaps="handled">
         {biz.cover_url ? <Image source={{ uri: logoOf(biz.cover_url) }} style={s.cover} /> : null}
         <View style={s.pad}>

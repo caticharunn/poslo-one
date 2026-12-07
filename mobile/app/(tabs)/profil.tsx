@@ -40,7 +40,7 @@ export default function Profil() {
   const changed = name.trim() !== contact.name || phone.trim() !== contact.phone;
 
   return (
-    <SafeAreaView style={s.screen} edges={['top']}>
+    <SafeAreaView style={s.screen} edges={[]}>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
         <Text style={s.title}>Profil</Text>
 

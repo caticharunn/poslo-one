@@ -1,5 +1,5 @@
 import type { BusinessProfile, Service, TakenRow } from './api';
-import { slotAllowed, slotsFor } from './schedule';
+import { slotAllowed, slotsFor } from './shared/schedule';
 
 // Ista pravila kao na web stranici firme (components/BusinessBookingPage.tsx).
 

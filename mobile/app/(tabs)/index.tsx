@@ -1,172 +1,388 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Image, RefreshControl, ScrollView } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Location from 'expo-location';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
-import { getCatalog, logoOf, type CatalogBusiness } from '../../src/api';
-import { CATS, catTitle } from '../../src/catalog';
-import { C } from '../../src/theme';
+import Icon from '../../src/Icon';
+import { Img, Input, P, T, V } from '../../src/ui';
+import { useLang } from '../../src/lang';
+import { useAuth } from '../../src/auth';
+import { getCatalog, logoOf, ownerSummary, type CatalogBusiness, type OwnerSummary } from '../../src/api';
+import { CATALOG_CATEGORIES, categoryBySlug, categoryText } from '../../src/shared/catalog';
+import { cityCoords, distanceKm } from '../../src/shared/bihCities';
+import { partnerInitials } from '../../src/shared/partnerLogos';
 
-const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'dj');
+// Početna: prepisano iz components/home/HomeClient.tsx i components/catalog/CatalogBrowser.tsx (homeLayout),
+// onako kako izgleda u aplikaciji (bez dijelova koji su u aplikaciji skriveni: video, cjenovnik, dugmad za trgovine).
 
-export default function Home() {
-  const [items, setItems] = useState<CatalogBusiness[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState('');
-  const [q, setQ] = useState('');
-  const [cat, setCat] = useState('');
+const ALL = '__all__';
 
-  const load = useCallback(async () => {
-    try {
-      setError('');
-      setItems(await getCatalog());
-    } catch (e: any) {
-      setError(e?.message || 'Nema interneta. Pokušajte ponovo.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+const TEXT = {
+  bs: {
+    allCities: 'Svi gradovi', soon: 'Uskoro', one: '1 firma', many: (n: number) => `${n} firmi`,
+    city: 'Grad:', view: 'Pregledaj →', firms: 'Firme', inCity: (c: string) => ` u gradu ${c}`, services: 'Usluge', book: 'Zakaži →',
+    search: 'Pretraži firmu ili uslugu', noResults: 'Nema firme za ovu pretragu ili filter.', categories: 'Djelatnosti', soonTitle: 'Uskoro na POSLO ONE',
+    all: 'Sve', best: 'Najbolje ocijenjene', near: 'U blizini', nearAsk: 'Tražim lokaciju...', nearNo: 'Lokacija nije dostupna. Izaberite grad.', filters: 'Filteri', clear: 'Očisti', category: 'Djelatnost', allCats: 'Sve djelatnosti', sort: 'Poredaj', sortRec: 'Preporučeno', sortRating: 'Po ocjeni', sortName: 'Po nazivu', results: (n: number) => (n === 1 ? '1 firma' : `${n} firmi`), km: (n: number) => `~${n} km`, noReviews: 'Nova',
+    kicker: 'Tvoj biznis', today: (n: number) => (n === 0 ? 'Danas nema termina' : n === 1 ? '1 termin danas' : `${n} termina danas`), inquiries: (n: number) => (n === 1 ? '1 novi upit' : `${n} novih upita`), open: 'Otvori panel',
+    offline: 'Nema interneta. Povuci prema dolje za ponovno učitavanje.',
+  },
+  en: {
+    allCities: 'All cities', soon: 'Coming soon', one: '1 business', many: (n: number) => `${n} businesses`,
+    city: 'City:', view: 'View →', firms: 'Businesses', inCity: (c: string) => ` in ${c}`, services: 'Services', book: 'Book →',
+    search: 'Search a business or service', noResults: 'No business matches this search or filter.', categories: 'Categories', soonTitle: 'Coming to POSLO ONE',
+    all: 'All', best: 'Top rated', near: 'Nearby', nearAsk: 'Finding your location...', nearNo: 'Location unavailable. Pick a city.', filters: 'Filters', clear: 'Clear', category: 'Category', allCats: 'All categories', sort: 'Sort', sortRec: 'Recommended', sortRating: 'By rating', sortName: 'By name', results: (n: number) => (n === 1 ? '1 business' : `${n} businesses`), km: (n: number) => `~${n} km`, noReviews: 'New',
+    kicker: 'Your business', today: (n: number) => (n === 0 ? 'No bookings today' : n === 1 ? '1 booking today' : `${n} bookings today`), inquiries: (n: number) => (n === 1 ? '1 new inquiry' : `${n} new inquiries`), open: 'Open panel',
+    offline: 'No internet. Pull down to reload.',
+  },
+};
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const counts = useMemo(() => {
-    const m: Record<string, number> = {};
-    items.forEach((b) => (m[b.category] = (m[b.category] || 0) + 1));
-    return m;
-  }, [items]);
-
-  const list = useMemo(() => {
-    const f = fold(q.trim());
-    return items.filter(
-      (b) => (!cat || b.category === cat) && (!f || fold(`${b.name} ${b.city} ${catTitle(b.category)}`).includes(f)),
-    );
-  }, [items, q, cat]);
-
-  const header = (
-    <View>
-      <View style={s.top}>
-        <Image source={require('../../assets/icon.png')} style={s.logo} />
-        <Text style={s.brand}>POSLO ONE</Text>
-      </View>
-      <View style={s.search}>
-        <Ionicons name="search" size={18} color={C.mute} />
-        <TextInput
-          value={q}
-          onChangeText={setQ}
-          placeholder="Pretraži firme, usluge ili grad"
-          placeholderTextColor={C.mute}
-          style={s.input}
-          returnKeyType="search"
-          autoCorrect={false}
-        />
-        {q ? (
-          <Pressable onPress={() => setQ('')} hitSlop={10}>
-            <Ionicons name="close-circle" size={18} color={C.mute} />
-          </Pressable>
-        ) : null}
-      </View>
-
-      <Text style={s.h2}>Djelatnosti</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.cats}>
-        <Pressable onPress={() => setCat('')} style={[s.cat, !cat && s.catOn]}>
-          <Ionicons name="apps-outline" size={22} color={!cat ? '#fff' : C.sub} />
-          <Text style={[s.catText, !cat && s.catTextOn]}>Sve</Text>
-          <Text style={[s.catCount, !cat && s.catTextOn]}>{items.length}</Text>
-        </Pressable>
-        {CATS.filter((c) => counts[c.slug]).map((c) => {
-          const on = cat === c.slug;
-          return (
-            <Pressable key={c.slug} onPress={() => setCat(on ? '' : c.slug)} style={[s.cat, on && s.catOn]}>
-              <Ionicons name={c.icon as any} size={22} color={on ? '#fff' : C.sub} />
-              <Text style={[s.catText, on && s.catTextOn]} numberOfLines={2}>
-                {c.title}
-              </Text>
-              <Text style={[s.catCount, on && s.catTextOn]}>{counts[c.slug]}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-
-      <Text style={s.h2}>{cat ? catTitle(cat) : 'Firme'}</Text>
-      {error ? <Text style={s.error}>{error}</Text> : null}
-    </View>
-  );
-
+function PartnerLogo({ b, size }: { b: CatalogBusiness; size: number }) {
+  const [failed, setFailed] = useState(false);
+  const src = logoOf(b.logo_url, b.slug);
+  if (src && !failed) {
+    return <Image source={{ uri: src }} onError={() => setFailed(true)} resizeMode="contain" style={{ width: size, height: size, borderRadius: 16 }} />;
+  }
   return (
-    <SafeAreaView style={s.screen} edges={['top']}>
-      {loading ? (
-        <ActivityIndicator color={C.blue} style={{ marginTop: 80 }} />
-      ) : (
-        <FlatList
-          data={list}
-          keyExtractor={(b) => b.slug}
-          ListHeaderComponent={header}
-          contentContainerStyle={s.content}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={<RefreshControl refreshing={refreshing} tintColor={C.blue} onRefresh={() => { setRefreshing(true); load(); }} />}
-          ListEmptyComponent={!error ? <Text style={s.empty}>Nema firmi za ovu pretragu.</Text> : undefined}
-          renderItem={({ item }) => (
-            <Pressable style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]} onPress={() => router.push(`/firma/${item.slug}`)}>
-              {logoOf(item.logo_url, item.slug) ? (
-                <Image source={{ uri: logoOf(item.logo_url, item.slug) }} style={s.bizLogo} />
-              ) : (
-                <View style={[s.bizLogo, s.bizLogoEmpty]}>
-                  <Text style={s.bizLetter}>{item.name.slice(0, 1).toUpperCase()}</Text>
-                </View>
-              )}
-              <View style={{ flex: 1 }}>
-                <Text style={s.bizName} numberOfLines={1}>
-                  {item.name}
-                </Text>
-                <Text style={s.bizSub} numberOfLines={1}>
-                  {catTitle(item.category)}
-                  {item.city ? ` · ${item.city}` : ''}
-                </Text>
-              </View>
-              {item.rating ? (
-                <View style={s.rating}>
-                  <Ionicons name="star" size={12} color={C.amber} />
-                  <Text style={s.ratingText}>{item.rating.toFixed(1)}</Text>
-                </View>
-              ) : (
-                <Text style={s.new}>Nova</Text>
-              )}
-            </Pressable>
-          )}
-        />
-      )}
-    </SafeAreaView>
+    <V cls="items-center justify-center rounded-2xl bg-white/[0.06]" style={{ width: size, height: size }}>
+      <T cls="text-sm font-bold text-slate-200">{partnerInitials(b.name)}</T>
+    </V>
   );
 }
 
-const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: C.bg },
-  content: { paddingHorizontal: 16, paddingBottom: 32 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 8, paddingBottom: 16 },
-  logo: { width: 34, height: 34, borderRadius: 9 },
-  brand: { color: C.text, fontSize: 20, fontWeight: '800', letterSpacing: 0.5 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.card, borderRadius: 14, paddingHorizontal: 14, height: 48 },
-  input: { flex: 1, color: C.text, fontSize: 16 },
-  h2: { color: C.text, fontSize: 17, fontWeight: '700', marginTop: 22, marginBottom: 10 },
-  cats: { gap: 10, paddingRight: 16 },
-  cat: { width: 104, minHeight: 104, backgroundColor: C.card, borderRadius: 16, padding: 12, justifyContent: 'space-between' },
-  catOn: { backgroundColor: C.blue },
-  catText: { color: C.text, fontSize: 13, fontWeight: '600', marginTop: 8 },
-  catTextOn: { color: '#fff' },
-  catCount: { color: C.mute, fontSize: 12, marginTop: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 16, padding: 12, marginBottom: 10 },
-  bizLogo: { width: 48, height: 48, borderRadius: 12, backgroundColor: C.card2 },
-  bizLogoEmpty: { alignItems: 'center', justifyContent: 'center' },
-  bizLetter: { color: C.sub, fontSize: 20, fontWeight: '800' },
-  bizName: { color: C.text, fontSize: 16, fontWeight: '700' },
-  bizSub: { color: C.sub, fontSize: 13, marginTop: 2 },
-  rating: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(251,191,36,0.12)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  ratingText: { color: C.amber, fontWeight: '700', fontSize: 13 },
-  new: { color: C.green, fontSize: 12, fontWeight: '700' },
-  empty: { color: C.mute, textAlign: 'center', marginTop: 30 },
-  error: { color: C.red, marginBottom: 10 },
-});
+function OwnerCard({ data, t }: { data: OwnerSummary; t: (typeof TEXT)['bs'] }) {
+  return (
+    <P onPress={() => router.push('/panel')} cls="mb-6 overflow-hidden rounded-3xl border border-blue-500/25">
+      <LinearGradient colors={['rgba(37,99,235,0.2)', 'rgba(17,24,39,0.7)', 'rgba(124,58,237,0.2)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 16 }}>
+        <V cls="flex items-center gap-3">
+          <V cls="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white/10">
+            {data.logo ? <Img uri={logoOf(data.logo, data.slug)} cls="h-full w-full object-cover" /> : <Icon name="building" size={24} color="#bfdbfe" />}
+          </V>
+          <V cls="min-w-0 flex-1">
+            <T cls="text-[11px] font-semibold uppercase tracking-wider text-blue-300">{t.kicker}</T>
+            <T cls="text-base font-bold text-white" numberOfLines={1}>{data.name}</T>
+          </V>
+          <V cls="flex shrink-0 items-center rounded-xl bg-blue-600 px-3 py-2">
+            <T cls="text-xs font-bold text-white">{t.open} →</T>
+          </V>
+        </V>
+        <V cls="mt-3 flex flex-wrap gap-2">
+          <V cls="flex items-center gap-1.5 rounded-full bg-white/[0.07] px-3 py-1.5">
+            <Icon name="calendar" size={14} color="#e2e8f0" />
+            <T cls="text-xs font-semibold text-slate-200">{t.today(data.today)}</T>
+          </V>
+          {data.newInquiries > 0 ? (
+            <V cls="flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1.5">
+              <Icon name="message" size={14} color="#fcd34d" />
+              <T cls="text-xs font-semibold text-amber-300">{t.inquiries(data.newInquiries)}</T>
+            </V>
+          ) : null}
+        </V>
+      </LinearGradient>
+    </P>
+  );
+}
+
+function Choice({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <P onPress={onPress} cls={`h-10 shrink-0 items-center justify-center rounded-xl border px-3 ${on ? 'border-blue-500 bg-blue-600' : 'border-white/10 bg-gray-900'}`}>
+      <T cls={`text-sm font-semibold ${on ? 'text-white' : 'text-slate-300'}`}>{label}</T>
+    </P>
+  );
+}
+
+export default function Home() {
+  const { lang } = useLang();
+  const t = TEXT[lang];
+  const { user } = useAuth();
+  const [businesses, setBusinesses] = useState<CatalogBusiness[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [owner, setOwner] = useState<OwnerSummary | null>(null);
+
+  const [selectedCity, setSelectedCity] = useState(ALL);
+  const [query, setQuery] = useState('');
+  const [mode, setMode] = useState<'all' | 'best' | 'near'>('all');
+  const [catFilter, setCatFilter] = useState(ALL);
+  const [sortBy, setSortBy] = useState<'rec' | 'rating' | 'name'>('rec');
+  const [showFilters, setShowFilters] = useState(false);
+  const [here, setHere] = useState<[number, number] | null>(null);
+  const [nearMsg, setNearMsg] = useState('');
+
+  // Zadnja lista se pokaže odmah, a nova se učita iz baze (ista lista kao na webu).
+  const load = useCallback(async () => {
+    try {
+      const list = await getCatalog();
+      setBusinesses(list);
+      setFailed(false);
+      AsyncStorage.setItem('poslo_catalog', JSON.stringify(list)).catch(() => {});
+    } catch {
+      setFailed(true);
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
+  useEffect(() => {
+    AsyncStorage.getItem('poslo_catalog').then((v) => {
+      if (!v) return;
+      try { const list = JSON.parse(v); setBusinesses((cur) => (cur.length ? cur : list)); } catch {}
+    }).catch(() => {});
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    if (!user) { setOwner(null); return; }
+    ownerSummary().then(setOwner).catch(() => setOwner(null));
+  }, [user]);
+
+  const askNear = async () => {
+    if (here) return setMode('near');
+    setNearMsg('ask');
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (perm.status !== 'granted') return setNearMsg('no');
+      const p = await Location.getCurrentPositionAsync({});
+      setHere([p.coords.latitude, p.coords.longitude]);
+      setMode('near');
+      setNearMsg('');
+    } catch {
+      setNearMsg('no');
+    }
+  };
+
+  const cities = useMemo(
+    () => [ALL, ...Array.from(new Set(businesses.map((b) => b.city.trim()).filter(Boolean))).sort((x, y) => x.localeCompare(y, 'bs'))],
+    [businesses],
+  );
+  const visible = useMemo(() => (selectedCity === ALL ? businesses : businesses.filter((b) => b.city.trim() === selectedCity)), [businesses, selectedCity]);
+  const searched = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return visible;
+    return visible.filter((b) => {
+      const c = categoryBySlug(b.category);
+      const hay = [b.name, b.city, c ? categoryText(c, 'bs').title : '', c ? categoryText(c, 'en').title : ''].join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+  }, [visible, query]);
+  const distOf = (b: CatalogBusiness) => {
+    const c = here && cityCoords(b.city);
+    return here && c ? Math.round(distanceKm(here, c)) : null;
+  };
+  const results = useMemo(() => {
+    let list = catFilter === ALL ? searched : searched.filter((b) => b.category === catFilter);
+    if (mode === 'best') list = list.filter((b) => (b.reviews || 0) > 0);
+    const byRating = (a: CatalogBusiness, b: CatalogBusiness) => (b.rating || 0) - (a.rating || 0) || (b.reviews || 0) - (a.reviews || 0);
+    if (mode === 'near' && here) list = [...list].sort((a, b) => (distOf(a) ?? 99999) - (distOf(b) ?? 99999));
+    else if (mode === 'best' || sortBy === 'rating') list = [...list].sort(byRating);
+    else if (sortBy === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name, 'bs'));
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searched, catFilter, mode, sortBy, here]);
+  const filtering = Boolean(query.trim()) || catFilter !== ALL || mode !== 'all' || sortBy !== 'rec' || selectedCity !== ALL;
+  const clearAll = () => { setQuery(''); setCatFilter(ALL); setMode('all'); setSortBy('rec'); setSelectedCity(ALL); setShowFilters(false); };
+
+  const categories = useMemo(
+    () =>
+      CATALOG_CATEGORIES.map((c) => ({ ...c, count: visible.filter((b) => b.category === c.slug).length }))
+        .filter((c) => c.slug !== 'ostale-usluge' || c.count > 0)
+        .sort((x, y) => y.count - x.count),
+    [visible],
+  );
+  const cityLabel = (city: string) => (city === ALL ? t.allCities : city);
+  const live = categories.filter((c) => c.count > 0);
+  const soon = categories.filter((c) => c.count === 0);
+  const activeFilters = (catFilter !== ALL ? 1 : 0) + (sortBy !== 'rec' ? 1 : 0);
+  const chip = (on: boolean) => `h-10 shrink-0 items-center gap-2 rounded-full border px-4 ${on ? 'border-blue-500 bg-blue-600' : 'border-white/10 bg-white/[0.04]'}`;
+  const chipText = (on: boolean) => `text-sm font-semibold ${on ? 'text-white' : 'text-slate-300'}`;
+
+  const categoryCards = (
+    <V cls="gap-6">
+      {(soon.length && live.length ? live : categories).map((cat) => {
+        const ct = categoryText(cat, lang);
+        return (
+          <P key={cat.slug} onPress={() => router.push({ pathname: '/djelatnost/[slug]', params: { slug: cat.slug, grad: selectedCity !== ALL ? selectedCity : '' } })} cls="overflow-hidden rounded-3xl border border-gray-800 bg-[#030712]">
+            <V>
+              <V cls="relative h-48 overflow-hidden bg-[#030712]">
+                <Image
+                  source={{ uri: cat.image.replace('w=800', 'w=560').replace('q=80', 'q=55') }}
+                  style={{ width: '100%', height: '100%', opacity: 0.5 }}
+                  resizeMode="cover"
+                />
+                <LinearGradient colors={['transparent', 'rgba(3,7,18,0.5)', '#030712']} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+                <V cls="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-slate-800/80 bg-[#030712]/90 px-3 py-1">
+                  <Icon name={cat.icon} size={16} color="#cbd5e1" />
+                  <T cls="text-xs font-medium text-slate-300">{cat.count === 0 ? t.soon : cat.count === 1 ? t.one : t.many(cat.count)}</T>
+                </V>
+              </V>
+              <V cls="relative z-10 -mt-4 space-y-2 p-6">
+                <T display cls="text-lg font-bold leading-snug text-white">{ct.title}</T>
+                <T cls="text-xs leading-relaxed text-slate-400">{ct.description}</T>
+              </V>
+            </V>
+            <V cls="mt-4 flex items-center justify-between border-t border-slate-800/60 px-6 pb-6 pt-4">
+              <T cls="text-[11px] font-medium text-slate-400">{t.city} {cityLabel(selectedCity)}</T>
+              <T cls="text-xs font-semibold text-slate-300">{t.view}</T>
+            </V>
+          </P>
+        );
+      })}
+      {live.length > 0 && soon.length > 0 ? (
+        <V cls="mt-4">
+          <T cls="mb-4 text-sm font-bold uppercase tracking-wider text-slate-500">{t.soonTitle}</T>
+          <V cls="gap-3">
+            {soon.map((cat) => (
+              <P key={cat.slug} onPress={() => router.push({ pathname: '/djelatnost/[slug]', params: { slug: cat.slug } })} cls="flex items-center gap-3 rounded-2xl border border-slate-800/70 bg-gray-900/30 p-3">
+                <V cls="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.05]">
+                  <Icon name={cat.icon} size={20} color="#94a3b8" />
+                </V>
+                <V cls="min-w-0">
+                  <T cls="text-sm font-semibold text-slate-200" numberOfLines={1}>{categoryText(cat, lang).title}</T>
+                  <T cls="text-[11px] text-slate-500">{t.soon}</T>
+                </V>
+              </P>
+            ))}
+          </V>
+        </V>
+      ) : null}
+    </V>
+  );
+
+  const firmList = (
+    <V cls="mt-6 gap-4">
+      {results.map((b) => {
+        const c = categoryBySlug(b.category);
+        const d = mode === 'near' ? distOf(b) : null;
+        return (
+          <P key={b.slug} onPress={() => router.push({ pathname: '/firma/[slug]', params: { slug: b.slug } })} cls="flex items-center gap-4 rounded-2xl border border-slate-800/80 bg-gray-900/40 p-4">
+            <PartnerLogo b={b} size={56} />
+            <V cls="min-w-0 flex-1">
+              <T cls="font-bold text-white" numberOfLines={1}>{b.name}</T>
+              <V cls="mt-0.5 flex items-center gap-1">
+                {b.reviews ? (
+                  <>
+                    <Icon name="star" size={14} color="#fbbf24" fill="#fbbf24" />
+                    <T cls="text-xs font-bold text-amber-300">{b.rating?.toFixed(1).replace('.', ',')}</T>
+                    <T cls="text-xs text-slate-500">({b.reviews})</T>
+                  </>
+                ) : (
+                  <V cls="rounded-md bg-blue-500/15 px-1.5 py-0.5"><T cls="text-[10px] font-bold text-blue-300">{t.noReviews}</T></V>
+                )}
+                {d !== null ? <T cls="ml-1 text-xs text-slate-400">· {t.km(d)}</T> : null}
+              </V>
+              <T cls="text-xs text-slate-400" numberOfLines={1}>
+                {c ? categoryText(c, lang).short : t.services}
+                {b.city ? ` · ${b.city}` : ''}
+              </T>
+            </V>
+            <T cls="text-xs font-semibold text-blue-300">{t.book}</T>
+          </P>
+        );
+      })}
+    </V>
+  );
+
+  const firms = (
+    <V>
+      <T display cls="mb-1 text-xl font-bold tracking-tight text-white">
+        {t.firms}{selectedCity !== ALL ? t.inCity(selectedCity) : ''}
+        <T cls="text-sm font-semibold text-slate-500">{'  '}{t.results(results.length)}</T>
+      </T>
+      {results.length > 0 ? firmList : <T cls="mt-4 text-sm text-slate-400">{t.noResults}</T>}
+    </V>
+  );
+
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: '#030712' }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 24, paddingBottom: 48 }}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={<RefreshControl refreshing={refreshing} tintColor="#3b82f6" onRefresh={() => { setRefreshing(true); load(); }} />}
+    >
+      {owner ? <OwnerCard data={owner} t={t} /> : null}
+
+      {/* Pretraga i filteri */}
+      <V cls="flex items-center gap-2">
+        <V cls="relative min-w-0 flex-1">
+          <V cls="absolute left-4 top-0 bottom-0 z-10 justify-center"><Icon name="search" size={20} color="#64748b" /></V>
+          <Input
+            value={query}
+            onChangeText={setQuery}
+            placeholder={t.search}
+            returnKeyType="search"
+            autoCorrect={false}
+            cls="h-12 w-full rounded-2xl border border-white/10 bg-white/[0.05] pl-12 pr-4 text-base text-white"
+          />
+        </V>
+        <P onPress={() => setShowFilters((v) => !v)} accessibilityLabel={t.filters} cls="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-600">
+          <Icon name="sliders" size={20} color="#ffffff" />
+          {activeFilters > 0 ? (
+            <V cls="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-white">
+              <T cls="text-[11px] font-bold text-blue-700">{activeFilters}</T>
+            </V>
+          ) : null}
+        </P>
+      </V>
+
+      {/* Brzi filteri */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginTop: 12 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingBottom: 4 }}>
+        <P onPress={() => setMode('all')} cls={chip(mode === 'all')}><Icon name="grid" size={16} color={mode === 'all' ? '#fff' : '#cbd5e1'} /><T cls={chipText(mode === 'all')}>{t.all}</T></P>
+        <P onPress={() => setMode(mode === 'best' ? 'all' : 'best')} cls={chip(mode === 'best')}><Icon name="star" size={16} color={mode === 'best' ? '#fff' : '#cbd5e1'} /><T cls={chipText(mode === 'best')}>{t.best}</T></P>
+        <P onPress={() => (mode === 'near' ? setMode('all') : askNear())} cls={chip(mode === 'near')}><Icon name="mapPin" size={16} color={mode === 'near' ? '#fff' : '#cbd5e1'} /><T cls={chipText(mode === 'near')}>{nearMsg === 'ask' ? t.nearAsk : t.near}</T></P>
+        {cities.length > 2 && selectedCity !== ALL ? (
+          <P onPress={() => setSelectedCity(ALL)} cls={chip(true)}><T cls={chipText(true)}>{selectedCity}</T><Icon name="close" size={14} color="#fff" /></P>
+        ) : null}
+        {filtering ? (
+          <P onPress={clearAll} cls="h-10 shrink-0 items-center justify-center px-3"><T cls="text-sm font-semibold text-slate-400">{t.clear}</T></P>
+        ) : null}
+      </ScrollView>
+      {nearMsg === 'no' ? <T cls="mt-2 text-xs text-amber-300">{t.nearNo}</T> : null}
+
+      {/* Panel s filterima */}
+      {showFilters ? (
+        <V cls="mt-3 gap-3 rounded-3xl border border-white/10 bg-gray-900/95 p-4">
+          {cities.length > 2 ? (
+            <V>
+              <T cls="mb-1.5 text-xs font-semibold text-slate-300">{t.allCities}</T>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {cities.map((c) => <Choice key={c} label={cityLabel(c)} on={selectedCity === c} onPress={() => setSelectedCity(c)} />)}
+              </ScrollView>
+            </V>
+          ) : null}
+          <V>
+            <T cls="mb-1.5 text-xs font-semibold text-slate-300">{t.category}</T>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              <Choice label={t.allCats} on={catFilter === ALL} onPress={() => setCatFilter(ALL)} />
+              {categories.filter((c) => c.count > 0).map((c) => <Choice key={c.slug} label={categoryText(c, lang).title} on={catFilter === c.slug} onPress={() => setCatFilter(c.slug)} />)}
+            </ScrollView>
+          </V>
+          <V>
+            <T cls="mb-1.5 text-xs font-semibold text-slate-300">{t.sort}</T>
+            <V cls="flex flex-wrap gap-2">
+              <Choice label={t.sortRec} on={sortBy === 'rec'} onPress={() => setSortBy('rec')} />
+              <Choice label={t.sortRating} on={sortBy === 'rating'} onPress={() => setSortBy('rating')} />
+              <Choice label={t.sortName} on={sortBy === 'name'} onPress={() => setSortBy('name')} />
+            </V>
+          </V>
+          <P onPress={clearAll} cls="h-12 w-full items-center justify-center rounded-2xl border border-white/10">
+            <T cls="text-sm font-semibold text-slate-300">{t.clear}</T>
+          </P>
+        </V>
+      ) : null}
+
+      {failed && !businesses.length ? <T cls="mt-6 text-sm text-amber-300">{t.offline}</T> : null}
+
+      {/* Prvo djelatnosti, pa firme. Dok se pretražuje ili filtrira, samo firme. */}
+      <V cls="mt-6">
+        {filtering ? (
+          firms
+        ) : (
+          <>
+            <T display cls="mb-6 text-xl font-bold tracking-tight text-white">{t.categories}</T>
+            {categoryCards}
+            <V cls="mt-12">{firms}</V>
+          </>
+        )}
+      </V>
+    </ScrollView>
+  );
+}
