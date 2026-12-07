@@ -63,7 +63,7 @@ export default function Reservations() {
   const [view, setView] = useState<'board' | 'list'>('board');
   const [mobileCol, setMobileCol] = useState<BoardColumn>('pending');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<any>(null);
   const stay = isStayCategory(categoryOf(business.category));
 
   useEffect(() => {
