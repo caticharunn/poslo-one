@@ -75,6 +75,7 @@ export function TabBar({ state, navigation }: { state: { index: number; routes: 
   const t = useT(TEXT);
   const { open, setOpen } = useMore();
   const current = state.routes[state.index]?.name;
+  const paths: Record<string, '/' | '/termini' | '/profil'> = { index: '/', termini: '/termini', profil: '/profil' };
   const tabs: { key: string; label: string; icon: IconName; route?: string }[] = [
     { key: 'home', label: t.home, icon: 'home', route: 'index' },
     { key: 'bookings', label: t.bookings, icon: 'calendar', route: 'termini' },
@@ -94,7 +95,7 @@ export function TabBar({ state, navigation }: { state: { index: number; routes: 
               onPress={() => {
                 if (!tab.route) return setOpen(!open);
                 setOpen(false);
-                navigation.navigate(tab.route);
+                router.navigate(paths[tab.route]);
               }}
             >
               <V cls={`flex h-8 w-14 items-center justify-center rounded-full ${active ? 'bg-blue-500/15' : ''}`}>
