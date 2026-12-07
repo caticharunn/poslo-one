@@ -30,5 +30,5 @@
     "**/*.mts"
   ],
 
-  "exclude": ["tests", "node_modules"]
+  "exclude": ["tests", "node_modules", "mobile"]
 }
