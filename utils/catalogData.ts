@@ -3,7 +3,7 @@ import { PARTNER_LOGOS } from './partnerLogos';
 import { categoryOf } from './catalog';
 import { retryFetch } from './supabaseRetryFetch';
 
-export type CatalogBusiness = { slug: string; name: string; city: string; category: string; logo_url: string };
+export type CatalogBusiness = { slug: string; name: string; city: string; category: string; logo_url: string; rating?: number; reviews?: number };
 
 // Javni katalog: samo aktivne firme s bar jednom uslugom i samo podaci koji su ionako javni.
 // Koriste ga i API (/api/catalog) i stranica /katalog (na serveru, pa se stranica odmah prikaže cijela).
@@ -15,9 +15,11 @@ export async function getCatalogBusinesses(): Promise<CatalogBusiness[] | null> 
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return null;
   const admin = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: retryFetch } });
-  const [{ data, error }, { data: services, error: servicesError }] = await Promise.all([
+  const [{ data, error }, { data: services, error: servicesError }, reviews] = await Promise.all([
     admin.from('businesses').select('id, slug, name, category, city, logo_url, created_at').eq('status', 'active').neq('is_active', false).order('created_at', { ascending: true }),
     admin.from('services').select('business_id'),
+    // Ocjene iz recenzija (ako tabela nije dostupna, katalog radi i bez njih).
+    admin.from('business_reviews').select('business_id, rating').neq('status', 'hidden').limit(10000),
   ]);
   if (error || servicesError) {
     // Bez usluga bi se svaka firma sakrila iz kataloga, pa je to ista greška kao i bez firmi.
@@ -25,6 +27,13 @@ export async function getCatalogBusinesses(): Promise<CatalogBusiness[] | null> 
     return null;
   }
   const withServices = new Set((services || []).map((s) => s.business_id));
+  const stars = new Map<string, { sum: number; n: number }>();
+  for (const r of reviews.error ? [] : reviews.data || []) {
+    const cur = stars.get(r.business_id) || { sum: 0, n: 0 };
+    cur.sum += Number(r.rating) || 0;
+    cur.n += 1;
+    stars.set(r.business_id, cur);
+  }
   return (data || [])
     .filter((b) => b.slug && b.name && withServices.has(b.id) && !HIDDEN_SLUGS.has(b.slug))
     .map((b) => ({
@@ -33,5 +42,6 @@ export async function getCatalogBusinesses(): Promise<CatalogBusiness[] | null> 
       city: b.city || '',
       category: categoryOf(b.category),
       logo_url: b.logo_url || PARTNER_LOGOS[b.slug] || '',
+      ...(stars.get(b.id) ? { rating: Math.round((stars.get(b.id)!.sum / stars.get(b.id)!.n) * 10) / 10, reviews: stars.get(b.id)!.n } : {}),
     }));
 }
