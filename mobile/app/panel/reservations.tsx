@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Linking, RefreshControl, ScrollView, useWindowDimensions } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { usePref } from '../../src/panel/prefs';
 import { useLocalSearchParams } from 'expo-router';
 import { Input, P, T, V } from '../../src/ui';
 import { dashFetch, useBusiness } from '../../src/panel/business';
@@ -60,16 +60,14 @@ export default function Reservations() {
   const [busyId, setBusyId] = useState('');
   const [rescheduleId, setRescheduleId] = useState('');
   const [rescheduleValue, setRescheduleValue] = useState('');
-  const [view, setView] = useState<'board' | 'list'>('board');
+  const [savedView, saveView] = usePref(VIEW_KEY);
+  const view: 'board' | 'list' = savedView === 'list' ? 'list' : 'board';
   const [mobileCol, setMobileCol] = useState<BoardColumn>('pending');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const scroller = useRef<any>(null);
   const stay = isStayCategory(categoryOf(business.category));
 
-  useEffect(() => {
-    AsyncStorage.getItem(VIEW_KEY).then((s) => { if (s === 'list' || s === 'board') setView(s); }).catch(() => {});
-  }, []);
-  const pickView = (v: 'board' | 'list') => { setView(v); AsyncStorage.setItem(VIEW_KEY, v).catch(() => {}); };
+  const pickView = (v: 'board' | 'list') => saveView(v);
 
   const fetchReservations = useCallback(async (silent = false) => {
     try {

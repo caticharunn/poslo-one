@@ -10,6 +10,9 @@ import { categoryOf } from '../../src/shared/catalog';
 import { businessLogo } from '../../src/shared/partnerLogos';
 import { fullDate, longToday, monthShort, shortDateTime, timeOf, weekdayShort } from '../../src/panel/dates';
 import Soon from '../../src/panel/Soon';
+import { BookingLinkCard, JobsSummaryCard, MonthlyGoal } from '../../src/panel/cards';
+import { usePref } from '../../src/panel/prefs';
+import { useLocalSearchParams } from 'expo-router';
 
 // Kontrolna ploča (Danas): prepisano iz app/dashboard/page.tsx (TerminiHome).
 
@@ -115,6 +118,11 @@ function TerminiHome() {
   const [biz, setBiz] = useState<Record<string, any>>({});
   const [chartMode, setChartMode] = useState<'bookings' | 'revenue'>('bookings');
   const [busyId, setBusyId] = useState('');
+  const jobsEnabled = ctxBiz.jobs_enabled;
+  const [jobsRevenue, setJobsRevenue] = useState(0);
+  const params = useLocalSearchParams<{ dobrodoslica?: string }>();
+  const [welcome, setWelcome] = useState(!!params.dobrodoslica);
+  const [bookingLink, setBookingLink] = usePref(`poslo-booking-link:${ctxBiz.id}`);
 
   const load = useCallback(async () => {
     try {
@@ -227,6 +235,20 @@ function TerminiHome() {
     <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor="#3b82f6" onRefresh={() => { setRefreshing(true); void load(); }} />}>
       {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-4"><T cls="text-sm text-red-200">{error}</T></V> : null}
 
+      {jobsEnabled ? <JobsSummaryCard onRevenue={setJobsRevenue} /> : null}
+
+      {welcome ? (
+        <V cls="rounded-[14px] border border-emerald-500/30 bg-emerald-500/10 p-[22px]">
+          <V cls="flex flex-row items-start justify-between gap-4">
+            <V cls="flex-1">
+              <T display cls="text-lg font-bold text-white">Dobro došli u POSLO ONE!</T>
+              <T cls="mt-1 text-sm leading-relaxed text-emerald-100/90">Vaša stranica je već aktivna, a prvih 30 dana je besplatno. Prođite kroz korake ispod: logo, usluge s cijenama i radno vrijeme. Čim dodate prvu uslugu, pojavite se i u katalogu.</T>
+            </V>
+            <P onPress={() => setWelcome(false)} accessibilityLabel="Zatvori" cls="rounded-lg p-1"><Icon name="close" size={16} color="#a7f3d0" /></P>
+          </V>
+        </V>
+      ) : null}
+
       {/* Pozdrav i sljedeći termin */}
       <V cls="overflow-hidden rounded-[14px] border border-blue-500/20">
         <LinearGradient colors={['rgba(59,130,246,0.24)', '#111827']} start={{ x: 0, y: 0 }} end={{ x: 0.62, y: 0.62 }} style={{ padding: 22, gap: 24 }}>
@@ -335,6 +357,8 @@ function TerminiHome() {
           </V>
         </V>
       ) : null}
+
+      <BookingLinkCard link={bookingLink || (biz.slug || ctxBiz.slug ? `https://poslo.one/katalog/${biz.slug || ctxBiz.slug}` : '')} defaultLink={biz.slug || ctxBiz.slug ? `https://poslo.one/katalog/${biz.slug || ctxBiz.slug}` : ''} onSave={setBookingLink} />
 
       {/* Treba zatvoriti */}
       {!loading && data.pending.length > 0 ? (
@@ -464,6 +488,8 @@ function TerminiHome() {
           </>
         )}
       </V>
+
+      <MonthlyGoal revenue={jobsEnabled ? data.revenueMonth + jobsRevenue : data.revenueMonth} loading={loading} businessId={ctxBiz.id} />
 
       {/* Nedavne rezervacije */}
       <V cls={PANEL}>
