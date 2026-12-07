@@ -45,7 +45,7 @@ jobs:
           run npx expo install react react-native react-dom react-native-web expo-router expo-status-bar expo-constants expo-linking \
             expo-splash-screen expo-updates expo-font @expo/vector-icons react-native-safe-area-context react-native-screens \
             @react-native-async-storage/async-storage react-native-url-polyfill @supabase/supabase-js \
-            react-native-svg expo-linear-gradient expo-location expo-image-picker expo-image-manipulator @expo-google-fonts/manrope @expo-google-fonts/bricolage-grotesque
+            react-native-svg expo-linear-gradient expo-location expo-image-picker expo-image-manipulator expo-web-browser @expo-google-fonts/manrope @expo-google-fonts/bricolage-grotesque
           run npx expo install typescript @types/react -- --save-dev
           echo "SDK=$(node -p "require('expo/package.json').version.split('.')[0]")" >> "$GITHUB_ENV"
 
