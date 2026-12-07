@@ -1,4 +1,308 @@
-import Soon from '../../src/panel/Soon';
-export default function Page() {
-  return <Soon web="/dashboard/reservations" />;
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, AppState, Linking, RefreshControl, ScrollView, useWindowDimensions } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useLocalSearchParams } from 'expo-router';
+import { Input, P, T, V } from '../../src/ui';
+import { dashFetch, useBusiness } from '../../src/panel/business';
+import { dayMonthTime, fullDate } from '../../src/panel/dates';
+import { BOARD_COLUMNS, TARGET_STATUS, allowedActions, columnOf, localToday, sortForColumn, statusKind, type BoardColumn, type ReservationAction } from '../../src/shared/reservationFlow';
+import { categoryOf } from '../../src/shared/catalog';
+import { isStayCategory } from '../../src/shared/stay';
+
+// Rezervacije i kalendar: prepisano iz app/dashboard/reservations/page.tsx i Board.tsx (prikaz za mobitel).
+
+const VIEW_KEY = 'poslo-reservations-view';
+type Reservation = { id: string; customer_name: string | null; customer_phone: string | null; service_name: string | null; reservation_date: string | null; price: string | number | null; status: string | null };
+
+const normalizedStatus = (status: string | null) => (status || 'Aktivno').toLowerCase().replace(/đ/g, 'dj').normalize('NFD').replace(/[̀-ͯ]/g, '');
+const isCancelledKey = (k: string) => ['otkazano', 'cancelled', 'canceled', 'isteklo', 'expired'].includes(k);
+const isFinishedKey = (k: string) => ['zavrseno', 'completed', 'finished'].includes(k);
+const isConfirmedKey = (k: string) => ['potvrdjeno', 'confirmed'].includes(k);
+const badgeTone = (k: string) =>
+  k === 'dogovor termina' ? ['border-violet-500/25 bg-violet-500/10', 'text-violet-300']
+    : isFinishedKey(k) ? ['border-blue-500/25 bg-blue-500/10', 'text-blue-300']
+      : isCancelledKey(k) ? ['border-red-500/25 bg-red-500/10', 'text-red-300']
+        : isConfirmedKey(k) ? ['border-emerald-500/25 bg-emerald-500/10', 'text-emerald-300']
+          : ['border-amber-500/25 bg-amber-500/10', 'text-amber-300'];
+const statusLabel = (s: string | null) => (statusKind(s) === 'pending' ? 'Zahtjev' : s || 'Zahtjev');
+const priceLabel = (p: string | number | null) => (p != null && p !== '' ? (String(p).includes('KM') ? String(p) : `${p} KM`) : '-');
+
+const BTN = 'min-h-11 flex-1 items-center justify-center rounded-lg border px-3 py-2';
+const COLUMN_STYLE: Record<BoardColumn, { dot: string; head: string }> = {
+  pending: { dot: 'bg-amber-400', head: 'text-amber-300' },
+  today: { dot: 'bg-emerald-400', head: 'text-emerald-300' },
+  upcoming: { dot: 'bg-cyan-400', head: 'text-cyan-300' },
+  completed: { dot: 'bg-blue-400', head: 'text-blue-300' },
+  cancelled: { dot: 'bg-red-400', head: 'text-red-300' },
+};
+const PREVIEW = 20;
+
+// "2026-12-08 14:30" ili "8.12.2026 14:30" -> "2026-12-08T14:30" (isto što šalje polje datuma na webu).
+function toLocalInput(v: string) {
+  const s = v.trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})$/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}T${m[4].padStart(2, '0')}:${m[5]}`;
+  m = s.match(/^(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})\.?\s+(\d{1,2}):(\d{2})$/);
+  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}T${m[4].padStart(2, '0')}:${m[5]}`;
+  return '';
+}
+
+export default function Reservations() {
+  const { business } = useBusiness();
+  const params = useLocalSearchParams<{ id?: string }>();
+  const highlightId = typeof params.id === 'string' ? params.id : '';
+  const { width } = useWindowDimensions();
+  const [reservations, setReservations] = useState<Reservation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [filter, setFilter] = useState('Sve');
+  const [busyId, setBusyId] = useState('');
+  const [rescheduleId, setRescheduleId] = useState('');
+  const [rescheduleValue, setRescheduleValue] = useState('');
+  const [view, setView] = useState<'board' | 'list'>('board');
+  const [mobileCol, setMobileCol] = useState<BoardColumn>('pending');
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const scroller = useRef<ScrollView>(null);
+  const stay = isStayCategory(categoryOf(business.category));
+
+  useEffect(() => {
+    AsyncStorage.getItem(VIEW_KEY).then((s) => { if (s === 'list' || s === 'board') setView(s); }).catch(() => {});
+  }, []);
+  const pickView = (v: 'board' | 'list') => { setView(v); AsyncStorage.setItem(VIEW_KEY, v).catch(() => {}); };
+
+  const fetchReservations = useCallback(async (silent = false) => {
+    try {
+      if (!silent) setLoading(true);
+      const response = await dashFetch('/api/dashboard/reservations');
+      const result = await response.json();
+      if (response.status === 401) throw new Error('Prijavite se ponovo za pregled rezervacija.');
+      if (!response.ok) throw new Error(result.error || 'Rezervacije nije moguće učitati.');
+      setReservations(result.reservations || []);
+      setErrorMsg('');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Rezervacije nije moguće učitati.');
+    } finally {
+      if (!silent) setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchReservations();
+    const interval = setInterval(() => { if (AppState.currentState === 'active') void fetchReservations(true); }, 30000);
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void fetchReservations(true); });
+    return () => { clearInterval(interval); sub.remove(); };
+  }, [fetchReservations]);
+
+  const doUpdate = async (id: string, action: ReservationAction, reservationDate?: string) => {
+    setBusyId(id);
+    if (action !== 'reschedule') setReservations((list) => list.map((r) => (r.id === id ? { ...r, status: TARGET_STATUS[action] } : r)));
+    try {
+      const response = await dashFetch('/api/dashboard/reservations', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, action, reservation_date: reservationDate }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        if (response.status === 409) await fetchReservations(true);
+        throw new Error(result.error || 'Status nije moguće promijeniti.');
+      }
+      setErrorMsg(''); setRescheduleId(''); setRescheduleValue('');
+      await fetchReservations(true);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Pokušajte ponovo.');
+      await fetchReservations(true);
+    } finally {
+      setBusyId('');
+    }
+  };
+  const updateStatus = (id: string, action: ReservationAction, reservationDate?: string) => {
+    if (action === 'cancel') Alert.alert('Sigurno želite otkazati ovu rezervaciju?', '', [{ text: 'Ne', style: 'cancel' }, { text: 'Otkaži', style: 'destructive', onPress: () => void doUpdate(id, action) }]);
+    else void doUpdate(id, action, reservationDate);
+  };
+
+  const actions = (res: Reservation) => {
+    const allowed = allowedActions(res.status);
+    const busy = busyId === res.id;
+    if (rescheduleId === res.id) {
+      const value = toLocalInput(rescheduleValue);
+      return (
+        <V cls="w-full gap-2">
+          <Input value={rescheduleValue} onChangeText={setRescheduleValue} placeholder="npr. 12.12.2026 14:30" accessibilityLabel="Novi termin" cls="min-h-11 rounded-lg bg-white/[0.05] px-3 py-2 text-base text-white" />
+          <V cls="flex flex-row gap-2">
+            <P disabled={busy || !value} onPress={() => updateStatus(res.id, 'reschedule', value)} cls={`${BTN} border-emerald-500/30 bg-emerald-600/15 ${busy || !value ? 'opacity-50' : ''}`}><T cls="text-xs font-semibold text-emerald-300">Sačuvaj termin</T></P>
+            <P disabled={busy} onPress={() => setRescheduleId('')} cls={`${BTN} border-white/10`}><T cls="text-xs font-semibold text-slate-300">Odustani</T></P>
+          </V>
+        </V>
+      );
+    }
+    return (
+      <>
+        {allowed.includes('confirm') ? <P disabled={busy} onPress={() => updateStatus(res.id, 'confirm')} cls={`${BTN} border-emerald-500/30 bg-emerald-600/15`}><T cls="text-xs font-semibold text-emerald-300">Potvrdi</T></P> : null}
+        {allowed.includes('reschedule') ? <P disabled={busy} onPress={() => { setRescheduleId(res.id); setRescheduleValue(''); }} cls={`${BTN} border-violet-500/30 bg-violet-600/15`}><T cls="text-xs font-semibold text-violet-300">Dogovori termin</T></P> : null}
+        {allowed.includes('complete') ? <P disabled={busy} onPress={() => updateStatus(res.id, 'complete')} cls={`${BTN} border-blue-500/30 bg-blue-600/15`}><T cls="text-xs font-semibold text-blue-300">Završi</T></P> : null}
+        {allowed.includes('cancel') ? <P disabled={busy} onPress={() => updateStatus(res.id, 'cancel')} cls={`${BTN} border-red-500/30 bg-red-600/15`}><T cls="text-xs font-semibold text-red-300">Otkaži</T></P> : null}
+      </>
+    );
+  };
+
+  // Tabla
+  const today = localToday();
+  const columns = useMemo(() => {
+    const map: Record<BoardColumn, Reservation[]> = { pending: [], today: [], upcoming: [], completed: [], cancelled: [] };
+    for (const r of reservations) map[columnOf(r.status, r.reservation_date, today)].push(r);
+    for (const c of BOARD_COLUMNS) map[c.id] = sortForColumn(map[c.id], c.id);
+    return map;
+  }, [reservations, today]);
+  const visible = BOARD_COLUMNS.filter((c) => c.id !== 'pending' || !business.auto_confirm || columns.pending.length > 0);
+  const activeMobile = visible.some((c) => c.id === mobileCol) ? mobileCol : visible[0].id;
+  const colWidth = Math.min(width * 0.86, 384);
+  const step = colWidth + 12;
+  const goTo = (id: BoardColumn) => {
+    setMobileCol(id);
+    const i = visible.findIndex((c) => c.id === id);
+    scroller.current?.scrollTo({ x: i * step, animated: true });
+  };
+
+  const card = (r: Reservation, column: BoardColumn) => {
+    const date = r.reservation_date ? new Date(r.reservation_date) : null;
+    const resched = statusKind(r.status) === 'rescheduling';
+    const expired = statusKind(r.status) === 'expired';
+    const past = date && (column === 'today' || column === 'pending') && date.getTime() < Date.now();
+    return (
+      <V key={r.id} cls={`rounded-[11px] border bg-gray-950/70 p-3.5 ${highlightId === r.id ? 'border-blue-500' : 'border-white/[0.07]'} ${busyId === r.id ? 'opacity-60' : ''}`}>
+        <V cls="flex flex-row items-start justify-between gap-3">
+          <V cls="min-w-0 flex-1">
+            <T cls="text-sm font-semibold text-white" numberOfLines={1}>{r.customer_name || 'Klijent'}</T>
+            <T cls="mt-0.5 text-xs text-slate-400" numberOfLines={1}>{r.service_name || 'Usluga'}</T>
+          </V>
+          {r.price != null && r.price !== '' ? <T cls="text-xs font-bold text-white">{priceLabel(r.price)}</T> : null}
+        </V>
+        <V cls="mt-3 flex flex-row flex-wrap items-center gap-x-3 gap-y-1">
+          {date ? <T cls={`text-[11px] ${past ? 'font-semibold text-amber-300' : 'text-slate-300'}`}>{dayMonthTime(date)}</T> : null}
+          {r.customer_phone ? <T cls="text-[11px] text-blue-300" onPress={() => Linking.openURL(`tel:${r.customer_phone!.replace(/[^\d+]/g, '')}`)}>{r.customer_phone}</T> : null}
+          {resched ? <V cls="rounded-full border border-violet-500/30 bg-violet-500/10 px-2 py-0.5"><T cls="text-[11px] font-semibold text-violet-300">Dogovor termina</T></V> : null}
+          {expired ? <V cls="rounded-full border border-white/10 px-2 py-0.5"><T cls="text-[11px] font-semibold text-slate-400">Isteklo</T></V> : null}
+        </V>
+        {column === 'pending' || column === 'today' || column === 'upcoming' ? (
+          <V cls="mt-3 flex flex-row flex-wrap gap-2 border-t border-white/[0.06] pt-3">{actions(r)}</V>
+        ) : null}
+      </V>
+    );
+  };
+
+  const filtered = reservations.filter((res) => {
+    const key = normalizedStatus(res.status);
+    if (filter === 'Aktivno') return !isFinishedKey(key) && !isCancelledKey(key);
+    if (filter === 'Završeno') return isFinishedKey(key);
+    if (filter === 'Otkazano') return isCancelledKey(key);
+    return true;
+  });
+
+  const error = errorMsg ? <V cls="rounded-xl border border-red-800 bg-red-950/50 p-4"><T cls="text-sm text-red-200">{errorMsg}</T></V> : null;
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 24 }} keyboardShouldPersistTaps="handled"
+      refreshControl={<RefreshControl refreshing={refreshing} tintColor="#3b82f6" onRefresh={() => { setRefreshing(true); void fetchReservations(true); }} />}>
+      <V>
+        <T display cls="text-3xl font-bold tracking-tight text-white">{stay ? 'Boravci' : 'Rezervacije i kalendar'}</T>
+        <T cls="mt-1 text-sm text-slate-400">{stay ? 'Sve rezervacije smještaja i njihov status. Zauzete noći vidite u "Kalendar zauzetosti".' : 'Automatski pregled svih prijava klijenata, termina i statusa.'}</T>
+      </V>
+
+      <V cls="flex flex-row items-center justify-between gap-3">
+        <V cls="flex flex-row rounded-full border border-white/10 bg-gray-900 p-1">
+          {([['board', 'Tabla'], ['list', 'Lista']] as const).map(([id, label]) => (
+            <P key={id} onPress={() => pickView(id)} cls={`min-h-9 justify-center rounded-full px-4 ${view === id ? 'bg-blue-500' : ''}`}>
+              <T cls={`text-xs font-semibold ${view === id ? 'text-white' : 'text-slate-400'}`}>{label}</T>
+            </P>
+          ))}
+        </V>
+        <T cls="text-xs text-slate-500">{reservations.length} ukupno</T>
+      </V>
+
+      {view === 'board' ? (
+        <V cls="gap-3">
+          {error}
+          {loading ? <T cls="py-10 text-center text-sm text-slate-500">Učitavanje prijava iz baze...</T> : (
+            <>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -12 }} contentContainerStyle={{ paddingHorizontal: 12, gap: 8 }}>
+                {visible.map((c) => {
+                  const on = activeMobile === c.id;
+                  return (
+                    <P key={c.id} onPress={() => goTo(c.id)} cls={`flex min-h-10 flex-row items-center gap-2 rounded-full border px-4 ${on ? 'border-blue-500 bg-blue-500' : 'border-white/10 bg-gray-900'}`}>
+                      <T cls={`text-xs font-semibold ${on ? 'text-white' : 'text-slate-400'}`}>{c.label}</T>
+                      <V cls={`rounded-full px-1.5 ${on ? 'bg-white/20' : 'bg-white/[0.06]'}`}><T cls={`text-[10px] font-semibold ${on ? 'text-white' : 'text-slate-400'}`}>{columns[c.id].length}</T></V>
+                    </P>
+                  );
+                })}
+              </ScrollView>
+              <ScrollView ref={scroller} horizontal showsHorizontalScrollIndicator={false} snapToInterval={step} decelerationRate="fast" style={{ marginHorizontal: -12 }} contentContainerStyle={{ paddingHorizontal: 12, gap: 12 }}
+                onMomentumScrollEnd={(e) => { const i = Math.round(e.nativeEvent.contentOffset.x / step); const id = visible[Math.max(0, Math.min(visible.length - 1, i))].id; if (id !== activeMobile) setMobileCol(id); }}>
+                {visible.map((c) => {
+                  const rows = columns[c.id];
+                  const limited = (c.id === 'completed' || c.id === 'cancelled') && !expanded[c.id] ? rows.slice(0, PREVIEW) : rows;
+                  const style = COLUMN_STYLE[c.id];
+                  return (
+                    <V key={c.id} cls="rounded-[14px] border border-white/[0.07] bg-gray-900/60" style={{ width: colWidth }}>
+                      <V cls="flex flex-row items-center justify-between gap-2 px-4 pb-2 pt-4">
+                        <V cls="flex flex-row items-center gap-2">
+                          <V cls={`h-2 w-2 rounded-full ${style.dot}`} />
+                          <T cls={`text-sm font-semibold ${style.head}`}>{c.label}</T>
+                          <V cls="rounded-full bg-white/[0.06] px-2 py-0.5"><T cls="text-[11px] font-semibold text-slate-300">{rows.length}</T></V>
+                        </V>
+                        <T cls="text-[11px] text-slate-500">{c.hint}</T>
+                      </V>
+                      <V cls="gap-2.5 px-3 pb-3">
+                        {rows.length === 0 ? <T cls="rounded-xl border border-dashed border-white/[0.08] px-3 py-8 text-center text-xs text-slate-500">Nema termina</T> : limited.map((r) => card(r, c.id))}
+                        {limited.length < rows.length ? (
+                          <P onPress={() => setExpanded((p) => ({ ...p, [c.id]: true }))} cls="items-center rounded-lg py-2"><T cls="text-xs font-medium text-slate-400">Prikaži još {rows.length - limited.length}</T></P>
+                        ) : null}
+                      </V>
+                    </V>
+                  );
+                })}
+              </ScrollView>
+            </>
+          )}
+        </V>
+      ) : (
+        <>
+          <V cls="flex flex-row flex-wrap gap-2 border-b border-white/[0.06] pb-3">
+            {['Sve', 'Aktivno', 'Završeno', 'Otkazano'].map((tab) => (
+              <P key={tab} onPress={() => setFilter(tab)} cls={`min-h-11 w-[48%] items-center justify-center rounded-full border px-4 py-2 ${filter === tab ? 'border-blue-500 bg-blue-500' : 'border-white/10 bg-gray-900'}`}>
+                <T cls={`text-xs font-semibold ${filter === tab ? 'text-white' : 'text-slate-400'}`}>{tab === 'Sve' ? 'Sve rezervacije' : tab}</T>
+              </P>
+            ))}
+          </V>
+          {error}
+          <V cls="gap-3">
+            {loading ? <T cls="py-10 text-center text-sm text-slate-500">Učitavanje prijava iz baze...</T> : filtered.length === 0 ? (
+              <T cls="rounded-xl border border-white/[0.07] bg-gray-900/60 px-4 py-10 text-center text-sm text-slate-500">Nema pristiglih prijava u ovoj kategoriji.</T>
+            ) : filtered.map((res) => {
+              const status = res.status || 'Aktivno';
+              const [tone, text] = badgeTone(normalizedStatus(status));
+              return (
+                <V key={res.id} cls={`gap-3 rounded-[14px] border bg-gray-900/70 p-4 ${highlightId === res.id ? 'border-blue-500' : 'border-white/[0.07]'}`}>
+                  <V cls="flex flex-row items-start justify-between gap-3">
+                    <V cls="min-w-0 flex-1">
+                      <T cls="font-semibold text-white">{res.customer_name || 'Klijent'}</T>
+                      <T cls="mt-1 text-xs text-blue-300">{res.customer_phone || 'Telefon nije naveden'}</T>
+                    </V>
+                    <V cls={`rounded-full border px-2.5 py-1 ${tone}`}><T cls={`text-[11px] font-semibold ${text}`}>{statusLabel(status)}</T></V>
+                  </V>
+                  <V cls="flex flex-row flex-wrap gap-y-2 border-t border-white/[0.06] pt-3">
+                    <V cls="w-full"><T cls="text-xs text-slate-500">Usluga</T><T cls="mt-0.5 text-xs text-slate-200">{res.service_name || 'Usluga'}</T></V>
+                    <V cls="w-1/2"><T cls="text-xs text-slate-500">Datum i vrijeme</T><T cls="mt-0.5 text-xs text-slate-200">{res.reservation_date ? fullDate(new Date(res.reservation_date)) : '-'}</T></V>
+                    <V cls="w-1/2"><T cls="text-xs text-slate-500">Cijena</T><T cls="mt-0.5 text-xs font-semibold text-white">{priceLabel(res.price)}</T></V>
+                  </V>
+                  <V cls="flex flex-row flex-wrap gap-2 border-t border-white/[0.06] pt-3">{actions(res)}</V>
+                </V>
+              );
+            })}
+          </V>
+        </>
+      )}
+    </ScrollView>
+  );
 }
