@@ -25,3 +25,9 @@ test('prefiksi za veće ekrane se preskaču', () => {
   assert.deepEqual(tw('sm:h-14 hover:bg-white/5'), {});
   assert.equal(tw('h-[30px]').height, 30);
 });
+
+test('tw: širine u postocima i decimalni px tekst', () => {
+  assert.deepEqual(tw('w-1/2'), { width: '50%' });
+  assert.deepEqual(tw('w-[86%]'), { width: '86%' });
+  assert.equal(tw('text-[10.5px]').fontSize, 10.5);
+});
