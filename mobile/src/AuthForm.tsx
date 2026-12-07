@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Linking, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as WebBrowser from 'expo-web-browser';
+import * as ExpoLinking from 'expo-linking';
 import Icon from './Icon';
 import { Input, P, T, V } from './ui';
 import { useLang } from './lang';
@@ -15,7 +17,7 @@ const TEXT = {
     bookings: 'POSLO ONE · rezervacije', createAccount: 'Kreiraj korisnički račun', login: 'Prijavi se',
     why: 'Vaš račun čuva rezervacije, pokazuje vaše zakazane termine i omogućava brže ponovno zakazivanje.',
     fullName: 'Ime i prezime', password: 'Lozinka', wait: 'Molimo sačekajte...', register: 'Registruj se',
-    haveAccount: 'Već imate račun? Prijavite se', noAccount: 'Nemate račun? Registrujte se', forgot: 'Zaboravili ste lozinku?',
+    haveAccount: 'Već imate račun? Prijavite se', or: 'ili', google: 'Nastavi s Googleom', noAccount: 'Nemate račun? Registrujte se', forgot: 'Zaboravili ste lozinku?',
     news: 'Želim primati novosti i ponude od POSLO ONE na e-mail. Odjava je moguća bilo kada.',
   },
   en: {
@@ -23,7 +25,7 @@ const TEXT = {
     bookings: 'POSLO ONE · bookings', createAccount: 'Create an account', login: 'Log in',
     why: 'Your account keeps your bookings, shows your appointments and makes booking again faster.',
     fullName: 'Full name', password: 'Password', wait: 'Please wait...', register: 'Sign up',
-    haveAccount: 'Already have an account? Log in', noAccount: "Don't have an account? Sign up", forgot: 'Forgot password?',
+    haveAccount: 'Already have an account? Log in', or: 'or', google: 'Continue with Google', noAccount: "Don't have an account? Sign up", forgot: 'Forgot password?',
     news: 'I want to receive news and offers from POSLO ONE by email. You can unsubscribe anytime.',
   },
 };
@@ -74,6 +76,28 @@ export default function AuthForm({ onDone }: { onDone?: () => void }) {
     }
   };
 
+  // Google: otvori se Googleova prijava u pregledniku, pa se aplikacija vrati s kodom (isti nalog kao na webu).
+  const continueWithGoogle = async () => {
+    setLoading(true); setError('');
+    try {
+      const redirectTo = ExpoLinking.createURL('auth');
+      const { data, error: e } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo, skipBrowserRedirect: true } });
+      if (e || !data?.url) throw e || new Error(t.loginFailed);
+      const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+      if (res.type !== 'success') return;
+      const code = new URL(res.url).searchParams.get('code');
+      if (!code) throw new Error(t.loginFailed);
+      const { data: done, error: ex } = await supabase.auth.exchangeCodeForSession(code);
+      if (ex) throw ex;
+      if (done.session) syncNews(done.session.access_token, done.session.user.user_metadata || {});
+      onDone?.();
+    } catch (err) {
+      setError(authErrorText(err, lang, t.loginFailed));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <V cls="overflow-hidden rounded-2xl border border-[#16264a]">
       <LinearGradient colors={['#0a1226', '#0b1d45']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 28 }}>
@@ -108,6 +132,10 @@ export default function AuthForm({ onDone }: { onDone?: () => void }) {
             <T cls="text-sm font-bold text-white">{loading ? t.wait : isRegistering ? t.register : t.login}</T>
           </P>
         </V>
+        <V cls="my-5 flex flex-row items-center gap-3"><V cls="h-px flex-1 bg-[#16264a]" /><T cls="text-xs text-slate-500">{t.or}</T><V cls="h-px flex-1 bg-[#16264a]" /></V>
+        <P onPress={continueWithGoogle} disabled={loading} cls={`w-full items-center rounded-xl border border-[#16264a] px-4 py-3 ${loading ? 'opacity-60' : ''}`}>
+          <T cls="text-sm font-semibold text-white">{t.google}</T>
+        </P>
         <P onPress={() => { setIsRegistering((v) => !v); setError(''); setMessage(''); }} cls="mt-5 w-full items-center">
           <T cls="text-sm text-blue-400">{isRegistering ? t.haveAccount : t.noAccount}</T>
         </P>

@@ -15,6 +15,8 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
+    // PKCE: Google prijava vrati ?code=..., koji aplikacija zamijeni za sesiju.
+    flowType: 'pkce',
   },
 });
 
