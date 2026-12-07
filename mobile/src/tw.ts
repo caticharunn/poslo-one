@@ -132,6 +132,7 @@ function one(cls: string, s: Style) {
     case 'border-b': s.borderBottomWidth = 1; return;
     case 'border-l': s.borderLeftWidth = 1; return;
     case 'border-r': s.borderRightWidth = 1; return;
+    case 'border-l-2': s.borderLeftWidth = 2; return;
     case 'border-dashed': s.borderStyle = 'dashed'; return;
     case 'object-cover': s.resizeMode = 'cover'; return;
     case 'object-contain': s.resizeMode = 'contain'; return;
