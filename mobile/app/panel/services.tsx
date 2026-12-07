@@ -1,4 +1,176 @@
-import Soon from '../../src/panel/Soon';
-export default function Page() {
-  return <Soon web="/dashboard/services" />;
+import React, { useCallback, useEffect, useState } from 'react';
+import { Alert, ScrollView } from 'react-native';
+import { router } from 'expo-router';
+import Icon from '../../src/Icon';
+import { Input, P, T, V } from '../../src/ui';
+import { dashFetch, useBusiness } from '../../src/panel/business';
+import { formatServicePrice } from '../../src/shared/servicePrice';
+import { canEditCatalogData, setupEndsAt } from '../../src/shared/plan';
+import ServicePhotos, { type ServicePhoto } from '../../src/panel/ServicePhotos';
+import CoverManager from '../../src/panel/CoverManager';
+
+// Usluge i cijene: prepisano iz app/dashboard/services/page.tsx.
+
+const MONTHS_GEN = ['januara', 'februara', 'marta', 'aprila', 'maja', 'juna', 'jula', 'augusta', 'septembra', 'oktobra', 'novembra', 'decembra'];
+const fmtDay = (t: number) => { const d = new Date(t); return `${d.getDate()}. ${MONTHS_GEN[d.getMonth()]}`; };
+type Service = { id: string; name: string; description: string | null; duration: string | null; price: number | null; price_on_request?: boolean | null };
+type Draft = { id: string; name: string; description: string; duration: string; price: string; priceOnRequest: boolean };
+const EMPTY: Draft = { id: '', name: '', description: '', duration: '', price: '', priceOnRequest: false };
+const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.07] bg-gray-900/70 p-[22px]';
+const INPUT = 'mt-2 w-full rounded-[8px] bg-white/[0.05] px-3 py-2.5 text-base text-white';
+
+function Radio({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) {
+  return (
+    <P onPress={onPress} cls="flex flex-row items-center gap-2 py-1">
+      <V cls={`h-4 w-4 items-center justify-center rounded-full border ${on ? 'border-blue-500' : 'border-white/30'}`}>{on ? <V cls="h-2 w-2 rounded-full bg-blue-500" /> : null}</V>
+      <T cls="text-sm text-white">{label}</T>
+    </P>
+  );
+}
+
+export default function ServicesPage() {
+  const { business } = useBusiness();
+  const locked = !canEditCatalogData(business.plan, business.created_at);
+  const setupUntil = business.plan === 'starter' && !locked ? setupEndsAt(business.created_at) : 0;
+  const [services, setServices] = useState<Service[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [photos, setPhotos] = useState<Record<string, ServicePhoto[]>>({});
+  const [photoMax, setPhotoMax] = useState(50);
+
+  const load = useCallback(async () => {
+    try {
+      const response = await dashFetch('/api/dashboard/services');
+      const result = await response.json();
+      if (response.status === 401) throw new Error('Prijavite se ponovo.');
+      if (!response.ok) throw new Error(result.error || 'Usluge nije moguće učitati.');
+      setServices(Array.isArray(result.services) ? result.services : []);
+      const photoRes = await dashFetch('/api/dashboard/service-photos').catch(() => null);
+      const photoJson = photoRes?.ok ? await photoRes.json().catch(() => null) : null;
+      if (photoJson?.photos) setPhotos(photoJson.photos);
+      if (photoJson?.max) setPhotoMax(photoJson.max);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Usluge nije moguće učitati.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  const save = async () => {
+    if (!draft || saving) return;
+    setError(''); setMessage('');
+    const price = Number(draft.price.replace(',', '.'));
+    if (!draft.name.trim()) return setError('Unesite naziv usluge.');
+    if (!draft.priceOnRequest && (!draft.price.trim() || !Number.isFinite(price) || price < 0)) return setError('Unesite ispravnu cijenu.');
+    setSaving(true);
+    try {
+      const response = await dashFetch('/api/dashboard/services', {
+        method: draft.id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...(draft.id ? { id: draft.id } : {}), name: draft.name.trim(), description: draft.description.trim(), duration: draft.duration.trim() || null, ...(draft.priceOnRequest ? { price_on_request: true } : { price, price_on_request: false }) }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Uslugu nije moguće sačuvati.');
+      setMessage('Usluga je sačuvana.');
+      setDraft(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Uslugu nije moguće sačuvati.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = (service: Service) => Alert.alert(`Obrisati uslugu "${service.name}"?`, '', [{ text: 'Ne', style: 'cancel' }, { text: 'Obriši', style: 'destructive', onPress: async () => {
+    setError(''); setMessage('');
+    try {
+      const response = await dashFetch('/api/dashboard/services', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: service.id }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Uslugu nije moguće obrisati.');
+      setMessage('Usluga je obrisana.');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Uslugu nije moguće obrisati.');
+    }
+  } }]);
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled">
+      <V cls="gap-3">
+        <V>
+          <T display cls="text-3xl font-bold tracking-tight text-white">Usluge i cijene</T>
+          <T cls="mt-1 text-sm text-slate-400">Usluge se prikazuju na javnom profilu{business.slug ? ` /katalog/${business.slug}` : ''}. Svakoj usluzi možete dodati slike.</T>
+        </V>
+        {!draft && !locked ? (
+          <P onPress={() => { setError(''); setMessage(''); setDraft(EMPTY); }} cls="min-h-10 flex-row items-center gap-2 self-start rounded-[10px] bg-blue-500 px-4">
+            <Icon name="plus" size={16} color="#fff" /><T cls="text-sm font-semibold text-white">Dodaj uslugu</T>
+          </P>
+        ) : null}
+      </V>
+
+      <CoverManager name={business.name} slug={business.slug} />
+
+      {locked ? (
+        <V cls="rounded-lg border border-amber-500/25 bg-amber-500/10 p-3">
+          <T cls="text-xs leading-relaxed text-amber-200">Vaš paket je Starter: usluge i cijene su zaključane. Slike možete mijenjati. <T cls="font-semibold underline" onPress={() => router.replace('/panel/paket')}>Pređite na Pro</T> da usluge i cijene mijenjate sami.</T>
+        </V>
+      ) : null}
+      {setupUntil > 0 ? (
+        <V cls="rounded-lg border border-blue-500/25 bg-blue-500/10 p-3">
+          <T cls="text-xs leading-relaxed text-blue-100">Starter paket: usluge i cijene možete uređivati do {fmtDay(setupUntil)}. Poslije se zaključaju, a mijenjati ih možete na Pro paketu.</T>
+        </V>
+      ) : null}
+      {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-3"><T cls="text-sm text-red-200">{error}</T></V> : null}
+      {message ? <V cls="rounded-lg border border-emerald-800 bg-emerald-950/40 p-3"><T cls="text-sm text-emerald-200">{message}</T></V> : null}
+
+      {draft ? (
+        <V cls={`${PANEL} gap-4`}>
+          <V><T cls="text-xs font-medium text-slate-300">Naziv usluge</T><Input cls={INPUT} maxLength={150} value={draft.name} onChangeText={(v) => setDraft({ ...draft, name: v })} /></V>
+          <V><T cls="text-xs font-medium text-slate-300">Opis</T><Input cls={`${INPUT} min-h-[80px]`} multiline textAlignVertical="top" maxLength={1000} value={draft.description} onChangeText={(v) => setDraft({ ...draft, description: v })} /></V>
+          <V>
+            <T cls="text-xs font-medium text-slate-300">Cijena</T>
+            <V cls="mt-2 flex flex-row gap-4">
+              <Radio on={!draft.priceOnRequest} label="Fiksna cijena (KM)" onPress={() => setDraft({ ...draft, priceOnRequest: false })} />
+              <Radio on={draft.priceOnRequest} label="Na upit" onPress={() => setDraft({ ...draft, priceOnRequest: true })} />
+            </V>
+            {!draft.priceOnRequest ? <Input cls={INPUT} keyboardType="decimal-pad" accessibilityLabel="Cijena (KM)" value={draft.price} onChangeText={(v) => setDraft({ ...draft, price: v })} /> : null}
+          </V>
+          <V><T cls="text-xs font-medium text-slate-300">Trajanje (npr. 2h ili 90 min)</T><Input cls={INPUT} maxLength={40} value={draft.duration} onChangeText={(v) => setDraft({ ...draft, duration: v })} /></V>
+          <V cls="flex flex-row gap-2">
+            <P disabled={saving} onPress={save} cls={`rounded-[10px] bg-blue-500 px-4 py-2.5 ${saving ? 'opacity-50' : ''}`}><T cls="text-sm font-semibold text-white">{saving ? 'Čuvanje…' : 'Sačuvaj'}</T></P>
+            <P onPress={() => setDraft(null)} cls="rounded-[10px] border border-white/10 px-4 py-2.5"><T cls="text-sm font-medium text-slate-200">Odustani</T></P>
+          </V>
+        </V>
+      ) : null}
+
+      <V cls={PANEL}>
+        {loading ? <V cls="h-24 rounded-xl bg-white/5" /> : services.length === 0 ? (
+          <T cls="text-sm text-slate-400">Još nema usluga. Dodajte prvu uslugu da bi se prikazala klijentima.</T>
+        ) : services.map((service, i) => {
+          const price = formatServicePrice(service);
+          return (
+            <V key={service.id} cls={`gap-3 ${i > 0 ? 'border-t border-white/5 pt-4' : ''} ${i < services.length - 1 ? 'pb-4' : ''}`}>
+              <V cls="min-w-0">
+                <T cls="font-semibold text-white">{service.name}</T>
+                {service.description ? <T cls="mt-1 text-xs text-slate-400">{service.description}</T> : null}
+                <T cls="mt-1 text-xs text-blue-300">{price}{price && service.duration ? ' · ' : ''}{service.duration || ''}</T>
+                <ServicePhotos serviceId={service.id} photos={photos[service.id] || []} max={photoMax} onChange={(list) => setPhotos((prev) => ({ ...prev, [service.id]: list }))} />
+              </V>
+              {!locked ? (
+                <V cls="flex flex-row gap-2">
+                  <P onPress={() => { setError(''); setMessage(''); setDraft({ id: service.id, name: service.name, description: service.description || '', duration: service.duration || '', price: service.price != null ? String(service.price) : '', priceOnRequest: !!service.price_on_request }); }} cls="min-h-10 justify-center rounded-lg border border-white/10 px-3">
+                    <T cls="text-xs font-semibold text-slate-200">Uredi</T>
+                  </P>
+                  <P onPress={() => remove(service)} cls="min-h-10 justify-center rounded-lg border border-red-500/30 px-3"><T cls="text-xs font-semibold text-red-300">Obriši</T></P>
+                </V>
+              ) : null}
+            </V>
+          );
+        })}
+      </V>
+    </ScrollView>
+  );
 }
