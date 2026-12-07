@@ -61,6 +61,8 @@ jobs:
         run: |
           set -o pipefail
           if [ -z "$EXPO_TOKEN" ]; then echo "::error::Nedostaje tajna EXPO_TOKEN"; exit 1; fi
+          # Expo Go učitava samo verzije za svoj SDK (runtime "exposdk:NN.0.0").
+          node -e "const f='app.json',j=require('./'+f);j.expo.runtimeVersion='exposdk:'+process.env.SDK+'.0.0';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           MSG="$(git log -1 --format=%s | head -c 120)"
           npx eas-cli@latest update --channel production --message "$MSG" --non-interactive --json > ../update.json 2> >(tee -a ../expo.log >&2)
           cat ../update.json
