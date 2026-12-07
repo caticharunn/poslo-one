@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
-import { cancelReservation, getMyReservations, type MyReservation } from '../../src/api';
+import { cancelReservation, getMyReservations, logoOf, type MyReservation } from '../../src/api';
 import { prettyDate } from '../../src/booking';
 import { useAuth } from '../../src/auth';
 import { C } from '../../src/theme';
@@ -111,7 +111,7 @@ export default function Termini() {
           return (
             <Pressable style={[s.card, past && { opacity: 0.55 }]} onPress={() => r.business_slug && router.push(`/firma/${r.business_slug}`)}>
               <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-                {r.business_logo ? <Image source={{ uri: r.business_logo }} style={s.logo} /> : <View style={s.logo} />}
+                {logoOf(r.business_logo, r.business_slug) ? <Image source={{ uri: logoOf(r.business_logo, r.business_slug) }} style={s.logo} /> : <View style={s.logo} />}
                 <View style={{ flex: 1 }}>
                   <Text style={s.biz} numberOfLines={1}>{r.business_name}</Text>
                   <Text style={s.sub} numberOfLines={1}>{r.service_name}</Text>

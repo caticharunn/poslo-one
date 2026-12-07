@@ -115,3 +115,15 @@ export async function getReviews(slug: string) {
   const r = await json<any>(await fetch(`${SITE}/api/reviews?slug=${encodeURIComponent(slug)}`));
   return { reviews: (r.reviews || []) as Review[], average: Number(r.average) || 0, count: Number(r.count) || 0 };
 }
+
+// Logotipi: relativne putanje su na poslo.one; dvije partnerske firme imaju ugrađen logo (isto kao web).
+const PARTNER_LOGOS: Record<string, string> = {
+  'dubinsko-catic': '/partners/dubinsko-catic.jpg',
+  'sun-solution-mostar': '/partners/sun-solution.jpg',
+};
+
+export function logoOf(url: string | null | undefined, slug?: string | null): string {
+  const u = url || (slug ? PARTNER_LOGOS[slug] : '') || '';
+  if (!u) return '';
+  return u.startsWith('/') ? `${SITE}${u}` : u;
+}

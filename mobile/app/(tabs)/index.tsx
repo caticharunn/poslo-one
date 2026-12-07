@@ -3,7 +3,7 @@ import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, ScrollVi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { getCatalog, type CatalogBusiness } from '../../src/api';
+import { getCatalog, logoOf, type CatalogBusiness } from '../../src/api';
 import { CATS, catTitle } from '../../src/catalog';
 import { C } from '../../src/theme';
 
@@ -111,8 +111,8 @@ export default function Home() {
           ListEmptyComponent={!error ? <Text style={s.empty}>Nema firmi za ovu pretragu.</Text> : undefined}
           renderItem={({ item }) => (
             <Pressable style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]} onPress={() => router.push(`/firma/${item.slug}`)}>
-              {item.logo_url ? (
-                <Image source={{ uri: item.logo_url }} style={s.bizLogo} />
+              {logoOf(item.logo_url, item.slug) ? (
+                <Image source={{ uri: logoOf(item.logo_url, item.slug) }} style={s.bizLogo} />
               ) : (
                 <View style={[s.bizLogo, s.bizLogoEmpty]}>
                   <Text style={s.bizLetter}>{item.name.slice(0, 1).toUpperCase()}</Text>

@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Image, Linking, Pressable, ScrollView, StyleS
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { book, getBusiness, getReviews, getTaken, type BusinessProfile, type Review, type Service, type TakenRow } from '../../src/api';
+import { book, getBusiness, logoOf, getReviews, getTaken, type BusinessProfile, type Review, type Service, type TakenRow } from '../../src/api';
 import { bookableDays, busyRanges, dayShort, durationMinutes, freeSlots, monthShort, priceText, prettyDate } from '../../src/booking';
 import { categoryOf, catTitle, isInquiry, isStay } from '../../src/catalog';
 import { contactOf, isValidPhone, useAuth } from '../../src/auth';
@@ -124,10 +124,10 @@ export default function BusinessScreen() {
     <View style={s.screen}>
       <Stack.Screen options={{ title: biz.name }} />
       <ScrollView contentContainerStyle={{ paddingBottom: 140 + insets.bottom }} keyboardShouldPersistTaps="handled">
-        {biz.cover_url ? <Image source={{ uri: biz.cover_url }} style={s.cover} /> : null}
+        {biz.cover_url ? <Image source={{ uri: logoOf(biz.cover_url) }} style={s.cover} /> : null}
         <View style={s.pad}>
           <View style={s.head}>
-            {biz.logo_url ? <Image source={{ uri: biz.logo_url }} style={s.logo} /> : null}
+            {logoOf(biz.logo_url, slug) ? <Image source={{ uri: logoOf(biz.logo_url, slug) }} style={s.logo} /> : null}
             <View style={{ flex: 1 }}>
               <Text style={s.name}>{biz.name}</Text>
               <Text style={s.sub}>
