@@ -541,12 +541,12 @@ export default function Firma() {
               <V cls="space-y-2">
                 {/^potvr/i.test(success.status) ? (
                   <>
-                    <T display cls="text-center text-xl font-black text-white">{isStay ? t.confirmedTitleStay : t.confirmedTitle}</T>
+                    <T cls="text-center text-xl font-black text-white">{isStay ? t.confirmedTitleStay : t.confirmedTitle}</T>
                     <T cls="text-center text-xs text-gray-300">{t.confirmedText(biz.name)[0]}<T cls="font-bold text-blue-400">{biz.name}</T>{t.confirmedText(biz.name)[2]}</T>
                   </>
                 ) : (
                   <>
-                    <T display cls="text-center text-xl font-black text-white">{isStay ? t.requestTitleStay : t.requestTitle}</T>
+                    <T cls="text-center text-xl font-black text-white">{isStay ? t.requestTitleStay : t.requestTitle}</T>
                     <T cls="text-center text-xs text-gray-300"><T cls="font-bold text-blue-400">{biz.name}</T>{t.requestText(biz.name)[2]}</T>
                   </>
                 )}
@@ -574,7 +574,7 @@ export default function Firma() {
         <V cls="flex-1 items-center justify-center bg-black/80 p-4">
           <V cls="w-full space-y-4 rounded-3xl border border-white/10 bg-[#0b0f19] p-6">
             <P onPress={() => setShowMine(false)} cls="absolute right-4 top-4 z-10 p-1"><T cls="text-lg font-bold text-gray-400">✕</T></P>
-            <T display cls="text-xl font-black text-white">{t.myBookingsTitle}</T>
+            <T cls="text-xl font-black text-white">{t.myBookingsTitle}</T>
             <T cls="text-xs text-gray-400">{t.myBookingsText}</T>
             <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: 12 }}>
               {activeMine.length === 0 ? (

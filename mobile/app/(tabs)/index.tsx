@@ -192,7 +192,7 @@ export default function Home() {
   const live = categories.filter((c) => c.count > 0);
   const soon = categories.filter((c) => c.count === 0);
   const activeFilters = (catFilter !== ALL ? 1 : 0) + (sortBy !== 'rec' ? 1 : 0);
-  const chip = (on: boolean) => `h-10 shrink-0 items-center gap-2 rounded-full border px-4 ${on ? 'border-blue-500 bg-blue-600' : 'border-white/10 bg-white/[0.04]'}`;
+  const chip = (on: boolean) => `flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 ${on ? 'border-blue-500 bg-blue-600' : 'border-white/10 bg-white/[0.04]'}`;
   const chipText = (on: boolean) => `text-sm font-semibold ${on ? 'text-white' : 'text-slate-300'}`;
 
   const categoryCards = (
@@ -205,7 +205,7 @@ export default function Home() {
               <V cls="relative h-48 overflow-hidden bg-[#030712]">
                 <Image
                   source={{ uri: cat.image.replace('w=800', 'w=560').replace('q=80', 'q=55') }}
-                  style={{ width: '100%', height: '100%', opacity: 0.5 }}
+                  style={{ width: '100%', height: '100%' }}
                   resizeMode="cover"
                 />
                 <LinearGradient colors={['transparent', 'rgba(3,7,18,0.5)', '#030712']} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
@@ -215,7 +215,7 @@ export default function Home() {
                 </V>
               </V>
               <V cls="relative z-10 -mt-4 space-y-2 p-6">
-                <T display cls="text-lg font-bold leading-snug text-white">{ct.title}</T>
+                <T cls="text-lg font-bold leading-snug text-white">{ct.title}</T>
                 <T cls="text-xs leading-relaxed text-slate-400">{ct.description}</T>
               </V>
             </V>
