@@ -15,15 +15,15 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: 'Početna', tabBarIcon: ({ color, size }) => <Ionicons name="search" color={color} size={size} /> }}
+        options={{ title: 'Početna', tabBarIcon: ({ color, size }) => <Ionicons name="search" color={color as string} size={size} /> }}
       />
       <Tabs.Screen
         name="termini"
-        options={{ title: 'Moji termini', tabBarIcon: ({ color, size }) => <Ionicons name="calendar-outline" color={color} size={size} /> }}
+        options={{ title: 'Moji termini', tabBarIcon: ({ color, size }) => <Ionicons name="calendar-outline" color={color as string} size={size} /> }}
       />
       <Tabs.Screen
         name="profil"
-        options={{ title: 'Profil', tabBarIcon: ({ color, size }) => <Ionicons name="person-circle-outline" color={color} size={size} /> }}
+        options={{ title: 'Profil', tabBarIcon: ({ color, size }) => <Ionicons name="person-circle-outline" color={color as string} size={size} /> }}
       />
     </Tabs>
   );

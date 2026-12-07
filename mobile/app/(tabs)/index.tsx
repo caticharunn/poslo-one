@@ -108,7 +108,7 @@ export default function Home() {
           contentContainerStyle={s.content}
           keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={refreshing} tintColor={C.blue} onRefresh={() => { setRefreshing(true); load(); }} />}
-          ListEmptyComponent={!error ? <Text style={s.empty}>Nema firmi za ovu pretragu.</Text> : null}
+          ListEmptyComponent={!error ? <Text style={s.empty}>Nema firmi za ovu pretragu.</Text> : undefined}
           renderItem={({ item }) => (
             <Pressable style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]} onPress={() => router.push(`/firma/${item.slug}`)}>
               {item.logo_url ? (

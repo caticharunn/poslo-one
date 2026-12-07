@@ -103,7 +103,7 @@ export default function Termini() {
                 <Text style={s.btnText}>Pronađi firmu</Text>
               </Pressable>
             </View>
-          ) : null
+          ) : undefined
         }
         renderItem={({ item: { r, past } }) => {
           const st = status(r.status);
