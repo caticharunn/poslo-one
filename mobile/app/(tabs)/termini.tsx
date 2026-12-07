@@ -1,152 +1,206 @@
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useCallback, useState } from 'react';
+import { Image, Modal, Pressable, ScrollView } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router';
-import { cancelReservation, getMyReservations, logoOf, type MyReservation } from '../../src/api';
-import { prettyDate } from '../../src/booking';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Icon from '../../src/Icon';
+import { P, T, V } from '../../src/ui';
+import { useLang } from '../../src/lang';
 import { useAuth } from '../../src/auth';
-import { C } from '../../src/theme';
+import { cancelReservation, getCatalog, getMyReservations, logoOf, type CatalogBusiness, type MyReservation } from '../../src/api';
+import { statusText } from '../../src/shared/bookingText';
+import { statusKind } from '../../src/shared/reservationFlow';
+import { partnerInitials } from '../../src/shared/partnerLogos';
 
-function status(s: string) {
-  const k = String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'dj');
-  if (k.startsWith('potvrd') || k === 'confirmed') return { label: 'Potvrđeno', color: C.green, kind: 'confirmed' };
-  if (k.startsWith('zavrs') || k === 'completed') return { label: 'Završeno', color: C.mute, kind: 'completed' };
-  if (k.startsWith('dogovor')) return { label: 'Dogovor termina', color: C.amber, kind: 'rescheduling' };
-  return { label: 'Čeka potvrdu', color: C.amber, kind: 'pending' };
+// "Termini": prepisano iz app/termini/page.tsx (aktivni i prošli termini, otkazivanje, prijedlozi).
+const TEXT = {
+  bs: {
+    active: 'Aktivni', past: 'Prošli', noActive: 'Nemate aktivnih termina', noPast: 'Još nemate prošlih termina', find: 'Pronađi firmu',
+    cancel: 'Otkaži termin', again: 'Zakaži ponovo', loginTitle: 'Prijavite se da vidite svoje termine', login: 'Prijavi se',
+    sureTitle: 'Otkazati termin?', sureText: 'Firma dobija obavijest da ste otkazali.', yes: 'Da, otkaži', no: 'Ne',
+    cancelled: 'Termin je otkazan.', error: 'Nešto nije u redu. Pokušajte ponovo.', at: 'u', suggest: 'Možda te zanima', book: 'Zakaži →',
+  },
+  en: {
+    active: 'Active', past: 'Past', noActive: 'You have no active bookings', noPast: 'No past bookings yet', find: 'Find a business',
+    cancel: 'Cancel booking', again: 'Book again', loginTitle: 'Log in to see your bookings', login: 'Log in',
+    sureTitle: 'Cancel this booking?', sureText: 'The business will be notified.', yes: 'Yes, cancel', no: 'No',
+    cancelled: 'The booking is cancelled.', error: 'Something went wrong. Please try again.', at: 'at', suggest: 'You might like', book: 'Book →',
+  },
+};
+
+const sortKey = (v: string) => { const [d, t] = (v || '').split('T'); return `${d || ''}T${(t || '00:00').slice(0, 5)}`; };
+const nowKey = () => { const n = new Date(); const p = (x: number) => String(x).padStart(2, '0'); return `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}T${p(n.getHours())}:${p(n.getMinutes())}`; };
+const DAYS = { bs: ['ned', 'pon', 'uto', 'sri', 'čet', 'pet', 'sub'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
+const MONTHS = { bs: ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'], en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] };
+const dayLabel = (v: string, lang: 'bs' | 'en') => {
+  const [d] = (v || '').split('T');
+  const [y, m, dd] = d.split('-').map(Number);
+  const date = new Date(y, (m || 1) - 1, dd || 1, 12);
+  if (Number.isNaN(date.getTime())) return d;
+  return lang === 'en' ? `${DAYS.en[date.getDay()]}, ${dd} ${MONTHS.en[m - 1]}` : `${DAYS.bs[date.getDay()]}, ${dd}. ${MONTHS.bs[m - 1]}`;
+};
+const timeOf = (v: string) => ((v || '').split('T')[1] || '').slice(0, 5);
+const TONE: Record<string, [string, string]> = {
+  confirmed: ['bg-emerald-500/15', 'text-emerald-300'], pending: ['bg-amber-500/15', 'text-amber-300'],
+  rescheduling: ['bg-violet-500/15', 'text-violet-300'], completed: ['bg-white/10', 'text-slate-300'],
+};
+
+function Suggestions({ title, book }: { title: string; book: string }) {
+  const [list, setList] = useState<CatalogBusiness[]>([]);
+  useFocusEffect(useCallback(() => {
+    AsyncStorage.getItem('poslo_catalog').then((v) => { if (v) try { setList(JSON.parse(v).slice(0, 4)); } catch {} }).catch(() => {});
+    getCatalog().then((l) => setList(l.slice(0, 4))).catch(() => {});
+  }, []));
+  if (!list.length) return null;
+  return (
+    <V cls="mt-12 w-full">
+      <T cls="mb-3 text-sm font-bold text-slate-300">{title}</T>
+      <V cls="gap-3">
+        {list.map((b) => {
+          const src = logoOf(b.logo_url, b.slug);
+          return (
+            <P key={b.slug} onPress={() => router.push({ pathname: '/firma/[slug]', params: { slug: b.slug } })} cls="flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-gray-900/50 p-3">
+              {src ? <Image source={{ uri: src }} resizeMode="contain" style={{ width: 44, height: 44, borderRadius: 16 }} /> : (
+                <V cls="h-11 w-11 items-center justify-center rounded-2xl bg-white/[0.06]"><T cls="text-sm font-bold text-slate-200">{partnerInitials(b.name)}</T></V>
+              )}
+              <V cls="min-w-0 flex-1">
+                <T cls="text-sm font-bold text-white" numberOfLines={1}>{b.name}</T>
+                <T cls="text-xs text-slate-400" numberOfLines={1}>{b.city}</T>
+              </V>
+              <T cls="text-xs font-semibold text-blue-300">{book}</T>
+            </P>
+          );
+        })}
+      </V>
+    </V>
+  );
 }
-
-const isPast = (iso: string) => new Date(String(iso).slice(0, 19)).getTime() < Date.now();
 
 export default function Termini() {
+  const { lang } = useLang();
+  const t = TEXT[lang];
   const { user, ready } = useAuth();
-  const [rows, setRows] = useState<MyReservation[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState('');
+  const insets = useSafeAreaInsets();
+  const [tab, setTab] = useState<'active' | 'past'>('active');
+  const [items, setItems] = useState<MyReservation[] | null>(null);
+  const [confirm, setConfirm] = useState<MyReservation | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
 
-  const load = useCallback(async () => {
-    if (!user) {
-      setLoading(false);
-      return;
-    }
+  useFocusEffect(useCallback(() => {
+    if (!user) return;
+    const key = `termini:${user.id}`;
+    AsyncStorage.getItem(key).then((v) => { if (v) try { setItems((cur) => cur || JSON.parse(v)); } catch {} }).catch(() => {});
+    getMyReservations()
+      .then((rows) => { setItems(rows); AsyncStorage.setItem(key, JSON.stringify(rows)).catch(() => {}); })
+      .catch(() => setItems((cur) => cur || []));
+  }, [user]));
+
+  const doCancel = async (b: MyReservation) => {
+    setBusy(true); setNotice('');
     try {
-      setError('');
-      setRows(await getMyReservations());
-    } catch (e: any) {
-      setError(e?.message || 'Termini nisu učitani.');
+      await cancelReservation(b.id);
+      setItems((cur) => {
+        const next = (cur || []).filter((x) => x.id !== b.id);
+        if (user) AsyncStorage.setItem(`termini:${user.id}`, JSON.stringify(next)).catch(() => {});
+        return next;
+      });
+      setNotice(t.cancelled);
+    } catch (e) {
+      setNotice((e as Error)?.message || t.error);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      setBusy(false); setConfirm(null);
     }
-  }, [user]);
+  };
 
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load]),
+  const key = nowKey();
+  const all = items || [];
+  const active = all.filter((b) => sortKey(b.reservation_date) >= key && statusKind(b.status) !== 'completed').sort((a, b) => sortKey(a.reservation_date).localeCompare(sortKey(b.reservation_date)));
+  const past = all.filter((b) => !(sortKey(b.reservation_date) >= key && statusKind(b.status) !== 'completed')).sort((a, b) => sortKey(b.reservation_date).localeCompare(sortKey(a.reservation_date)));
+  const shown = tab === 'active' ? active : past;
+
+  const empty = (title: string, button: string, go: () => void, suggest?: boolean) => (
+    <V cls="mt-16 items-center">
+      <V cls="h-16 w-16 items-center justify-center rounded-3xl bg-blue-500/10"><Icon name="calendar" size={32} color="#93c5fd" /></V>
+      <T cls="mt-4 text-center font-semibold text-slate-300">{title}</T>
+      <P onPress={go} cls="mt-5 rounded-xl bg-blue-600 px-6 py-3"><T cls="text-sm font-bold text-white">{button}</T></P>
+      {suggest ? <Suggestions title={t.suggest} book={t.book} /> : null}
+    </V>
   );
-
-  const cancel = (r: MyReservation) =>
-    Alert.alert('Otkazati termin?', `${r.business_name}\n${r.service_name}\n${prettyDate(r.reservation_date)}`, [
-      { text: 'Ne', style: 'cancel' },
-      {
-        text: 'Otkaži termin',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await cancelReservation(r.id);
-            load();
-          } catch (e: any) {
-            Alert.alert('Nije otkazano', e?.message || 'Pokušajte ponovo.');
-          }
-        },
-      },
-    ]);
-
-  if (!ready) return <SafeAreaView style={s.screen} />;
-
-  if (!user) {
-    return (
-      <SafeAreaView style={[s.screen, s.center]}>
-        <Text style={s.title}>Moji termini</Text>
-        <Text style={s.mute}>Prijavite se da vidite i otkažete svoje termine.</Text>
-        <Pressable style={s.btn} onPress={() => router.push('/prijava')}>
-          <Text style={s.btnText}>Prijavi se</Text>
-        </Pressable>
-      </SafeAreaView>
-    );
-  }
-
-  const upcoming = rows.filter((r) => !isPast(r.reservation_date)).sort((a, b) => a.reservation_date.localeCompare(b.reservation_date));
-  const past = rows.filter((r) => isPast(r.reservation_date)).sort((a, b) => b.reservation_date.localeCompare(a.reservation_date));
-  const data = [...upcoming.map((r) => ({ r, past: false })), ...past.map((r) => ({ r, past: true }))];
 
   return (
-    <SafeAreaView style={s.screen} edges={[]}>
-      <FlatList
-        data={data}
-        keyExtractor={(x) => String(x.r.id)}
-        contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-        refreshControl={<RefreshControl refreshing={refreshing} tintColor={C.blue} onRefresh={() => { setRefreshing(true); load(); }} />}
-        ListHeaderComponent={
-          <View>
-            <Text style={s.title}>Moji termini</Text>
-            {error ? <Text style={{ color: C.red, marginBottom: 10 }}>{error}</Text> : null}
-            {loading ? <ActivityIndicator color={C.blue} style={{ marginTop: 30 }} /> : null}
-          </View>
-        }
-        ListEmptyComponent={
-          !loading ? (
-            <View style={{ alignItems: 'center', marginTop: 40, gap: 14 }}>
-              <Text style={s.mute}>Još nemate zakazanih termina.</Text>
-              <Pressable style={s.btn} onPress={() => router.navigate('/')}>
-                <Text style={s.btnText}>Pronađi firmu</Text>
-              </Pressable>
-            </View>
-          ) : undefined
-        }
-        renderItem={({ item: { r, past } }) => {
-          const st = status(r.status);
-          const canCancel = !past && st.kind !== 'completed';
-          return (
-            <Pressable style={[s.card, past && { opacity: 0.55 }]} onPress={() => r.business_slug && router.push(`/firma/${r.business_slug}`)}>
-              <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-                {logoOf(r.business_logo, r.business_slug) ? <Image source={{ uri: logoOf(r.business_logo, r.business_slug) }} style={s.logo} /> : <View style={s.logo} />}
-                <View style={{ flex: 1 }}>
-                  <Text style={s.biz} numberOfLines={1}>{r.business_name}</Text>
-                  <Text style={s.sub} numberOfLines={1}>{r.service_name}</Text>
-                </View>
-                <Text style={[s.badge, { color: st.color }]}>{past && st.kind !== 'completed' ? 'Prošlo' : st.label}</Text>
-              </View>
-              <View style={s.line} />
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={s.when}>{prettyDate(r.reservation_date)}</Text>
-                {canCancel ? (
-                  <Pressable onPress={() => cancel(r)} hitSlop={8}>
-                    <Text style={{ color: C.red, fontWeight: '600' }}>Otkaži</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            </Pressable>
-          );
-        }}
-      />
-    </SafeAreaView>
+    <V cls="flex-1 bg-[#030712]">
+      <V cls="flex flex-row border-b border-white/[0.07]">
+        {(['active', 'past'] as const).map((k) => (
+          <Pressable key={k} onPress={() => setTab(k)} style={{ flex: 1, alignItems: 'center', paddingVertical: 14 }}>
+            <V cls="flex flex-row items-center">
+              <T cls={`text-[15px] font-bold ${tab === k ? 'text-white' : 'text-slate-500'}`}>{k === 'active' ? t.active : t.past}</T>
+              {k === 'active' && active.length > 0 ? <V cls="ml-1.5 rounded-full bg-blue-600 px-2 py-0.5"><T cls="text-[11px] text-white">{active.length}</T></V> : null}
+            </V>
+            <V cls={`absolute bottom-0 left-6 right-6 h-[3px] rounded-full ${tab === k ? 'bg-blue-500' : ''}`} />
+          </Pressable>
+        ))}
+      </V>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+        {notice ? <V cls="mb-3 rounded-xl border border-white/10 bg-white/[0.04] p-3"><T cls="text-sm text-slate-200">{notice}</T></V> : null}
+        {!ready ? null : !user ? (
+          empty(t.loginTitle, t.login, () => router.push('/prijava'))
+        ) : items === null ? (
+          <V cls="space-y-3">{[0, 1, 2].map((i) => <V key={i} cls="h-28 rounded-3xl bg-white/[0.04]" />)}</V>
+        ) : shown.length === 0 ? (
+          empty(tab === 'active' ? t.noActive : t.noPast, t.find, () => router.navigate('/'), tab === 'active')
+        ) : (
+          <V cls="space-y-3">
+            {shown.map((b) => {
+              const kind = statusKind(b.status);
+              const tone = TONE[kind] || ['bg-white/10', 'text-slate-300'];
+              const logo = logoOf(b.business_logo, b.business_slug);
+              return (
+                <V key={b.id} cls="rounded-3xl border border-white/[0.07] bg-gray-900/60 p-4">
+                  <V cls="flex flex-row items-start gap-3">
+                    <V cls="h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white/[0.06]">
+                      {logo ? <Image source={{ uri: logo }} style={{ width: 48, height: 48 }} resizeMode="cover" /> : <Icon name="building" size={24} color="#93c5fd" />}
+                    </V>
+                    <V cls="min-w-0 flex-1">
+                      <T cls="text-xs font-bold uppercase tracking-wider text-blue-300" numberOfLines={1}>{b.business_name}</T>
+                      <T cls="mt-0.5 font-bold text-white">{b.service_name}</T>
+                      <V cls="mt-1 flex items-center gap-1.5">
+                        <Icon name="clock" size={16} color="#94a3b8" />
+                        <T cls="text-sm text-slate-300">{dayLabel(b.reservation_date, lang)} {timeOf(b.reservation_date) ? `${t.at} ${timeOf(b.reservation_date)}` : ''}</T>
+                      </V>
+                    </V>
+                    {b.status ? <V cls={`shrink-0 rounded-full px-2.5 py-1 ${tone[0]}`}><T cls={`text-[11px] font-semibold ${tone[1]}`}>{statusText(b.status, lang)}</T></V> : null}
+                  </V>
+                  <V cls="mt-3 flex flex-row gap-2">
+                    {tab === 'active' ? (
+                      <P onPress={() => setConfirm(b)} cls="min-h-10 flex-1 items-center justify-center rounded-xl border border-red-500/25"><T cls="text-sm font-semibold text-red-300">{t.cancel}</T></P>
+                    ) : b.business_slug ? (
+                      <P onPress={() => router.push({ pathname: '/firma/[slug]', params: { slug: b.business_slug } })} cls="min-h-10 flex-1 items-center justify-center rounded-xl bg-white/[0.06]"><T cls="text-sm font-semibold text-white">{t.again}</T></P>
+                    ) : null}
+                  </V>
+                </V>
+              );
+            })}
+          </V>
+        )}
+      </ScrollView>
+
+      <Modal visible={confirm !== null} transparent animationType="slide" onRequestClose={() => !busy && setConfirm(null)}>
+        <V cls="flex-1 justify-end">
+          <Pressable onPress={() => !busy && setConfirm(null)} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)' }} />
+          {confirm ? (
+            <V cls="w-full rounded-t-3xl border border-white/10 bg-gray-900 p-5" style={{ paddingBottom: Math.max(20, insets.bottom) }}>
+              <T display cls="text-lg font-bold text-white">{t.sureTitle}</T>
+              <T cls="mt-1 text-sm text-slate-400">{confirm.business_name} · {confirm.service_name} · {dayLabel(confirm.reservation_date, lang)} {timeOf(confirm.reservation_date)}</T>
+              <T cls="mt-2 text-sm text-slate-300">{t.sureText}</T>
+              <V cls="mt-4 flex flex-row gap-2">
+                <P disabled={busy} onPress={() => setConfirm(null)} cls="min-h-11 flex-1 items-center justify-center rounded-xl bg-white/10"><T cls="text-sm font-semibold text-white">{t.no}</T></P>
+                <P disabled={busy} onPress={() => doCancel(confirm)} cls={`min-h-11 flex-1 items-center justify-center rounded-xl bg-red-600 ${busy ? 'opacity-50' : ''}`}><T cls="text-sm font-bold text-white">{t.yes}</T></P>
+              </V>
+            </V>
+          ) : null}
+        </V>
+      </Modal>
+    </V>
   );
 }
-
-const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: C.bg },
-  center: { alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24 },
-  title: { color: C.text, fontSize: 26, fontWeight: '800', marginBottom: 14 },
-  mute: { color: C.sub, textAlign: 'center' },
-  btn: { backgroundColor: C.blue, borderRadius: 14, height: 48, paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center' },
-  btnText: { color: '#fff', fontWeight: '800' },
-  card: { backgroundColor: C.card, borderRadius: 16, padding: 14, marginBottom: 10 },
-  logo: { width: 42, height: 42, borderRadius: 10, backgroundColor: C.card2 },
-  biz: { color: C.text, fontWeight: '700', fontSize: 15 },
-  sub: { color: C.sub, fontSize: 13, marginTop: 2 },
-  badge: { fontSize: 12, fontWeight: '700' },
-  line: { height: 1, backgroundColor: C.line, marginVertical: 12 },
-  when: { color: C.text, fontWeight: '600' },
-});

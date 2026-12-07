@@ -208,6 +208,13 @@ const PATHS = {
   logout: <Path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H3" />,
   sidebar: <Path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4v16M15 10l-2 2 2 2" />,
   party: <Path d="M4 20l4.5-12L16 15.5zM14 4l.5 2M19 9l-2 .5M18 4l-2.5 2.5" />,
+  // Oko iz components/PasswordInput.tsx (prikaži lozinku).
+  eye: (
+    <>
+      <Path d="M2.5 12C3.5 9.5 7 5 12 5s8.5 4.5 9.5 7c-1 2.5-4.5 7-9.5 7s-8.5-4.5-9.5-7z" />
+      <Circle cx="12" cy="12" r="3" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof PATHS;
