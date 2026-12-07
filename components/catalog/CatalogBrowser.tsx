@@ -359,9 +359,9 @@ export default function CatalogBrowser({
           </div>
         )}
 
-        {/* Na mobitelu prvo firme (kao u aplikacijama), na računaru prvo djelatnosti. */}
+        {/* Prvo djelatnosti (svuda), pa firme. Dok se pretražuje ili filtrira, samo firme koje odgovaraju. */}
         <div className="mt-6 flex flex-col">
-          <div id="firme" className={`scroll-mt-28 ${filtering ? 'order-1' : 'order-1 lg:order-2 lg:mt-16'}`}>
+          <div id="firme" className={`scroll-mt-28 ${filtering ? 'order-1' : 'order-2 mt-12 lg:mt-16'}`}>
             <h2 className="mb-1 text-xl font-bold tracking-tight text-white sm:text-2xl">
               {t.firms}{selectedCity !== ALL ? t.inCity(selectedCity) : ''}
               <span className="ml-2 text-sm font-semibold text-slate-500">{t.results(results.length)}</span>
@@ -369,7 +369,7 @@ export default function CatalogBrowser({
             {results.length > 0 ? firmList(results) : <p className="mt-4 text-sm text-slate-400">{t.noResults}</p>}
           </div>
           {!filtering && (
-            <div className="order-2 mt-12 lg:order-1 lg:mt-0">
+            <div className="order-1">
               <h2 id="djelatnosti" className="mb-6 scroll-mt-28 text-xl font-bold tracking-tight text-white sm:text-2xl">{t.categories}</h2>
               {categoryCards}
             </div>
