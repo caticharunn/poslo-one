@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikona početnog ekrana (svijetla tema): logo na tamnom zaobljenom kvadratu, kao ikona aplikacije. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:gravity="center" android:width="104dp" android:height="104dp" android:drawable="@drawable/splash_square" />
+</layer-list>

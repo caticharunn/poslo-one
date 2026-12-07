@@ -53,14 +53,18 @@ public class MainActivity extends Activity {
     private static final int BG_LIGHT = Color.parseColor("#EEF3FF");
     private WebView web;
     private FrameLayout root;
+    // Početni ekran s ikonom ostaje dok stranica ne javi da je nacrtana (najviše 3 s).
+    private volatile boolean pageReady;
     private ValueCallback<Uri[]> fileCallback;
     private boolean offline;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        setTheme(R.style.App);
+        androidx.core.splashscreen.SplashScreen splash = androidx.core.splashscreen.SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
+        splash.setKeepOnScreenCondition(() -> !pageReady);
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> pageReady = true, 3000);
 
         // Pun ekran; sadržaj se odmiče od statusne i navigacijske trake.
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
@@ -157,12 +161,15 @@ public class MainActivity extends Activity {
         public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
             if (!req.isForMainFrame()) return;
             offline = true;
+            pageReady = true;
             view.loadDataWithBaseURL(null, OFFLINE_HTML, "text/html", "utf-8", null);
         }
 
         @Override
         public void onPageFinished(WebView view, String url) {
             if (url != null && url.startsWith("https://")) offline = false;
+            // Početni /app sam javlja kad je spreman (može odmah preusmjeriti); sve druge stranice su spremne ovdje.
+            if (url == null || !url.contains("poslo.one/app")) pageReady = true;
             CookieManager.getInstance().flush();
         }
     }
@@ -310,6 +317,12 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> applyTheme(light));
         }
 
+        /** Stranica je nacrtana: skloni početni ekran s ikonom. */
+        @JavascriptInterface
+        public void ready() {
+            pageReady = true;
+        }
+
         @JavascriptInterface
         public void refreshToken() {
             if (pushAllowed()) deliverToken();
@@ -325,6 +338,10 @@ public class MainActivity extends Activity {
         c.setAppearanceLightStatusBars(light);
         c.setAppearanceLightNavigationBars(light);
         getSharedPreferences("poslo", Context.MODE_PRIVATE).edit().putBoolean("light", light).apply();
+        // Android 13+: sljedeće otvaranje aplikacije odmah u boji izabrane teme.
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            try { getSplashScreen().setSplashScreenTheme(light ? R.style.SplashLight : R.style.Splash); } catch (Exception ignored) { }
+        }
     }
 
     @Override

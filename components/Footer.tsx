@@ -73,7 +73,7 @@ export default function Footer(_props: FooterProps) {
           {!isPricing && (
             <Link
               href="/cjenovnik"
-              className="py-2 transition-colors hover:text-white"
+              className="no-app py-2 transition-colors hover:text-white"
             >
               {t.pricing}
             </Link>
