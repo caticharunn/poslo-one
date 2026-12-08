@@ -18,6 +18,15 @@ function Themed({ th, children }: { cls: string; th: TwTheme | null; children: R
   return parent === th ? <>{children}</> : <ThemeCtx.Provider value={th}>{children}</ThemeCtx.Provider>;
 }
 
+// Svijetla tema: dugmad bg-blue-500/600 dobiju prelaz #2F5BFF → #6D4CFF, kao na webu (globals.css).
+function lightButton(cls: string, th: TwTheme | null) {
+  return !!th?.light && /(^|\s)bg-blue-(500|600)(\s|$)/.test(cls);
+}
+function ButtonFill({ box }: { box: Record<string, any> }) {
+  const r = { borderRadius: box.borderRadius, borderTopLeftRadius: box.borderTopLeftRadius, borderTopRightRadius: box.borderTopRightRadius, borderBottomLeftRadius: box.borderBottomLeftRadius, borderBottomRightRadius: box.borderBottomRightRadius };
+  return <LinearGradient pointerEvents="none" colors={['#2F5BFF', '#6D4CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, r]} />;
+}
+
 // Prelaz bojama prati temu (boje se mijenjaju isto kao u className).
 export function LG({ colors, ...rest }: LinearGradientProps) {
   const th = useContext(ThemeCtx);
@@ -54,7 +63,7 @@ export function V({ cls = '', style, children, ...rest }: ViewProps & { cls?: st
   const inner = Object.keys(text).length ? { ...parent, ...text, _root: parent._root && !text.color } : parent;
   return (
     <Inherit.Provider value={inner}>
-      <View style={[box, mapStyle(style, th)]} {...rest}><Themed cls={cls} th={th}>{children}</Themed></View>
+      <View style={[box, mapStyle(style, th)]} {...rest}>{lightButton(cls, th) ? <ButtonFill box={box} /> : null}<Themed cls={cls} th={th}>{children}</Themed></View>
     </Inherit.Provider>
   );
 }
@@ -89,6 +98,7 @@ export function P({ cls = '', style, children, pressedCls, ...rest }: PressableP
         style={({ pressed }) => [box, pressed ? (pressedCls ? split(tw(pressedCls, th)).box : { opacity: 0.75 }) : null, typeof style === 'function' ? style : mapStyle(style as any, th)]}
         {...rest}
       >
+        {lightButton(cls, th) ? <ButtonFill box={box} /> : null}
         <Themed cls={cls} th={th}>{children}</Themed>
       </Pressable>
     </Inherit.Provider>

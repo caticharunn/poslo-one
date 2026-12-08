@@ -8,6 +8,7 @@ import { useLang, useT } from './lang';
 import { useAuth } from './auth';
 import { supabase } from './supabase';
 import { SITE } from './theme';
+import { useMode } from './mode';
 
 // Zaglavlje, donja traka i meni "Više": prepisano iz components/app/AppChrome.tsx.
 
@@ -25,11 +26,14 @@ const TEXT = {
 };
 
 const LOGO = require('../assets/logo.png');
+// Svijetla tema: puni znak na tamnom zaobljenom kvadratu (ikona aplikacije), kao na webu.
+const LOGO_LIGHT = require('../assets/logo-light.png');
 
 export function AppHeader({ back = false }: { back?: boolean }) {
   const insets = useSafeAreaInsets();
   const t = useT(TEXT);
   const { lang, setLang } = useLang();
+  const { resolved } = useMode();
   return (
     <V cls="border-b border-white/[0.06] bg-[#030712]/95" style={{ paddingTop: insets.top }}>
       <V cls="flex h-14 items-center gap-2 px-3">
@@ -39,13 +43,13 @@ export function AppHeader({ back = false }: { back?: boolean }) {
               <Icon name="back" size={24} color="#ffffff" />
             </P>
             <V cls="flex items-center gap-2">
-              <Image source={LOGO} style={{ width: 26, height: 26 }} />
+              <Image source={resolved === 'light' ? LOGO_LIGHT : LOGO} style={{ width: 26, height: 26 }} />
               <T cls="text-[16px] font-extrabold tracking-tight text-white">POSLO ONE</T>
             </V>
           </>
         ) : (
           <V cls="flex items-center gap-2 pl-1">
-            <Image source={LOGO} style={{ width: 30, height: 30 }} />
+            <Image source={resolved === 'light' ? LOGO_LIGHT : LOGO} style={{ width: 30, height: 30 }} />
             <T cls="text-[17px] font-extrabold tracking-tight text-white">POSLO ONE</T>
           </V>
         )}
