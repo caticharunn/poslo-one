@@ -5,6 +5,13 @@
   "build": {
     "production": {
       "channel": "production"
+    },
+    "simulator": {
+      "channel": "simulator",
+      "distribution": "internal",
+      "ios": {
+        "simulator": true
+      }
     }
   }
 }
