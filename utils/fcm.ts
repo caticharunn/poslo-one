@@ -1,5 +1,8 @@
-// Prave (nativne) obavijesti za Android aplikaciju preko Firebase Cloud Messaging (HTTP v1).
-// Tajni ključ je u FIREBASE_SERVICE_ACCOUNT (cijeli JSON servisnog računa). Bez njega se ništa ne šalje.
+// Prave (nativne) obavijesti na telefon.
+// - Stara Android aplikacija: Firebase Cloud Messaging (HTTP v1). Tajni ključ je u FIREBASE_SERVICE_ACCOUNT;
+//   bez njega se na te tokene ništa ne šalje.
+// - Nova aplikacija (iOS i Android, Expo): tokeni "ExponentPushToken[...]" idu preko Expo push servisa,
+//   bez ikakvog ključa na našem serveru (Apple i Google ključevi stoje na expo.dev).
 import { createSign } from 'crypto';
 
 type ServiceAccount = { project_id: string; client_email: string; private_key: string };
@@ -21,6 +24,48 @@ function account(): ServiceAccount | null {
 
 export function isNativePushConfigured() {
   return account() !== null;
+}
+
+export const isExpoToken = (t: string) => /^Expo(nent)?PushToken\[[\w\-]+\]$/.test(t);
+
+const EXPO_SEND = 'https://exp.host/--/api/v2/push/send';
+
+/** Expo push: do 100 poruka po zahtjevu; tokeni ugašenih aplikacija se brišu. */
+async function sendExpo(admin: Store, tokens: string[], payload: NativePayload) {
+  let sent = 0;
+  let failed = 0;
+  for (let i = 0; i < tokens.length; i += 100) {
+    const batch = tokens.slice(i, i + 100);
+    try {
+      const res = await fetch(EXPO_SEND, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify(batch.map((to) => ({
+          to,
+          title: payload.title,
+          body: payload.body,
+          data: { url: payload.url || 'https://poslo.one/' },
+          sound: 'default',
+          priority: 'high',
+          channelId: 'poslo',
+        }))),
+      });
+      const json = await res.json().catch(() => null);
+      const tickets: { status?: string; details?: { error?: string } }[] = Array.isArray(json?.data) ? json.data : [];
+      if (!res.ok || tickets.length !== batch.length) { failed += batch.length; continue; }
+      const dead: string[] = [];
+      tickets.forEach((t, k) => {
+        if (t.status === 'ok') { sent++; return; }
+        failed++;
+        if (t.details?.error === 'DeviceNotRegistered') dead.push(batch[k]);
+      });
+      if (dead.length) await admin.from('native_push_tokens').delete().in('token', dead);
+    } catch (error) {
+      failed += batch.length;
+      console.error('expo push: slanje nije uspjelo:', error);
+    }
+  }
+  return { sent, failed };
 }
 
 const b64 = (v: string | Buffer) => Buffer.from(v).toString('base64url');
@@ -54,13 +99,20 @@ async function accessToken(a: ServiceAccount) {
 export async function sendNativeToUsers(admin: Store, userIds: string[], payload: NativePayload) {
   const a = account();
   const ids = Array.from(new Set(userIds.filter(Boolean)));
-  if (!a || !ids.length) return { sent: 0, failed: 0 };
+  if (!ids.length) return { sent: 0, failed: 0 };
   let sent = 0;
   let failed = 0;
   try {
     const { data } = await admin.from('native_push_tokens').select('token').in('user_id', ids);
-    const tokens: string[] = (data || []).map((r: { token: string }) => r.token);
-    if (!tokens.length) return { sent, failed };
+    const all: string[] = Array.from(new Set((data || []).map((r: { token: string }) => r.token)));
+    const expo = all.filter(isExpoToken);
+    if (expo.length) {
+      const r = await sendExpo(admin, expo, payload);
+      sent += r.sent;
+      failed += r.failed;
+    }
+    const tokens = all.filter((t) => !isExpoToken(t));
+    if (!a || !tokens.length) return { sent, failed };
     const bearer = await accessToken(a);
     await Promise.all(tokens.map(async (token) => {
       const res = await fetch(`https://fcm.googleapis.com/v1/projects/${a.project_id}/messages:send`, {
@@ -89,7 +141,7 @@ export async function sendNativeToUsers(admin: Store, userIds: string[], payload
 
 /** Vlasnici (profili) jedne firme. */
 export async function sendNativeToBusiness(admin: Store, businessId: string, payload: NativePayload) {
-  if (!isNativePushConfigured() || !businessId) return { sent: 0, failed: 0 };
+  if (!businessId) return { sent: 0, failed: 0 };
   const { data } = await admin.from('profiles').select('id').eq('business_id', businessId);
   return sendNativeToUsers(admin, (data || []).map((r: { id: string }) => r.id), payload);
 }
