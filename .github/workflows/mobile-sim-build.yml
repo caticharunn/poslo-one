@@ -1,0 +1,44 @@
+name: Aplikacija za iPhone simulator
+
+# Ručno pokretanje: Expo napravi pravu iPhone verziju za simulator na Macu (bez Apple naloga).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Paketi
+        run: |
+          set -o pipefail
+          run() { "$@" 2>&1 | tee -a ../expo.log; }
+          run npm install --no-audit --no-fund expo@latest
+          run npx expo install react react-native react-dom react-native-web expo-router expo-status-bar expo-constants expo-linking \
+            expo-splash-screen expo-updates expo-font @expo/vector-icons react-native-safe-area-context react-native-screens \
+            @react-native-async-storage/async-storage react-native-url-polyfill @supabase/supabase-js \
+            react-native-svg expo-linear-gradient expo-location expo-image-picker expo-image-manipulator expo-web-browser expo-video expo-clipboard expo-print expo-sharing qrcode-generator @expo-google-fonts/manrope @expo-google-fonts/bricolage-grotesque
+          run npx expo install typescript @types/react -- --save-dev
+          echo "SDK=$(node -p "require('expo/package.json').version.split('.')[0]")" >> "$GITHUB_ENV"
+
+      - name: Gradnja na Expo serverima
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          # Šalje se ova mapa (s paketima upisanim gore), bez node_modules.
+          EAS_NO_VCS: '1'
+        run: |
+          set -o pipefail
+          node -e "const f='app.json',j=require('./'+f);j.expo.runtimeVersion='simulator-1';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          npx eas-cli@latest build --platform ios --profile simulator --non-interactive --no-wait --json 2>&1 | tee ../build.log
