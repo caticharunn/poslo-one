@@ -40,9 +40,8 @@ function Shell() {
   };
   const horizontal = (g: { dx: number; dy: number }) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.3;
   const openPan = useMemo(() => PanResponder.create({
-    // Rub ekrana uvijek otvara meni; dalje od ruba (do 45% širine) samo ako unutrašnji sadržaj ne lista ustranu.
-    onMoveShouldSetPanResponderCapture: (_, g) => !menuRef.current && g.x0 < 24 && g.dx > 0 && horizontal(g),
-    onMoveShouldSetPanResponder: (_, g) => !menuRef.current && g.x0 < screenW * 0.45 && g.dx > 0 && horizontal(g),
+    // Meni se otvara samo povlačenjem od samog lijevog ruba, da listanje kolona i tabova (npr. u Terminima) radi normalno.
+    onMoveShouldSetPanResponderCapture: (_, g) => !menuRef.current && g.x0 < 20 && g.dx > 0 && horizontal(g),
     onPanResponderMove: (_, g) => drag.setValue(Math.max(0, Math.min(drawerW, g.dx))),
     onPanResponderRelease: (_, g) => settle(g.dx > drawerW * 0.35 || g.vx > 0.5),
     onPanResponderTerminate: () => settle(false),
