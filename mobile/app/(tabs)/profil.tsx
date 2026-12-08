@@ -10,6 +10,7 @@ import { Input, P, T, V, LG, useC } from '../../src/ui';
 import { useLang, useT } from '../../src/lang';
 import { useAuth } from '../../src/auth';
 import { supabase } from '../../src/supabase';
+import { signOutEverywhere } from '../../src/push';
 import { SITE } from '../../src/theme';
 import AuthForm from '../../src/AuthForm';
 import { authErrorText } from '../../src/shared/authErrors';
@@ -171,7 +172,7 @@ export default function Profil() {
       const res = await fetch(`${SITE}/api/nalog/profil`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
       const json = await res.json();
       if (!json.success) throw new Error(json.error || t.failed);
-      await supabase.auth.signOut();
+      await signOutEverywhere();
       setConfirmDelete(false);
       router.navigate('/');
     } catch (err) {
@@ -183,7 +184,7 @@ export default function Profil() {
   };
   const logout = async () => {
     setBusy('logout');
-    await supabase.auth.signOut();
+    await signOutEverywhere();
     setBusy('');
     router.navigate('/');
   };

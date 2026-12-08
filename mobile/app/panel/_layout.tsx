@@ -12,6 +12,7 @@ import { BOTTOM_BY_MODE, MAIN_BY_MODE, SECTIONS, appRoute, type NavItem } from '
 import { panelModeOf } from '../../src/shared/panelMode';
 import { categoryOf } from '../../src/shared/catalog';
 import { supabase } from '../../src/supabase';
+import { signOutEverywhere } from '../../src/push';
 import AuthForm from '../../src/AuthForm';
 import NotificationBell from '../../src/panel/NotificationBell';
 import { PanelTheme, useAccent } from '../../src/panel/theme';
@@ -206,7 +207,7 @@ function Shell() {
                   <T cls="text-[13px] font-semibold text-white" numberOfLines={1}>{ownerName && !ownerName.includes('@') ? ownerName : business.name}</T>
                   <T cls="text-[11px] text-slate-500" numberOfLines={1}>{user?.email || business.owner_email}</T>
                 </V>
-                <P onPress={async () => { setMenu(false); await supabase.auth.signOut(); router.replace('/'); }} accessibilityLabel="Odjavi se" cls="rounded-lg p-1.5"><Icon name="logout" size={18} color="#f87171" /></P>
+                <P onPress={async () => { setMenu(false); await signOutEverywhere(); router.replace('/'); }} accessibilityLabel="Odjavi se" cls="rounded-lg p-1.5"><Icon name="logout" size={18} color="#f87171" /></P>
               </V>
             </V>
           </V>

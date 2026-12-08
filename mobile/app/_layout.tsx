@@ -14,6 +14,7 @@ import { MoreProvider } from '../src/chrome';
 import { ModeProvider, THEME_BG, useMode } from '../src/mode';
 import { router, usePathname } from 'expo-router';
 import { supabase } from '../src/supabase';
+import { listenForTaps, registerPush, wantsNotify } from '../src/push';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -52,8 +53,18 @@ function Root() {
     if (first.current !== '/') return;
     (async () => {
       const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }) as any);
-      if (!data?.session) setTimeout(() => router.replace('/start'), 0);
+      // Prijavljen korisnik ide na start samo jednom, da ga se pita za obavijesti (kao na webu).
+      if (!data?.session || (await wantsNotify())) setTimeout(() => router.replace('/start'), 0);
     })();
+  }, []);
+  // Obavijesti: tap otvara pravi ekran; poslije prijave telefon se veže za nalog (ako je dozvoljeno).
+  useEffect(() => {
+    const stop = listenForTaps();
+    registerPush().catch(() => {});
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_IN') registerPush().catch(() => {});
+    });
+    return () => { stop(); sub.subscription.unsubscribe(); };
   }, []);
   return (
     <>

@@ -30,6 +30,12 @@
           "resizeMode": "contain",
           "backgroundColor": "#030712"
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#2563eb"
+        }
       ]
     ],
     "updates": {
