@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Linking, Modal, ScrollView, View, useWindowDimensions } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import Icon from '../../src/Icon';
-import { Input, P, T, V } from '../../src/ui';
+import { Input, P, T, V, LG, useC } from '../../src/ui';
 import { AppHeader } from '../../src/chrome';
 import { useLang } from '../../src/lang';
 import { useAuth } from '../../src/auth';
@@ -57,6 +56,7 @@ function Step({ n, title }: { n: number; title: string }) {
 }
 
 export default function Firma() {
+  const col = useC();
   const { slug: rawSlug } = useLocalSearchParams<{ slug: string }>();
   const slug = String(rawSlug || '');
   const { lang } = useLang();
@@ -214,7 +214,7 @@ export default function Firma() {
 
   if (!loaded) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#030712' }}>
+      <View style={{ flex: 1, backgroundColor: col('#030712') }}>
         <AppHeader back />
         <V cls="space-y-10 px-4 pt-6">
           <V cls="h-56 rounded-3xl border border-white/10 bg-[#0b0f19]" />
@@ -225,7 +225,7 @@ export default function Firma() {
   }
   if (!biz) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#030712' }}>
+      <View style={{ flex: 1, backgroundColor: col('#030712') }}>
         <AppHeader back />
         <V cls="flex-1 items-center justify-center p-6"><T cls="text-center text-sm text-gray-400">{t.serverError}</T></V>
       </View>
@@ -241,7 +241,7 @@ export default function Firma() {
   while (cells.length % 7) cells.push(null);
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#030712' }}>
+    <View style={{ flex: 1, backgroundColor: col('#030712') }}>
       <AppHeader back />
       <ScrollView ref={scrollRef} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
         <V cls="space-y-10">
@@ -260,7 +260,7 @@ export default function Firma() {
 
           {/* Kartica firme */}
           <V cls="overflow-hidden rounded-3xl border border-white/10">
-            <LinearGradient colors={['#0e172a', '#0b0f19']} style={{ padding: 24 }}>
+            <LG colors={['#0e172a', '#0b0f19']} style={{ padding: 24 }}>
               {biz.cover_url ? (
                 <Image source={{ uri: biz.cover_url }} onError={() => setBiz({ ...biz, cover_url: '' })} style={{ marginHorizontal: -24, marginTop: -24, marginBottom: 20, height: 200 }} resizeMode="cover" />
               ) : null}
@@ -298,7 +298,7 @@ export default function Firma() {
                   ) : null}
                 </V>
               </V>
-            </LinearGradient>
+            </LG>
           </V>
 
           {/* 1. Paketi */}
@@ -312,7 +312,7 @@ export default function Firma() {
                 const on = selected?.id === pkg.id;
                 return (
                   <P key={pkg.id} onPress={() => pickPackage(pkg)} pressedCls="opacity-90" cls={`overflow-hidden rounded-3xl border ${on ? 'border-blue-500' : 'border-white/10'}`}>
-                    <LinearGradient colors={on ? ['rgba(30,58,138,0.2)', '#0b0f19'] : ['#0b0f19', '#0b0f19']} style={{ padding: 24 }}>
+                    <LG colors={on ? ['rgba(30,58,138,0.2)', '#0b0f19'] : ['#0b0f19', '#0b0f19']} style={{ padding: 24 }}>
                       <Photos photos={pkg.photos} width={cardW} />
                       <V cls="mb-3 flex flex-row items-start justify-between gap-3">
                         <V cls="flex-1">
@@ -349,7 +349,7 @@ export default function Firma() {
                           {on ? <T cls="text-xs font-bold text-white">✓</T> : null}
                         </V>
                       </V>
-                    </LinearGradient>
+                    </LG>
                   </P>
                 );
               })}
@@ -454,7 +454,7 @@ export default function Firma() {
                 <V cls="space-y-4">
                   <Step n={3} title={t.reviewTitle} />
                   <V cls="overflow-hidden rounded-3xl border border-blue-500/25">
-                    <LinearGradient colors={['rgba(30,58,138,0.25)', '#0b0f19', '#0b0f19']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 24, gap: 24 }}>
+                    <LG colors={['rgba(30,58,138,0.25)', '#0b0f19', '#0b0f19']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 24, gap: 24 }}>
                       <V>
                         <T cls="mb-1 text-xs font-bold uppercase tracking-widest text-blue-400">{t.summary}</T>
                         <T cls="text-base font-extrabold text-white">
@@ -508,12 +508,12 @@ export default function Firma() {
                         const off = sending || !selected || !resDate || (isStay ? !checkOut : !resTime);
                         return (
                           <P onPress={submit} disabled={off} cls={`w-full flex-row items-center justify-center gap-2 rounded-2xl bg-blue-600 px-8 py-4 ${off ? 'opacity-40' : ''}`}>
-                            {sending ? <ActivityIndicator color="#fff" /> : null}
+                            {sending ? <ActivityIndicator color={col('#fff')} /> : null}
                             <T cls="text-sm font-extrabold uppercase tracking-wider text-white">{sending ? t.saving : !account ? t.loginToConfirm : isStay ? t.confirmStay : t.confirmBooking}</T>
                           </P>
                         );
                       })()}
-                    </LinearGradient>
+                    </LG>
                   </V>
                 </V>
               </V>

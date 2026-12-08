@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, ScrollView } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Img, P, T, V } from '../ui';
+import { Img, P, T, V, LG } from '../ui';
 import { dashFetch } from './business';
 import { pickImages } from './image';
 
@@ -65,10 +64,10 @@ export default function ServicePhotos({ serviceId, photos, max, onChange }: { se
           <V key={p.name} cls="h-20 w-20 overflow-hidden rounded-lg border border-white/10 bg-gray-950">
             <Img uri={p.url} cls="h-full w-full" />
             {i === 0 ? <V cls="absolute left-1 top-1 rounded bg-blue-500 px-1.5"><T cls="text-[9px] font-bold text-white">Prva</T></V> : null}
-            <LinearGradient colors={['transparent', 'rgba(0,0,0,0.85)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', justifyContent: 'space-between', padding: 4 }}>
+            <LG colors={['transparent', 'rgba(0,0,0,0.85)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', justifyContent: 'space-between', padding: 4 }}>
               {i > 0 ? <P disabled={!!busy} onPress={() => act(p, 'first')} accessibilityLabel={`Postavi sliku ${i + 1} kao prvu`} cls="rounded bg-white/20 px-1.5 py-1"><T cls="text-[10px] font-semibold text-white">↑ Prva</T></P> : <V />}
               <P disabled={!!busy} onPress={() => act(p, 'delete')} accessibilityLabel={`Obriši sliku ${i + 1}`} cls="rounded bg-red-500/90 px-1.5 py-1"><T cls="text-[10px] font-bold text-white">✕</T></P>
-            </LinearGradient>
+            </LG>
           </V>
         ))}
         <P disabled={off} onPress={add} cls={`h-20 w-20 items-center justify-center gap-1 rounded-lg border border-dashed border-white/20 ${off ? 'opacity-50' : ''}`}>

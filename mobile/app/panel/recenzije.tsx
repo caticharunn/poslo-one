@@ -8,7 +8,7 @@ import { dashFetch, useBusiness } from '../../src/panel/business';
 // Recenzije: prepisano iz app/dashboard/recenzije/page.tsx.
 
 type Review = { id: string; author_name: string; rating: number; comment: string | null; owner_reply: string | null; status: 'visible' | 'reported' | 'hidden'; report_reason: string | null; created_at: string };
-const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.07] bg-gray-900/70 p-[22px]';
+const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
 const fmt = (iso: string) => { const d = new Date(iso); return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}.`; };
 
 function Stars({ value }: { value: number }) {

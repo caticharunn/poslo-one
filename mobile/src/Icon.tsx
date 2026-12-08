@@ -1,6 +1,8 @@
 // Ikone iste kao na poslo.one (components/Icon.tsx), prenesene u react-native-svg. Ne mijenjati ručno:
 // ako se ikona promijeni na webu, prenijeti istu putanju ovdje.
-import React from 'react';
+import React, { useContext } from 'react';
+import { ThemeCtx } from './ui';
+import { mapColor } from './tw';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 const PATHS = {
@@ -220,8 +222,9 @@ const PATHS = {
 export type IconName = keyof typeof PATHS;
 
 export default function Icon({ name, size = 20, color = '#fff', strokeWidth = 1.8, fill = 'none' }: { name: IconName; size?: number; color?: string; strokeWidth?: number; fill?: string }) {
+  const th = useContext(ThemeCtx);
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill={mapColor(fill, th)} stroke={mapColor(color, th)} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
       {PATHS[name]}
     </Svg>
   );

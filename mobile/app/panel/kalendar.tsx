@@ -48,7 +48,7 @@ export default function StayCalendarPage() {
         <T cls="mt-1 text-sm text-slate-400">Koje noći su zauzete u svakoj smještajnoj jedinici. Klik na gosta pokaže detalje.</T>
       </V>
       {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-3"><T cls="text-sm text-red-200">{error}</T></V> : null}
-      <V cls="min-w-0 rounded-[14px] border border-white/[0.07] bg-gray-900/70 p-[22px]">
+      <V cls="min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4">
         <V cls="mb-4 flex flex-row flex-wrap items-center justify-between gap-3">
           <T cls="text-base font-semibold text-white">{pretty(start)} – {pretty(addDays(start, days - 1))}</T>
           <V cls="flex flex-row gap-2">

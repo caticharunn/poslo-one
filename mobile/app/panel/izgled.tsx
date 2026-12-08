@@ -1,7 +1,7 @@
 import React from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import Icon from '../../src/Icon';
-import { P, T, V } from '../../src/ui';
+import { P, T, V, ThemeCtx } from '../../src/ui';
 import { usePref } from '../../src/panel/prefs';
 import { ACCENTS } from '../../src/panel/theme';
 
@@ -13,7 +13,7 @@ const SURFACES: { value: Surface; label: string; text: string; bg: string; card:
   { value: 'midnight', label: 'Ponoćna', text: 'Tamnoplava, kao POSLO ONE', bg: '#04060c', card: '#0a0e18' },
   { value: 'graphite', label: 'Grafit', text: 'Neutralna, skoro crna', bg: '#09090b', card: '#131316' },
 ];
-const PANEL = 'rounded-[14px] border border-white/[0.07] bg-gray-900/70 p-[22px]';
+const PANEL = 'rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
 
 export default function AppearancePage() {
   const [raw, setRaw] = usePref('poslo-theme');
@@ -38,16 +38,16 @@ export default function AppearancePage() {
             const selected = theme.accent.toLowerCase() === accent.hex.toLowerCase();
             return (
               <P key={accent.hex} onPress={() => update({ accent: accent.hex })} accessibilityLabel={accent.name} cls="w-1/4 items-center gap-2">
-                <V cls={`h-14 w-14 items-center justify-center rounded-2xl ${selected ? 'border-2 border-white' : ''}`} style={{ backgroundColor: accent.hex }}>
-                  {selected ? <Icon name="check" size={20} color="#fff" /> : null}
-                </V>
+                <View style={{ height: 56, width: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: accent.hex, borderWidth: selected ? 2 : 0, borderColor: '#ffffff' }}>
+                  {selected ? <ThemeCtx.Provider value={null}><Icon name="check" size={20} color="#fff" /></ThemeCtx.Provider> : null}
+                </View>
                 <T cls={`text-[11px] ${selected ? 'font-semibold text-white' : 'text-slate-400'}`}>{accent.name}</T>
               </P>
             );
           })}
           {!current ? (
             <V cls="w-1/4 items-center gap-2">
-              <V cls="h-14 w-14 rounded-2xl border-2 border-white" style={{ backgroundColor: theme.accent }} />
+              <View style={{ height: 56, width: 56, borderRadius: 16, borderWidth: 2, borderColor: '#ffffff', backgroundColor: theme.accent }} />
               <T cls="text-[11px] text-slate-400">Vlastita</T>
             </V>
           ) : null}

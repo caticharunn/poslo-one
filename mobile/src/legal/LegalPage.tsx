@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
-import { P, T, V } from '../ui';
+import { P, T, V, useC } from '../ui';
 import { AppHeader } from '../chrome';
 import { useLang } from '../lang';
 
@@ -11,6 +11,7 @@ export type LegalSection = { title: string; body: React.ReactNode };
 export default function LegalPage({ title, updated, intro, sections, englishTitle, englishSections }: {
   title: string; updated: string; intro: React.ReactNode; sections: LegalSection[]; englishTitle: string; englishSections: LegalSection[];
 }) {
+  const col = useC();
   const { lang } = useLang();
   const en = lang === 'en';
   const bosnian = (
@@ -42,7 +43,7 @@ export default function LegalPage({ title, updated, intro, sections, englishTitl
     </V>
   );
   return (
-    <View style={{ flex: 1, backgroundColor: '#030712' }}>
+    <View style={{ flex: 1, backgroundColor: col('#030712') }}>
       <AppHeader back />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 32, paddingBottom: 60 }}>
         {en ? (

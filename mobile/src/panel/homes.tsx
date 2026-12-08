@@ -1,9 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Linking, ScrollView } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import Icon from '../Icon';
-import { P, T, V } from '../ui';
+import { P, T, V, LG } from '../ui';
 import { hexA } from '../tw';
 import { dashFetch, useBusiness } from './business';
 import { usePref } from './prefs';
@@ -18,37 +17,33 @@ import { CHECK_OUT_TIME, checkInTime } from '../shared/stay';
 // prepisano iz app/dashboard/_components/JobsHome.tsx, StayHome.tsx i OccupancyGrid.tsx.
 
 const km = (n: number) => `${n.toLocaleString('bs-BA', { maximumFractionDigits: 2 })} KM`;
-const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.07] bg-gray-900/70 p-[22px]';
+const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
 const greeting = () => { const h = new Date().getHours(); return h < 11 ? 'Dobro jutro' : h < 18 ? 'Dobar dan' : 'Dobro veče'; };
 
 function Hero({ title, sub, action, stats, loading }: { title: string; sub: string; action: React.ReactNode; stats: { label: string; value: string; hint: string; tone?: string }[]; loading: boolean }) {
-  const A = useAccent();
+  // Verzija 2: pozdrav bez kartice, ispod mirne kartice s brojevima.
   return (
-    <V cls="overflow-hidden rounded-[14px] border border-blue-500/20">
-      <LinearGradient colors={[hexA(A.b500, 0.24), A.g900]} start={{ x: 0, y: 0 }} end={{ x: 0.62, y: 0.62 }} style={{ padding: 22 }}>
-        <V cls="gap-4">
-          <V>
-            <T display cls="text-3xl font-bold tracking-tight text-white">{title}</T>
-            <T cls="mt-1 text-sm text-slate-400">{sub}</T>
+    <V cls="gap-3">
+      <V cls="px-0.5 pt-1">
+        <T display cls="text-2xl font-bold tracking-tight text-white">{title}</T>
+        <T cls="text-sm text-slate-400" numberOfLines={1}>{sub}</T>
+      </V>
+      {action}
+      <V cls="flex flex-row flex-wrap justify-between gap-y-3">
+        {stats.map((s) => (
+          <V key={s.label} cls="w-[48.5%] rounded-[14px] border border-white/[0.06] bg-gray-900 p-4">
+            <T cls="text-xs text-slate-500">{s.label}</T>
+            <T cls={`mt-0.5 text-xl font-bold ${s.tone || 'text-white'}`} numberOfLines={1} adjustsFontSizeToFit>{loading ? '–' : s.value}</T>
+            <T cls="mt-0.5 text-[11px] text-slate-400" numberOfLines={1}>{loading ? '' : s.hint}</T>
           </V>
-          {action}
-        </V>
-        <V cls="mt-6 flex flex-row flex-wrap justify-between gap-y-3">
-          {stats.map((s) => (
-            <V key={s.label} cls="w-[48.5%] rounded-2xl bg-white/[0.05] p-4">
-              <T cls="text-xs text-slate-400">{s.label}</T>
-              <T cls={`mt-1 text-2xl font-bold ${s.tone || 'text-white'}`} numberOfLines={1} adjustsFontSizeToFit>{loading ? '–' : s.value}</T>
-              <T cls="mt-0.5 text-[11px] text-slate-400" numberOfLines={1}>{loading ? '' : s.hint}</T>
-            </V>
-          ))}
-        </V>
-      </LinearGradient>
+        ))}
+      </V>
     </V>
   );
 }
 function HeroButton({ icon, label, href }: { icon: 'briefcase' | 'calendar'; label: string; href: string }) {
   return (
-    <P onPress={() => router.replace(href as any)} cls="min-h-11 flex-row items-center gap-2 self-start rounded-[11px] bg-blue-500 px-5">
+    <P onPress={() => router.replace(href as any)} cls="min-h-11 flex-row items-center justify-center gap-2 rounded-[10px] bg-blue-500 px-5">
       <Icon name={icon} size={16} color="#fff" /><T cls="text-sm font-semibold text-white">{label}</T>
     </P>
   );
@@ -109,7 +104,7 @@ export function JobsHome() {
     { label: 'Zarada ovaj mjesec', value: km(sum.monthRevenue), hint: `dobit ${km(sum.monthProfit)}` },
   ];
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }}>
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 12 }}>
       {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-4"><T cls="text-sm text-red-200">{error}</T></V> : null}
       <Hero title={first ? `${greeting()}, ${first}` : greeting()} sub={`${business.name}${business.city ? ` · ${business.city}` : ''}`} loading={loading} stats={stats}
         action={<HeroButton icon="briefcase" label="Otvori poslove" href="/panel/inquiries" />} />
@@ -262,7 +257,7 @@ export function StayHome() {
     ...s.arrivalsTomorrow.map((r) => ({ r, tag: 'Sutra', tone: 'bg-blue-500/15', text: 'text-blue-300' })),
   ];
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }}>
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 12 }}>
       {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-4"><T cls="text-sm text-red-200">{error}</T></V> : null}
       <Hero title={first ? `${greeting()}, ${first}` : greeting()} sub={`${business.name}${business.city ? ` · ${business.city}` : ''}`} loading={loading} stats={stats}
         action={<HeroButton icon="calendar" label="Kalendar zauzetosti" href="/panel/kalendar" />} />

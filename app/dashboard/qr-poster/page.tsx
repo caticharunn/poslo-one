@@ -138,12 +138,9 @@ export default function QrPosterPage() {
             <div className="w-full">
               {logo && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={logo} alt="" className="mx-auto mb-[5%] h-[clamp(48px,13vw,84px)] w-auto max-w-[70%] object-contain" />
+                <img src={logo} alt="" className="mx-auto mb-[5%] h-[clamp(48px,13vw,84px)] w-auto max-w-[70%] rounded-[clamp(9px,2.3vw,15px)] object-contain" style={{ boxShadow: dark ? '0 0 0 1px rgba(255,255,255,0.18)' : '0 0 0 1px rgba(11,15,26,0.12)' }} />
               )}
-              <p className="text-[clamp(9px,2.2vw,12px)] font-bold uppercase tracking-[0.3em]" style={{ color: dark ? '#a9bcff' : '#2563eb' }}>
-                {categoryLabel(business.category) || 'Online rezervacije'}
-              </p>
-              <p className="mt-[4%] break-words font-display text-[clamp(26px,7vw,44px)] font-bold leading-[1.02] tracking-tight">
+              <p className="break-words font-display text-[clamp(26px,7vw,44px)] font-bold leading-[1.02] tracking-tight">
                 {business.name || 'Vaša firma'}
               </p>
               {business.city && (

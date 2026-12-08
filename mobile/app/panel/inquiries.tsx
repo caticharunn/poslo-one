@@ -8,7 +8,7 @@ import { useAccent } from '../../src/panel/theme';
 
 // Upiti: prepisano iz app/dashboard/inquiries/page.tsx.
 
-const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.07] bg-gray-900/70 p-[22px]';
+const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
 
 export default function Inquiries() {
   const A = useAccent();

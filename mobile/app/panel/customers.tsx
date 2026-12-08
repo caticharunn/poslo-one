@@ -143,7 +143,7 @@ export default function Customers() {
           { label: 'Vraćaju se (2+ rezervacije)', value: loading ? '...' : `${returning}${customers.length ? ` (${Math.round((returning / customers.length) * 100)}%)` : ''}` },
           { label: 'Najbolji klijent', value: loading ? '...' : best && best.totalSpent > 0 ? `${best.name} · ${money(best.totalSpent)}` : '-' },
         ].map((c) => (
-          <V key={c.label} cls="rounded-[14px] border border-white/[0.07] bg-gray-900/70 p-4">
+          <V key={c.label} cls="rounded-[14px] border border-white/[0.06] bg-gray-900 p-4">
             <T cls="text-xs text-slate-400">{c.label}</T>
             <T cls="mt-1 text-xl font-bold text-white" numberOfLines={1}>{c.value}</T>
           </V>
@@ -159,7 +159,7 @@ export default function Customers() {
         ))}
       </V>
 
-      <V cls="rounded-[14px] border border-white/[0.07] bg-gray-900/70">
+      <V cls="rounded-[14px] border border-white/[0.06] bg-gray-900">
         {loading ? <V cls="gap-3 p-4">{[0, 1, 2, 3].map((i) => <V key={i} cls="h-16 rounded-lg bg-white/5" />)}</V> : visibleCustomers.length === 0 ? (
           <T cls="px-4 py-14 text-center text-sm text-slate-500">{search ? 'Nema rezultata pretrage.' : 'Još nema evidentiranih klijenata. Pojavit će se čim prva rezervacija stigne.'}</T>
         ) : visibleCustomers.map((c, i) => (

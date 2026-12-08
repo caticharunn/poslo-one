@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, RefreshControl, ScrollView } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import Icon from '../../src/Icon';
-import { Img, Input, P, T, V } from '../../src/ui';
+import { Img, Input, P, T, V, LG, useC } from '../../src/ui';
 import { useLang } from '../../src/lang';
 import { useAuth } from '../../src/auth';
 import { getCatalog, logoOf, ownerSummary, type CatalogBusiness, type OwnerSummary } from '../../src/api';
@@ -53,7 +52,7 @@ function PartnerLogo({ b, size }: { b: CatalogBusiness; size: number }) {
 function OwnerCard({ data, t }: { data: OwnerSummary; t: (typeof TEXT)['bs'] }) {
   return (
     <P onPress={() => router.push('/panel')} cls="mb-6 overflow-hidden rounded-3xl border border-blue-500/25">
-      <LinearGradient colors={['rgba(37,99,235,0.2)', 'rgba(17,24,39,0.7)', 'rgba(124,58,237,0.2)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 16 }}>
+      <LG colors={['rgba(37,99,235,0.2)', 'rgba(17,24,39,0.7)', 'rgba(124,58,237,0.2)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 16 }}>
         <V cls="flex items-center gap-3">
           <V cls="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white/10">
             {data.logo ? <Img uri={logoOf(data.logo, data.slug)} cls="h-full w-full object-cover" /> : <Icon name="building" size={24} color="#bfdbfe" />}
@@ -78,7 +77,7 @@ function OwnerCard({ data, t }: { data: OwnerSummary; t: (typeof TEXT)['bs'] }) 
             </V>
           ) : null}
         </V>
-      </LinearGradient>
+      </LG>
     </P>
   );
 }
@@ -92,6 +91,7 @@ function Choice({ label, on, onPress }: { label: string; on: boolean; onPress: (
 }
 
 export default function Home() {
+  const col = useC();
   const { lang } = useLang();
   const t = TEXT[lang];
   const { user } = useAuth();
@@ -208,7 +208,7 @@ export default function Home() {
                   style={{ width: '100%', height: '100%' }}
                   resizeMode="cover"
                 />
-                <LinearGradient colors={['transparent', 'rgba(3,7,18,0.5)', '#030712']} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+                <LG colors={['transparent', 'rgba(3,7,18,0.5)', '#030712']} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
                 <V cls="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-slate-800/80 bg-[#030712]/90 px-3 py-1">
                   <Icon name={cat.icon} size={16} color="#cbd5e1" />
                   <T cls="text-xs font-medium text-slate-300">{cat.count === 0 ? t.soon : cat.count === 1 ? t.one : t.many(cat.count)}</T>
@@ -293,10 +293,10 @@ export default function Home() {
 
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: '#030712' }}
+      style={{ flex: 1, backgroundColor: col('#030712') }}
       contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 24, paddingBottom: 48 }}
       keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={refreshing} tintColor="#3b82f6" onRefresh={() => { setRefreshing(true); load(); }} />}
+      refreshControl={<RefreshControl refreshing={refreshing} tintColor={col('#3b82f6')} onRefresh={() => { setRefreshing(true); load(); }} />}
     >
       {owner ? <OwnerCard data={owner} t={t} /> : null}
 

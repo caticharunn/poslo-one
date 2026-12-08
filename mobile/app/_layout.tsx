@@ -11,6 +11,7 @@ import {
 import { AuthProvider } from '../src/auth';
 import { LangProvider } from '../src/lang';
 import { MoreProvider } from '../src/chrome';
+import { ModeProvider, THEME_BG, useMode } from '../src/mode';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -30,11 +31,24 @@ export default function RootLayout() {
       <LangProvider>
         <AuthProvider>
           <MoreProvider>
-            <StatusBar style="light" />
-            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#030712' }, animation: 'slide_from_right' }} />
+            <ModeProvider>
+              <Root />
+            </ModeProvider>
           </MoreProvider>
         </AuthProvider>
       </LangProvider>
     </SafeAreaProvider>
+  );
+}
+
+function Root() {
+  const { resolved } = useMode();
+  return (
+    <>
+      <StatusBar style={resolved === 'light' ? 'dark' : 'light'} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: THEME_BG[resolved] }, animation: 'slide_from_right' }}>
+        <Stack.Screen name="panel" options={{ gestureEnabled: false }} />
+      </Stack>
+    </>
   );
 }

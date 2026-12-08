@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { Linking, Pressable } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
 import * as ExpoLinking from 'expo-linking';
 import Icon from './Icon';
-import { Input, P, T, V } from './ui';
+import { Input, P, T, V, LG } from './ui';
 import { useLang } from './lang';
 import { supabase } from './supabase';
 import { SITE } from './theme';
@@ -100,7 +99,7 @@ export default function AuthForm({ onDone }: { onDone?: () => void }) {
 
   return (
     <V cls="overflow-hidden rounded-2xl border border-[#16264a]">
-      <LinearGradient colors={['#0a1226', '#0b1d45']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 28 }}>
+      <LG colors={['#0a1226', '#0b1d45']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 28 }}>
         <T cls="text-xs font-bold uppercase tracking-widest text-blue-400">{t.bookings}</T>
         <T display cls="mt-3 text-3xl font-black text-white">{isRegistering ? t.createAccount : t.login}</T>
         <T cls="mt-2 text-sm text-slate-400">{t.why}</T>
@@ -139,7 +138,7 @@ export default function AuthForm({ onDone }: { onDone?: () => void }) {
         <P onPress={() => { setIsRegistering((v) => !v); setError(''); setMessage(''); }} cls="mt-5 w-full items-center">
           <T cls="text-sm text-blue-400">{isRegistering ? t.haveAccount : t.noAccount}</T>
         </P>
-      </LinearGradient>
+      </LG>
     </V>
   );
 }

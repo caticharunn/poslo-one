@@ -34,7 +34,7 @@ export function hexA(hex: string, a = 1): string {
 
 // "blue-500/15", "white/[0.05]", "[#030712]", "[#030712]/90" -> boja
 // Boje panela koje korisnik izabere (Izgled panela) zamijene npr. blue-500 i gray-900.
-export type TwTheme = { id: string; colors: Record<string, string> };
+export type TwTheme = { id: string; colors: Record<string, string>; light?: boolean };
 let OVERRIDE: Record<string, string> | null = null;
 
 export function color(token: string): string | null {
@@ -50,14 +50,14 @@ export function color(token: string): string | null {
     base = token.slice(0, slash);
   }
   let hex: string | null = null;
-  if (base === 'white') hex = '#ffffff';
+  if (OVERRIDE?.[base]) hex = OVERRIDE[base];
+  else if (base === 'white') hex = '#ffffff';
   else if (base === 'black') hex = '#000000';
   else if (base === 'transparent') return 'transparent';
   else if (/^\[#[0-9a-fA-F]{3,8}\]$/.test(base)) hex = base.slice(1, -1);
   else {
     const m = base.match(/^([a-z]+)-(\d{2,3})$/);
-    if (m && OVERRIDE?.[`${m[1]}-${m[2]}`]) hex = OVERRIDE[`${m[1]}-${m[2]}`];
-    else if (m && PALETTE[m[1]]?.[m[2]]) hex = PALETTE[m[1]][m[2]];
+    if (m && PALETTE[m[1]]?.[m[2]]) hex = PALETTE[m[1]][m[2]];
   }
   if (!hex) return null;
   if (hex.length === 9) return hexA(hex.slice(0, 7), (parseInt(hex.slice(7), 16) / 255) * alpha);
@@ -212,4 +212,51 @@ export function tw(classes: string, theme?: TwTheme | null): Style {
   }
   cache.set(key, s);
   return s;
+}
+
+// Boja zadana direktno (ikone, prelazi, style={{...}}): zamijeni je istom bojom teme kao className.
+const reverse = new Map<string, Map<string, string>>();
+const norm = (h: string) => {
+  let x = h.toLowerCase().replace('#', '');
+  if (x.length === 3) x = x.split('').map((c) => c + c).join('');
+  return `#${x}`;
+};
+function reverseOf(theme: TwTheme) {
+  let r = reverse.get(theme.id);
+  if (r) return r;
+  r = new Map();
+  for (const [key, to] of Object.entries(theme.colors)) {
+    let from: string | undefined;
+    if (key === 'white') from = '#ffffff';
+    else if (key === 'black') from = '#000000';
+    else if (key.startsWith('[#')) from = key.slice(1, -1);
+    else { const m = key.match(/^([a-z]+)-(\d{2,3})$/); if (m) from = PALETTE[m[1]]?.[m[2]]; }
+    if (from) r.set(norm(from), to);
+  }
+  reverse.set(theme.id, r);
+  return r;
+}
+export function mapColor<C>(c: C, theme?: TwTheme | null): C {
+  if (!theme || typeof c !== 'string') return c;
+  const r = reverseOf(theme);
+  if (c.startsWith('#') && (c.length === 4 || c.length === 7)) return (r.get(norm(c)) ?? c) as C;
+  const m = c.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/);
+  if (m) {
+    const hex = '#' + [m[1], m[2], m[3]].map((v) => Number(v).toString(16).padStart(2, '0')).join('');
+    const to = r.get(hex);
+    if (to) return hexA(to, m[4] === undefined ? 1 : Number(m[4])) as C;
+  }
+  return c;
+}
+const COLOR_KEYS = ['color', 'backgroundColor', 'borderColor', 'borderTopColor', 'borderBottomColor', 'borderLeftColor', 'borderRightColor', 'shadowColor', 'tintColor'];
+export function mapStyle<S>(style: S, theme?: TwTheme | null): S {
+  if (!theme || !style) return style;
+  if (Array.isArray(style)) return style.map((x) => mapStyle(x, theme)) as S;
+  if (typeof style !== 'object') return style;
+  let out: any = null;
+  for (const k of COLOR_KEYS) {
+    const v = (style as any)[k];
+    if (typeof v === 'string') { const m = mapColor(v, theme); if (m !== v) { out = out || { ...(style as any) }; out[k] = m; } }
+  }
+  return (out || style) as S;
 }

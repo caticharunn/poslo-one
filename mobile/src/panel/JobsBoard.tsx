@@ -14,7 +14,7 @@ export type Job = {
 };
 type Api = (url: string, init?: { method?: string; body?: unknown }) => Promise<Record<string, unknown>>;
 
-const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.07] bg-gray-900/70 p-[22px]';
+const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
 const INPUT = 'w-full min-h-11 rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-white';
 const BTN = 'min-h-11 justify-center rounded-xl px-4 py-2.5';
 const km = (n: number) => `${n.toLocaleString('bs-BA', { maximumFractionDigits: 2 })} KM`;
@@ -131,7 +131,7 @@ export default function JobsBoard({ items, setItems, api, highlight, hasReviewLi
           { label: 'Klijenti još duguju', value: km(sum.owed), tone: sum.owed > 0 ? 'text-amber-300' : 'text-white', sub: 'Dogovoreni poslovi, ponuda minus avans' },
           { label: 'Upiti pretvoreni u posao', value: `${sum.won} od ${sum.total}`, tone: 'text-white', sub: `${sum.open} u toku` },
         ].map((c) => (
-          <V key={c.label} cls="w-[48.5%] min-w-0 rounded-[14px] border border-white/[0.07] bg-gray-900/70 p-4">
+          <V key={c.label} cls="w-[48.5%] min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4">
             <T cls="text-xs text-gray-400">{c.label}</T>
             <T cls={`mt-1 text-xl font-bold ${c.tone}`} numberOfLines={1} adjustsFontSizeToFit>{c.value}</T>
             <T cls="mt-0.5 text-[11px] text-gray-500">{c.sub}</T>

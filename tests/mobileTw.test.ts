@@ -31,3 +31,21 @@ test('tw: širine u postocima i decimalni px tekst', () => {
   assert.deepEqual(tw('w-[86%]'), { width: '86%' });
   assert.equal(tw('text-[10.5px]').fontSize, 10.5);
 });
+
+test('svijetla tema u aplikaciji je ista kao html[data-theme=light] na webu', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { LIGHT } = await import('../mobile/src/lightTheme.ts');
+  const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
+  const line = css.split('\n').find((l) => l.startsWith('html[data-theme="light"]{--color-white')) || '';
+  const pairs = [...line.matchAll(/--color-([a-z]+-?\d*):(#[0-9A-Fa-f]{6})/g)];
+  assert.ok(pairs.length > 50);
+  for (const [, k, v] of pairs) assert.equal(LIGHT[k], v, k);
+});
+
+test('tw: boja teme vrijedi i za direktno zadane boje', async () => {
+  const { mapColor } = await import('../mobile/src/tw.ts');
+  const th = { id: 't', colors: { 'slate-400': '#4E5A75', white: '#0A1430' } };
+  assert.equal(mapColor('#94a3b8', th), '#4E5A75');
+  assert.equal(mapColor('rgba(255,255,255,0.1)', th), 'rgba(10,20,48,0.1)');
+  assert.equal(mapColor('#94a3b8', null), '#94a3b8');
+});

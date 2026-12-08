@@ -3,7 +3,7 @@ import { Image, Linking, ScrollView, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useLocalSearchParams } from 'expo-router';
 import Icon from '../../src/Icon';
-import { P, T, V } from '../../src/ui';
+import { P, T, V, useC } from '../../src/ui';
 import { AppHeader } from '../../src/chrome';
 import { useLang } from '../../src/lang';
 import { getCatalog, logoOf, type CatalogBusiness } from '../../src/api';
@@ -37,6 +37,7 @@ function Logo({ b }: { b: CatalogBusiness }) {
 }
 
 export default function Djelatnost() {
+  const col = useC();
   const { slug, grad } = useLocalSearchParams<{ slug: string; grad?: string }>();
   const { lang } = useLang();
   const t = TEXT[lang];
@@ -80,7 +81,7 @@ export default function Djelatnost() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#030712' }}>
+    <View style={{ flex: 1, backgroundColor: col('#030712') }}>
       <AppHeader back />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 24, paddingBottom: 60 }}>
         {category && ct ? (

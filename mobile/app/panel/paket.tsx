@@ -18,7 +18,7 @@ const STATUS_TEXT: Record<string, string> = {
   active: 'Aktivna', pending: 'Čeka potvrdu', paid: 'Plaćeno unaprijed', bank_pending: 'Čeka uplatu', cancelled: 'Otkazana', suspended: 'Zaustavljena (neuspjela naplata)', expired: 'Istekla',
 };
 const planName = (p: string | null | undefined) => (p === 'pro' ? 'Pro' : 'Starter');
-const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.07] bg-gray-900/70 p-[22px]';
+const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
 
 export default function BillingPage() {
   const A = useAccent();
