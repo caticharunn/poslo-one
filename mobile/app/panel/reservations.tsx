@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, AppState, Linking, RefreshControl, ScrollView, useWindowDimensions } from 'react-native';
 import { usePref } from '../../src/panel/prefs';
 import { useLocalSearchParams } from 'expo-router';
-import { Input, P, T, V } from '../../src/ui';
+import { P, T, V } from '../../src/ui';
+import { DateField, TimeSelect } from '../../src/panel/pickers';
 import { dashFetch, useBusiness } from '../../src/panel/business';
 import { dayMonthTime, fullDate } from '../../src/panel/dates';
 import { BOARD_COLUMNS, TARGET_STATUS, allowedActions, columnOf, localToday, sortForColumn, statusKind, type BoardColumn, type ReservationAction } from '../../src/shared/reservationFlow';
@@ -38,15 +39,6 @@ const COLUMN_STYLE: Record<BoardColumn, { dot: string; head: string }> = {
 };
 const PREVIEW = 20;
 
-// "2026-12-08 14:30" ili "8.12.2026 14:30" -> "2026-12-08T14:30" (isto što šalje polje datuma na webu).
-function toLocalInput(v: string) {
-  const s = v.trim();
-  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})$/);
-  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}T${m[4].padStart(2, '0')}:${m[5]}`;
-  m = s.match(/^(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})\.?\s+(\d{1,2}):(\d{2})$/);
-  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}T${m[4].padStart(2, '0')}:${m[5]}`;
-  return '';
-}
 
 export default function Reservations() {
   const A = useAccent();
@@ -126,10 +118,14 @@ export default function Reservations() {
     const allowed = allowedActions(res.status);
     const busy = busyId === res.id;
     if (rescheduleId === res.id) {
-      const value = toLocalInput(rescheduleValue);
+      const [d, t] = rescheduleValue.split('T');
+      const value = d && t ? `${d}T${t}` : '';
       return (
         <V cls="w-full gap-2">
-          <Input value={rescheduleValue} onChangeText={setRescheduleValue} placeholder="npr. 12.12.2026 14:30" accessibilityLabel="Novi termin" cls="min-h-11 rounded-lg bg-white/[0.05] px-3 py-2 text-base text-white" />
+          <V cls="flex flex-row items-center gap-2">
+            <V cls="flex-1"><DateField value={d || ''} min={localToday()} onChange={(v) => setRescheduleValue(`${v}T${t || ''}`)} cls="rounded-lg bg-white/[0.05] px-3" /></V>
+            <TimeSelect label="Novi termin" value={t || ''} onChange={(v) => setRescheduleValue(`${d || ''}T${v}`)} />
+          </V>
           <V cls="flex flex-row gap-2">
             <P disabled={busy || !value} onPress={() => updateStatus(res.id, 'reschedule', value)} cls={`${BTN} border-emerald-500/30 bg-emerald-600/15 ${busy || !value ? 'opacity-50' : ''}`}><T cls="text-xs font-semibold text-emerald-300">Sačuvaj termin</T></P>
             <P disabled={busy} onPress={() => setRescheduleId('')} cls={`${BTN} border-white/10`}><T cls="text-xs font-semibold text-slate-300">Odustani</T></P>

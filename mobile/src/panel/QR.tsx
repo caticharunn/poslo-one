@@ -15,7 +15,7 @@ export default function QR({ value, size, margin = 1, fg = '#0a0e18', bg = '#fff
     return { d: path, n: count + margin * 2 };
   }, [value, margin, level]);
   return (
-    <Svg width={size} height={size} viewBox={`0 0 ${n} ${n}`} shapeRendering="crispEdges">
+    <Svg width={size} height={size} viewBox={`0 0 ${n} ${n}`}>
       <Rect width={n} height={n} fill={bg} />
       <Path d={d} fill={fg} />
     </Svg>

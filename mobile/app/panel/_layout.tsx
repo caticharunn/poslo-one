@@ -10,6 +10,7 @@ import { panelModeOf } from '../../src/shared/panelMode';
 import { categoryOf } from '../../src/shared/catalog';
 import { supabase } from '../../src/supabase';
 import AuthForm from '../../src/AuthForm';
+import NotificationBell from '../../src/panel/NotificationBell';
 import { PanelTheme, useAccent } from '../../src/panel/theme';
 
 // Panel za firme: zaglavlje, meni s lijeve strane i donja traka, prepisano iz app/dashboard/layout.tsx.
@@ -89,9 +90,12 @@ function Shell() {
           <P onPress={() => setMenu(true)} accessibilityLabel="Otvori navigaciju" cls="h-11 w-11 items-center justify-center rounded-lg"><Icon name="menu" size={20} color="#d1d5db" /></P>
           <T cls="flex-1 text-[15px] font-bold text-gray-100" numberOfLines={1}>{currentTitle}</T>
         </V>
+        <V cls="flex flex-row items-center gap-2">
+        <NotificationBell businessId={business.id} />
         <P onPress={() => router.navigate('/profil')} accessibilityLabel="Moj profil" cls="h-9 w-9 items-center justify-center rounded-full border border-blue-500/30 bg-blue-500/15">
           <T cls="text-xs font-bold text-blue-300">{initials}</T>
         </P>
+        </V>
       </V>
 
       <View style={{ flex: 1 }}>
