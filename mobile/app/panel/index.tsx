@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, RefreshControl, ScrollView } from 'react-native';
 import { router } from 'expo-router';
@@ -134,16 +135,27 @@ function Row({ res, mode, busy, onStatus }: { res: Res; mode: 'upcoming' | 'pend
   );
 }
 
+// Zadnji podaci kontrolne ploče (po firmi): ekran se otvori odmah pun, a svježi podaci stignu tiho.
+type DashData = { business: Record<string, any>; reservations: Res[]; serviceCount: number };
+const dashMemory: Record<string, DashData> = {};
+const dashKey = (id: string) => `poslo-dash-cache:${id}`;
+
 function TerminiHome() {
   const A = useAccent();
   const entry = useEntry();
   const { business: ctxBiz, ownerName } = useBusiness();
-  const [loading, setLoading] = useState(true);
+  const cached = dashMemory[ctxBiz.id];
+  const [loading, setLoading] = useState(!cached);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [reservations, setReservations] = useState<Res[]>([]);
-  const [serviceCount, setServiceCount] = useState(0);
-  const [biz, setBiz] = useState<Record<string, any>>({});
+  const [reservations, setReservations] = useState<Res[]>(cached?.reservations || []);
+  const [serviceCount, setServiceCount] = useState(cached?.serviceCount || 0);
+  const [biz, setBiz] = useState<Record<string, any>>(cached?.business || {});
+  const apply = useCallback((d: DashData) => {
+    setBiz(d.business || {});
+    setReservations(d.reservations || []);
+    setServiceCount(d.serviceCount || 0);
+  }, []);
   const [chartMode, setChartMode] = useState<'bookings' | 'revenue'>('bookings');
   const [busyId, setBusyId] = useState('');
   const jobsEnabled = ctxBiz.jobs_enabled;
@@ -157,9 +169,10 @@ function TerminiHome() {
       const res = await dashFetch('/api/dashboard');
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || 'Dashboard nije moguće učitati.');
-      setBiz(d.business || {});
-      setReservations(d.reservations || []);
-      setServiceCount(d.serviceCount || 0);
+      const fresh: DashData = { business: d.business || {}, reservations: d.reservations || [], serviceCount: d.serviceCount || 0 };
+      dashMemory[ctxBiz.id] = fresh;
+      AsyncStorage.setItem(dashKey(ctxBiz.id), JSON.stringify(fresh)).catch(() => {});
+      apply(fresh);
       setError('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Podatke nije moguće učitati.');
@@ -167,8 +180,17 @@ function TerminiHome() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
-  useEffect(() => { void load(); }, [load]);
+  }, [ctxBiz.id, apply]);
+  useEffect(() => {
+    // Prvo zadnji spremljeni podaci s telefona (ako ih nema u memoriji), pa odmah svježi sa servera.
+    if (!dashMemory[ctxBiz.id]) {
+      AsyncStorage.getItem(dashKey(ctxBiz.id)).then((raw) => {
+        if (!raw || dashMemory[ctxBiz.id]) return;
+        try { const d = JSON.parse(raw) as DashData; apply(d); setLoading(false); } catch {}
+      }).catch(() => {});
+    }
+    void load();
+  }, [load, ctxBiz.id, apply]);
 
   const doStatus = async (id: string, status: NewStatus) => {
     setBusyId(id); setError('');

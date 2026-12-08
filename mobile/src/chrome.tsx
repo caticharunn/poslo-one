@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, Image, Linking, Modal, Pressable, ScrollView, View } from 'react-native';
+import { Item, useSheet } from './motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import Icon, { type IconName } from './Icon';
@@ -120,7 +121,7 @@ export function MoreSheet() {
   const { open, setOpen } = useMore();
   const { user } = useAuth();
   const [notOwner, setNotOwner] = useState(false);
-  const slide = useRef(new Animated.Value(0)).current;
+  const sheet = useSheet(open);
 
   useEffect(() => {
     if (!user) return setNotOwner(false);
@@ -128,9 +129,6 @@ export function MoreSheet() {
       .then(({ data }) => setNotOwner(!data?.business_id), () => {});
   }, [user]);
 
-  useEffect(() => {
-    Animated.timing(slide, { toValue: open ? 1 : 0, duration: 240, useNativeDriver: true }).start();
-  }, [open, slide]);
 
   const links: { label: string; icon: IconName; sub?: string; go: () => void }[] = [
     ...(notOwner ? [] : [{ label: t.panel, sub: t.panelSub, icon: 'dashboard' as IconName, go: () => router.push('/panel') }]),
@@ -142,18 +140,15 @@ export function MoreSheet() {
     { label: t.contact, icon: 'mail', go: () => router.push('/kontakt') },
   ];
 
-  if (!open) return null;
+  if (!sheet.mounted) return null;
   const top = 0;
   const bottom = insets.bottom + 64;
   return (
     <View style={{ position: 'absolute', left: 0, right: 0, top, bottom, zIndex: 40 }}>
-      <Pressable accessibilityLabel={t.close} onPress={() => setOpen(false)} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)' }} />
-      <Animated.View
-        style={{
-          position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '97%',
-          transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [400, 0] }) }],
-        }}
-      >
+      <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)' }, sheet.backdrop]}>
+        <Pressable accessibilityLabel={t.close} onPress={() => setOpen(false)} style={{ flex: 1 }} />
+      </Animated.View>
+      <Animated.View onLayout={sheet.onLayout} style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '97%' }, sheet.sheet]}>
         <V cls="rounded-t-[28px] border-t border-white/10 bg-[#0a0f1e] px-4 pb-4 pt-3">
           <ScrollView>
             <V cls="mb-3 flex items-center justify-between pl-2">
@@ -163,8 +158,9 @@ export function MoreSheet() {
               </P>
             </V>
             <V cls="space-y-1.5">
-              {links.map((l) => (
-                <P key={l.label} onPress={() => { setOpen(false); l.go(); }} cls="flex items-center gap-3 rounded-2xl px-3 py-3">
+              {links.map((l, i) => (
+                <Item key={l.label} i={i}>
+                <P onPress={() => { setOpen(false); l.go(); }} cls="flex items-center gap-3 rounded-2xl px-3 py-3">
                   <V cls="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.05]">
                     <Icon name={l.icon} size={20} color="#93c5fd" />
                   </V>
@@ -173,6 +169,7 @@ export function MoreSheet() {
                     {l.sub ? <T cls="text-xs text-slate-400">{l.sub}</T> : null}
                   </V>
                 </P>
+                </Item>
               ))}
             </V>
           </ScrollView>

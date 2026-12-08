@@ -5,6 +5,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../src/Icon';
 import { P, T, V } from '../../src/ui';
+import { Item, SheetModal } from '../../src/motion';
 import { useLang } from '../../src/lang';
 import { useAuth } from '../../src/auth';
 import { cancelReservation, getCatalog, getMyReservations, logoOf, type CatalogBusiness, type MyReservation } from '../../src/api';
@@ -151,12 +152,12 @@ export default function Termini() {
           empty(tab === 'active' ? t.noActive : t.noPast, t.find, () => router.navigate('/'), tab === 'active')
         ) : (
           <V cls="space-y-3">
-            {shown.map((b) => {
+            {shown.map((b, idx) => {
               const kind = statusKind(b.status);
               const tone = TONE[kind] || ['bg-white/10', 'text-slate-300'];
               const logo = logoOf(b.business_logo, b.business_slug);
               return (
-                <V key={b.id} cls="rounded-3xl border border-white/[0.07] bg-gray-900/60 p-4">
+                <Item key={b.id} i={idx}><V cls="rounded-3xl border border-white/[0.07] bg-gray-900/60 p-4">
                   <V cls="flex flex-row items-start gap-3">
                     <V cls="h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white/[0.06]">
                       {logo ? <Image source={{ uri: logo }} style={{ width: 48, height: 48 }} resizeMode="cover" /> : <Icon name="building" size={24} color="#93c5fd" />}
@@ -178,16 +179,14 @@ export default function Termini() {
                       <P onPress={() => router.push({ pathname: '/firma/[slug]', params: { slug: b.business_slug } })} cls="min-h-10 flex-1 items-center justify-center rounded-xl bg-white/[0.06]"><T cls="text-sm font-semibold text-white">{t.again}</T></P>
                     ) : null}
                   </V>
-                </V>
+                </V></Item>
               );
             })}
           </V>
         )}
       </ScrollView>
 
-      <Modal visible={confirm !== null} transparent animationType="slide" onRequestClose={() => { if (!busy) setConfirm(null); }}>
-        <V cls="flex-1 justify-end">
-          <Pressable onPress={() => { if (!busy) setConfirm(null); }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)' }} />
+      <SheetModal visible={confirm !== null} onClose={() => { if (!busy) setConfirm(null); }}>
           {confirm ? (
             <V cls="w-full rounded-t-3xl border border-white/10 bg-gray-900 p-5" style={{ paddingBottom: Math.max(20, insets.bottom) }}>
               <T display cls="text-lg font-bold text-white">{t.sureTitle}</T>
@@ -199,8 +198,7 @@ export default function Termini() {
               </V>
             </V>
           ) : null}
-        </V>
-      </Modal>
+      </SheetModal>
     </V>
   );
 }

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Input, P, T, V } from '../ui';
+import { SheetModal } from '../motion';
 import Icon from '../Icon';
 import { JOB_STAGES, NEXT_STAGE, STAGE_LABEL, num, owedOf, profitOf, stageOf, summarizeJobs, type JobStage } from '../shared/jobs';
 
@@ -32,16 +33,13 @@ const FILTERS = [{ key: 'active', label: 'U toku' }, { key: 'done', label: 'Zavr
 function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Pressable onPress={onClose} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.6)' }} />
+    <SheetModal visible={visible} keyboard onClose={onClose}>
         <View style={{ maxHeight: '92%' }}>
           <V cls="rounded-t-3xl border border-white/10 bg-gray-900">
             <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: Math.max(20, insets.bottom) }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
           </V>
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    </SheetModal>
   );
 }
 

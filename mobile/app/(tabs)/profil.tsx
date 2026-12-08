@@ -7,6 +7,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon, { type IconName } from '../../src/Icon';
 import { Input, P, T, V, LG, useC } from '../../src/ui';
+import { Rise, SheetModal } from '../../src/motion';
 import { useLang, useT } from '../../src/lang';
 import { useAuth } from '../../src/auth';
 import { supabase } from '../../src/supabase';
@@ -212,7 +213,7 @@ export default function Profil() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: col('#030712') }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 28, paddingBottom: 40, gap: 16 }} keyboardShouldPersistTaps="handled">
-        <V cls="items-center pb-2">
+        <Rise><V cls="items-center pb-2">
           <Pressable onPress={uploadPhoto} disabled={busy !== ''} style={{ width: 96, height: 96 }}>
             {photo ? (
               <Image source={{ uri: photo }} style={{ width: 96, height: 96, borderRadius: 48, borderWidth: 2, borderColor: 'rgba(255,255,255,0.1)' }} />
@@ -232,9 +233,9 @@ export default function Profil() {
             {ownPhoto ? <><T cls="text-xs text-slate-600">·</T><P onPress={removePhoto} disabled={busy !== ''}><T cls="text-xs font-semibold text-slate-400">{t.removePhoto}</T></P></> : null}
           </V>
           <V cls="mt-2"><Note at="photo" /></V>
-        </V>
+        </V></Rise>
 
-        <V cls="flex flex-row overflow-hidden rounded-2xl border border-white/[0.07] bg-[#0b1020]">
+        <Rise delay={60}><V cls="flex flex-row overflow-hidden rounded-2xl border border-white/[0.07] bg-[#0b1020]">
           {[
             { v: stats?.total, l: t.total, c: 'text-blue-300' },
             { v: stats?.completed, l: t.done, c: 'text-emerald-300' },
@@ -245,7 +246,7 @@ export default function Profil() {
               <T cls="mt-1 text-center text-[11px] leading-tight text-slate-400">{s.l}</T>
             </V>
           ))}
-        </V>
+        </V></Rise>
 
         {stats?.owner ? (
           <P onPress={() => router.push('/panel')} cls="overflow-hidden rounded-3xl border border-blue-500/30">
@@ -324,9 +325,7 @@ export default function Profil() {
         </P>
       </ScrollView>
 
-      <Modal visible={confirmDelete} transparent animationType="slide" onRequestClose={() => setConfirmDelete(false)}>
-        <V cls="flex-1 justify-end">
-          <Pressable onPress={() => setConfirmDelete(false)} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.7)' }} />
+      <SheetModal visible={confirmDelete} dim={0.7} onClose={() => setConfirmDelete(false)}>
           <V cls="w-full rounded-t-[28px] border border-white/10 bg-[#0a0f1e] p-6" style={{ paddingBottom: 24 + insets.bottom }}>
             <T display cls="text-xl font-extrabold text-white">{t.deleteTitle}</T>
             <T cls="mt-2 text-sm leading-relaxed text-slate-400">{t.deleteText}</T>
@@ -335,8 +334,7 @@ export default function Profil() {
               <P onPress={() => setConfirmDelete(false)} cls="h-12 w-full items-center justify-center rounded-xl border border-white/10"><T cls="text-sm font-semibold text-slate-200">{t.cancel}</T></P>
             </V>
           </V>
-        </V>
-      </Modal>
+      </SheetModal>
     </KeyboardAvoidingView>
   );
 }

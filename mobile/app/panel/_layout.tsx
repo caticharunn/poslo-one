@@ -198,7 +198,7 @@ function Shell() {
               {SECTIONS[1].items.filter(match).map(navLink)}
             </ScrollView>
             <V cls="gap-1 px-3 pt-2">
-              <P onPress={() => { setMenu(false); router.navigate('/'); }} cls="flex h-10 flex-row items-center gap-3 rounded-xl px-1">
+              <P onPress={() => { setMenu(false); if (router.canGoBack()) router.back(); else router.replace('/'); }} cls="flex h-10 flex-row items-center gap-3 rounded-xl px-1">
                 <Icon name="home" size={18} color="#64748b" /><T cls="text-sm font-medium text-slate-400">Nazad u aplikaciju</T>
               </P>
               <V cls="flex flex-row items-center gap-2.5 rounded-xl bg-gray-900 p-2.5">

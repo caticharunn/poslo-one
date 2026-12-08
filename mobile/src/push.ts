@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SITE } from './theme';
 import { supabase } from './supabase';
+import { clearLocalCache } from './cache';
 
 // Prave obavijesti na telefonu (iOS i Android) preko Expo push servisa.
 // Token se veže za prijavljenog korisnika na serveru (/api/push/native), isto kao stara Android aplikacija.
@@ -110,6 +111,7 @@ export async function unregisterPush() {
 /** Odjava koja prvo odveže obavijesti. */
 export async function signOutEverywhere() {
   await unregisterPush();
+  await clearLocalCache();
   await supabase.auth.signOut();
 }
 

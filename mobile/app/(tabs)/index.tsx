@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import Icon from '../../src/Icon';
 import { Img, Input, P, T, V, LG, useC } from '../../src/ui';
+import { Rise } from '../../src/motion';
 import { useLang } from '../../src/lang';
 import { useAuth } from '../../src/auth';
 import { getCatalog, logoOf, ownerSummary, type CatalogBusiness, type OwnerSummary } from '../../src/api';
@@ -298,7 +299,7 @@ export default function Home() {
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} tintColor={col('#3b82f6')} onRefresh={() => { setRefreshing(true); load(); }} />}
     >
-      {owner ? <OwnerCard data={owner} t={t} /> : null}
+      {owner ? <Rise><OwnerCard data={owner} t={t} /></Rise> : null}
 
       {/* Pretraga i filteri */}
       <V cls="flex items-center gap-2">
