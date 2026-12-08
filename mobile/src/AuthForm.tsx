@@ -7,6 +7,7 @@ import { supabase } from './supabase';
 import { SITE } from './theme';
 import { authErrorText } from './shared/authErrors';
 import { googleSignIn } from './google';
+import { AppleButton, appleSignIn } from './apple';
 import { router } from 'expo-router';
 
 // Prijava i registracija klijenta: prepisano iz app/nalog/page.tsx (dio "nije prijavljen").
@@ -90,6 +91,20 @@ export default function AuthForm({ onDone }: { onDone?: () => void }) {
     }
   };
 
+  const continueWithApple = async () => {
+    setLoading(true); setError('');
+    try {
+      const session = await appleSignIn();
+      if (!session) return;
+      syncNews(session.access_token, session.user.user_metadata || {});
+      onDone?.();
+    } catch (err) {
+      setError(authErrorText(err, lang, t.loginFailed));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <V cls="overflow-hidden rounded-2xl border border-[#16264a]">
       <LG colors={['#0a1226', '#0b1d45']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 28 }}>
@@ -128,6 +143,7 @@ export default function AuthForm({ onDone }: { onDone?: () => void }) {
         <P onPress={continueWithGoogle} disabled={loading} cls={`w-full items-center rounded-xl border border-[#16264a] px-4 py-3 ${loading ? 'opacity-60' : ''}`}>
           <T cls="text-sm font-semibold text-white">{t.google}</T>
         </P>
+        <V cls="mt-3"><AppleButton onPress={continueWithApple} height={46} radius={12} /></V>
         <P onPress={() => { setIsRegistering((v) => !v); setError(''); setMessage(''); }} cls="mt-5 w-full items-center">
           <T cls="text-sm text-blue-400">{isRegistering ? t.haveAccount : t.noAccount}</T>
         </P>

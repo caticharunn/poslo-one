@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Linking, Modal, ScrollView, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Modal, ScrollView, View, useWindowDimensions } from 'react-native';
+import Image from '../../src/CImage';
 import { router, useLocalSearchParams } from 'expo-router';
 import Icon from '../../src/Icon';
 import { Input, P, T, V, LG, useC } from '../../src/ui';

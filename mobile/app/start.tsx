@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, PanResponder, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, PanResponder, View, useWindowDimensions } from 'react-native';
+import Image from '../src/CImage';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,12 +10,14 @@ import { useT } from '../src/lang';
 import { useMode } from '../src/mode';
 import { supabase } from '../src/supabase';
 import { googleSignIn } from '../src/google';
+import { AppleButton, appleSignIn } from '../src/apple';
 import { NOTIFY_LATER_KEY, requestPush, wantsNotify } from '../src/push';
 
 // Početni ekran aplikacije: prepisano iz app/app/page.tsx.
 // Prijavljen korisnik ide na Početnu; neprijavljen prvi put vidi uvod (3 slajda), a poslije uvijek samo prijavu.
 // Prije prijave (ili odmah, ako je već prijavljen) jednom pita za obavijesti, kao korak "notify" na webu.
 export const INTRO_KEY = 'poslo_intro_v1';
+import { GUEST_KEY } from '../src/keys';
 
 const TEXT = {
   bs: {
@@ -28,6 +31,7 @@ const TEXT = {
     search: 'Frizer u Mostaru…', confirmed: 'Termin je potvrđen', confirmedSub: 'Sutra u 10:30 · dobit ćeš podsjetnik',
     reminder: 'Podsjetnik', reminderSub: 'Tvoj termin je sutra u 10:30',
     welcome: 'Dobro došao', welcomeSub: 'Prijavi se da zakažeš prvi termin.',
+    appleError: 'Prijava s Appleom nije uspjela. Pokušaj ponovo.', guest: 'Nastavi bez prijave',
     google: 'Nastavi s Googleom', email: 'Prijavi se e-mailom', owner: 'Imaš firmu?', register: 'Registruj je besplatno',
     googleError: 'Prijava s Googleom nije uspjela. Pokušaj ponovo.',
     notifyTitle: 'Uključi obavijesti',
@@ -46,6 +50,7 @@ const TEXT = {
     search: 'Hairdresser in Mostar…', confirmed: 'Booking confirmed', confirmedSub: 'Tomorrow at 10:30 · reminder on the way',
     reminder: 'Reminder', reminderSub: 'Your booking is tomorrow at 10:30',
     welcome: 'Welcome', welcomeSub: 'Sign in to book your first appointment.',
+    appleError: 'Apple sign-in failed. Please try again.', guest: 'Continue without signing in',
     google: 'Continue with Google', email: 'Sign in with email', owner: 'Own a business?', register: 'Register it for free',
     googleError: 'Google sign-in failed. Please try again.',
     notifyTitle: 'Turn on notifications',
@@ -130,6 +135,15 @@ export default function AppStart() {
   const google = async () => {
     setBusy(true); setError('');
     try { await googleSignIn(); } catch { setError(t.googleError); } finally { setBusy(false); }
+  };
+  const apple = async () => {
+    setBusy(true); setError('');
+    try { await appleSignIn(); } catch { setError(t.appleError); } finally { setBusy(false); }
+  };
+  // Bez prijave: pregled firmi i zakazivanje rade i bez naloga (Apple to traži), pa start više ne iskače.
+  const guest = () => {
+    AsyncStorage.setItem(GUEST_KEY, '1').catch(() => {});
+    router.replace('/');
   };
 
   const illustrations = [
@@ -241,10 +255,12 @@ export default function AppStart() {
             <P onPress={google} disabled={busy} cls={`flex h-14 w-full flex-row items-center justify-center gap-3 rounded-2xl bg-white ${busy ? 'opacity-60' : ''}`}>
               <GoogleMark /><T cls="text-[16px] font-bold text-[#0b1020]">{t.google}</T>
             </P>
+            <AppleButton onPress={apple} light={resolved === 'light'} />
             <P onPress={() => router.push('/prijava')} cls="h-14 w-full items-center justify-center rounded-2xl border border-white/15 bg-white/[0.06]">
               <T cls="text-[16px] font-bold">{t.email}</T>
             </P>
             <T cls="pt-3 text-center text-[13px] text-slate-400">{t.owner} <T cls="font-semibold text-blue-300" onPress={() => router.push('/registracija')}>{t.register}</T></T>
+            <P onPress={guest} cls="h-11 w-full items-center justify-center"><T cls="text-[14px] font-semibold text-slate-400">{t.guest}</T></P>
           </V>
         </View>
       ) : null}

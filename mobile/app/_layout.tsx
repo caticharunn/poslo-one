@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef } from 'react';
 import { Platform, View } from 'react-native';
 import { Stack } from 'expo-router';
@@ -14,6 +15,7 @@ import { MoreProvider } from '../src/chrome';
 import { ModeProvider, THEME_BG, useMode } from '../src/mode';
 import { router, usePathname } from 'expo-router';
 import { supabase } from '../src/supabase';
+import { GUEST_KEY } from '../src/keys';
 import { listenForTaps, registerPush, wantsNotify } from '../src/push';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -53,8 +55,9 @@ function Root() {
     if (first.current !== '/') return;
     (async () => {
       const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }) as any);
-      // Prijavljen korisnik ide na start samo jednom, da ga se pita za obavijesti (kao na webu).
-      if (!data?.session || (await wantsNotify())) setTimeout(() => router.replace('/start'), 0);
+      // Bez naloga ide na start (osim ako je izabrao "Nastavi bez prijave"); prijavljen samo jednom, zbog pitanja za obavijesti.
+      const guest = (await AsyncStorage.getItem(GUEST_KEY).catch(() => null)) === '1';
+      if ((!data?.session && !guest) || (data?.session && (await wantsNotify()))) setTimeout(() => router.replace('/start'), 0);
     })();
   }, []);
   // Obavijesti: tap otvara pravi ekran; poslije prijave telefon se veže za nalog (ako je dozvoljeno).

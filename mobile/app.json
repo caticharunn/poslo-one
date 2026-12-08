@@ -11,7 +11,14 @@
     "backgroundColor": "#030712",
     "ios": {
       "bundleIdentifier": "one.poslo.app",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "CFBundleDisplayName": "POSLO ONE",
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "POSLO ONE koristi tvoje slike samo kad sam izabereš sliku za profil, logo, naslovnu ili slike usluga.",
+        "NSCameraUsageDescription": "POSLO ONE koristi kameru samo kad sam želiš uslikati sliku za profil ili firmu."
+      }
     },
     "android": {
       "package": "one.poslo.app",
@@ -31,6 +38,7 @@
           "backgroundColor": "#030712"
         }
       ],
+      "expo-apple-authentication",
       [
         "expo-notifications",
         {

@@ -1,5 +1,6 @@
 import React, { createContext, useContext } from 'react';
-import { Image, Pressable, Text, TextInput, View, type ImageStyle, type PressableProps, type TextInputProps, type TextProps, type ViewProps } from 'react-native';
+import { Pressable, Text, TextInput, View, type ImageStyle, type PressableProps, type TextInputProps, type TextProps, type ViewProps } from 'react-native';
+import Image from './CImage';
 import { LinearGradient, type LinearGradientProps } from 'expo-linear-gradient';
 import { mapColor, mapStyle, tw, type TwTheme } from './tw';
 import { LIGHT_SOLID_CLASSES, LIGHT_SOLID_RESTORE } from './lightTheme';
@@ -111,7 +112,7 @@ export function Img({ cls = '', uri, style }: { cls?: string; uri: string; style
   const th = useContext(ThemeCtx);
   const s = tw(cls, th);
   const { resizeMode, ...rest } = s;
-  return <Image source={{ uri }} resizeMode={resizeMode || 'cover'} style={[rest as ImageStyle, style]} />;
+  return <Image source={{ uri }} resizeMode={(resizeMode || 'cover') as any} style={[rest as ImageStyle, style]} />;
 }
 
 export function Input({ cls = '', style, ...rest }: TextInputProps & { cls?: string }) {

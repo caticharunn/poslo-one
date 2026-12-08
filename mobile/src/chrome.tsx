@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Animated, Image, Linking, Modal, Pressable, ScrollView, View } from 'react-native';
+import { Animated, Linking, Modal, Pressable, ScrollView, View } from 'react-native';
+import Image from './CImage';
 import { Item, useSheet } from './motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
