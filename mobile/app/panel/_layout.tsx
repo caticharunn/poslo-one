@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, BackHandler, PanResponder, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
-import { Stack, router, usePathname } from 'expo-router';
+import { Slot, router, usePathname } from 'expo-router';
+import { Easing } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../src/Icon';
-import { Input, P, T, V } from '../../src/ui';
+import { Input, P, T, V, useC } from '../../src/ui';
 import { BusinessProvider, dashFetch, useBusiness } from '../../src/panel/business';
 import { BOTTOM_BY_MODE, MAIN_BY_MODE, SECTIONS, appRoute, type NavItem } from '../../src/panel/nav';
 import { panelModeOf } from '../../src/shared/panelMode';
@@ -15,10 +16,13 @@ import { PanelTheme, useAccent } from '../../src/panel/theme';
 
 // Panel za firme: zaglavlje, meni s lijeve strane i donja traka, prepisano iz app/dashboard/layout.tsx.
 function Shell() {
+  const col = useC();
   const A = useAccent();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const { business, ownerName, status, refresh } = useBusiness();
+  const { user } = useAuth();
+  const logo = logoOf(business.logo_url, business.slug);
   const [menu, setMenu] = useState(false);
   const { width: screenW } = useWindowDimensions();
   const drawerW = Math.min(screenW * 0.86, 320);
@@ -48,7 +52,6 @@ function Shell() {
     onPanResponderTerminate: () => settle(true),
   }), [drawerW]); // eslint-disable-line react-hooks/exhaustive-deps
   const [query, setQuery] = useState('');
-  const [firmaOpen, setFirmaOpen] = useState(true);
   const mode = panelModeOf(categoryOf(business.category), business.jobs_enabled);
   const labelOf = (item: NavItem) => (item.href === '/dashboard/inquiries' && business.jobs_enabled ? 'Poslovi' : item.label);
   const main = MAIN_BY_MODE[mode];
@@ -81,13 +84,26 @@ function Shell() {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (menuRef.current) { setMenu(false); return true; } return false; });
     return () => sub.remove();
   }, []);
+  // Prelaz D (odobren): novi ekran klizne sa strane u smjeru tabova, 0,25 s.
+  const slide = useRef(new Animated.Value(0)).current;
+  const order = useMemo(() => [...new Set([...bottom, ...main, ...SECTIONS[1].items].map((i) => appRoute(i.href)))], [bottom, main]);
+  const idxOf = (p: string) => order.findIndex((r) => (r === '/panel' ? p === '/panel' : p.startsWith(r)));
+  const prevPath = useRef(pathname);
+  useEffect(() => {
+    const before = idxOf(prevPath.current);
+    const now = idxOf(pathname);
+    prevPath.current = pathname;
+    if (before === now || before < 0 || now < 0) return;
+    slide.setValue((now > before ? 1 : -1) * screenW);
+    Animated.timing(slide, { toValue: 0, duration: 250, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (item: NavItem) => { setMenu(false); router.replace(appRoute(item.href) as any); };
   const q = query.trim().toLowerCase();
   const match = (i: NavItem) => !q || labelOf(i).toLowerCase().includes(q);
 
   if (status === 'unauthenticated') {
     return (
-      <View style={{ flex: 1, backgroundColor: '#050a18', paddingTop: insets.top }}>
+      <View style={{ flex: 1, backgroundColor: col('#050a18'), paddingTop: insets.top }}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 32 }} keyboardShouldPersistTaps="handled"><AuthForm onDone={refresh} /></ScrollView>
       </View>
     );
@@ -106,9 +122,10 @@ function Shell() {
   const navLink = (item: NavItem) => {
     const active = isActive(item);
     return (
-      <P key={item.href} onPress={() => go(item)} cls={`flex h-10 flex-row items-center gap-3 rounded-xl px-3 ${active ? 'bg-blue-500/15' : ''}`}>
-        <Icon name={item.icon} size={18} color={active ? A.b300 : '#9ca3af'} />
-        <T cls={`text-sm ${active ? 'font-bold text-blue-300' : 'font-medium text-gray-400'}`} numberOfLines={1}>{labelOf(item)}</T>
+      <P key={item.href} onPress={() => go(item)} cls="flex h-10 flex-row items-center gap-3 pl-4 pr-3">
+        {active ? <V cls="absolute bottom-2 left-0 top-2 w-[3px] bg-blue-500" /> : null}
+        <Icon name={item.icon} size={18} color={active ? A.b500 : '#475569'} />
+        <T cls={`flex-1 text-sm ${active ? 'font-semibold text-white' : 'font-medium text-slate-400'}`} numberOfLines={1}>{labelOf(item)}</T>
       </P>
     );
   };
@@ -130,7 +147,9 @@ function Shell() {
       </V>
 
       <View style={{ flex: 1 }}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: A.g950 }, animation: 'none' }} />
+        <Animated.View style={{ flex: 1, backgroundColor: A.g950, transform: [{ translateX: slide }] }}>
+          <Slot />
+        </Animated.View>
       </View>
 
       {/* Donji meni */}
@@ -155,36 +174,39 @@ function Shell() {
         <Pressable onPress={() => setMenu(false)} style={{ flex: 1 }} />
       </Animated.View>
       <Animated.View {...closePan.panHandlers} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: drawerW, transform: [{ translateX: drag.interpolate({ inputRange: [0, drawerW], outputRange: [-drawerW, 0], extrapolate: 'clamp' }) }] }}>
-          <V cls="h-full border-r border-white/[0.07] bg-gray-900 p-3" style={{ width: drawerW, paddingTop: insets.top + 12, paddingBottom: Math.max(12, insets.bottom) }}>
-            <V cls="mb-3 flex flex-row items-center gap-3 px-1">
-              <V cls="h-10 w-10 items-center justify-center rounded-xl bg-blue-500/15"><T cls="text-sm font-bold text-blue-300">{initials}</T></V>
-              <V cls="min-w-0 flex-1">
-                <T cls="text-[15px] font-bold text-white" numberOfLines={1}>{business.name || 'Moj Biznis'}</T>
-                <T cls="text-[11.5px] text-gray-400" numberOfLines={1}>{business.city || 'Panel'} · <T cls="font-bold text-blue-300">{business.plan === 'starter' ? 'STARTER' : 'PRO'}</T></T>
+          <V cls="h-full border-r border-white/[0.05] bg-gray-950" style={{ width: drawerW, paddingTop: insets.top + 14, paddingBottom: Math.max(12, insets.bottom) }}>
+            {/* Meni 2 (odobren): logo i ime firme gore, tanka crta u boji uz otvoreni ekran, nalog i odjava dolje. */}
+            <V cls="border-b border-white/[0.05] px-4 pb-4">
+              <V cls="flex flex-row items-start justify-between">
+                <V cls="h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-white">
+                  {logo ? <Img uri={logo} cls="h-full w-full object-contain" /> : <T cls="text-sm font-bold text-gray-900">{initials}</T>}
+                </V>
+                <P onPress={() => setMenu(false)} accessibilityLabel="Zatvori navigaciju" cls="rounded-lg p-2"><Icon name="close" size={20} color="#64748b" /></P>
               </V>
-              <P onPress={() => setMenu(false)} accessibilityLabel="Zatvori navigaciju" cls="rounded-lg p-2"><Icon name="close" size={20} color="#9ca3af" /></P>
+              <T display cls="mt-2.5 text-lg font-bold text-white" numberOfLines={1}>{business.name || 'Moj Biznis'}</T>
+              <T cls="text-xs text-slate-500" numberOfLines={1}>{business.city || 'Panel'} · Paket <T cls="font-semibold text-blue-400">{business.plan === 'starter' ? 'Starter' : 'Pro'}</T></T>
             </V>
-            <ScrollView style={{ flex: 1 }}>
-              <V cls="mb-2 flex h-10 flex-row items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.04] px-3">
-                <Icon name="search" size={16} color="#6b7280" />
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 8 }} keyboardShouldPersistTaps="handled">
+              <V cls="mx-3 mb-1 flex h-10 flex-row items-center gap-2 rounded-xl bg-white/[0.04] px-3">
+                <Icon name="search" size={16} color="#64748b" />
                 <Input value={query} onChangeText={setQuery} placeholder="Pretraži meni" cls="flex-1 text-[13px] text-white" />
               </V>
-              {!q ? <T cls="px-3 pb-1.5 pt-2 text-[10.5px] font-extrabold uppercase tracking-widest text-gray-500">Osnovno</T> : null}
               {main.filter(match).map(navLink)}
-              <P onPress={() => setFirmaOpen((o) => !o)} cls={`mt-2 flex h-11 flex-row items-center gap-3 rounded-xl px-3 ${firmaOpen ? 'bg-white/[0.03]' : ''}`}>
-                <Icon name="building" size={18} color="#9ca3af" />
-                <T cls="flex-1 text-sm font-bold text-gray-200">Firma</T>
-                <Icon name="chevron" size={16} color="#6b7280" />
-              </P>
-              {firmaOpen || q ? SECTIONS[1].items.filter(match).map(navLink) : null}
+              <V cls="mx-4 my-2 h-px bg-white/[0.05]" />
+              {SECTIONS[1].items.filter(match).map(navLink)}
             </ScrollView>
-            <V cls="mt-2 gap-1 border-t border-white/[0.07] pt-2">
-              <P onPress={() => { setMenu(false); router.navigate('/'); }} cls="flex h-10 flex-row items-center gap-3 rounded-xl px-3">
-                <Icon name="home" size={18} color="#9ca3af" /><T cls="text-sm font-medium text-gray-400">Nazad u aplikaciju</T>
+            <V cls="gap-1 px-3 pt-2">
+              <P onPress={() => { setMenu(false); router.navigate('/'); }} cls="flex h-10 flex-row items-center gap-3 rounded-xl px-1">
+                <Icon name="home" size={18} color="#64748b" /><T cls="text-sm font-medium text-slate-400">Nazad u aplikaciju</T>
               </P>
-              <P onPress={async () => { setMenu(false); await supabase.auth.signOut(); router.replace('/'); }} cls="flex h-10 flex-row items-center gap-3 rounded-xl px-3">
-                <Icon name="logout" size={18} color="#f87171" /><T cls="text-sm font-medium text-red-300">Odjavi se</T>
-              </P>
+              <V cls="flex flex-row items-center gap-2.5 rounded-xl bg-gray-900 p-2.5">
+                <V cls="h-8 w-8 items-center justify-center rounded-full bg-blue-500/15"><T cls="text-xs font-bold text-blue-400">{initials}</T></V>
+                <V cls="min-w-0 flex-1">
+                  <T cls="text-[13px] font-semibold text-white" numberOfLines={1}>{ownerName && !ownerName.includes('@') ? ownerName : business.name}</T>
+                  <T cls="text-[11px] text-slate-500" numberOfLines={1}>{user?.email || business.owner_email}</T>
+                </V>
+                <P onPress={async () => { setMenu(false); await supabase.auth.signOut(); router.replace('/'); }} accessibilityLabel="Odjavi se" cls="rounded-lg p-1.5"><Icon name="logout" size={18} color="#f87171" /></P>
+              </V>
             </V>
           </V>
       </Animated.View>

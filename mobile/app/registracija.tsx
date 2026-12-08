@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'rea
 import { router } from 'expo-router';
 import Icon from '../src/Icon';
 import { AppHeader } from '../src/chrome';
-import { Input, P, T, V } from '../src/ui';
+import { Input, P, T, V, useC } from '../src/ui';
 import { useLang } from '../src/lang';
 import { supabase } from '../src/supabase';
 import { SITE } from '../src/theme';
@@ -32,6 +32,7 @@ const field = 'w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-
 const Label = ({ children }: { children: React.ReactNode }) => <T cls="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">{children}</T>;
 
 export default function Registracija() {
+  const col = useC();
   const { lang } = useLang();
   const t = TEXT[lang];
   const [ownerName, setOwnerName] = useState('');
@@ -73,7 +74,7 @@ export default function Registracija() {
 
   if (success) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#030712' }}>
+      <View style={{ flex: 1, backgroundColor: col('#030712') }}>
         <AppHeader back />
         <V cls="flex-1 justify-center px-4 py-12">
           <V cls="space-y-5 rounded-[28px] border border-emerald-500/30 bg-[#080d1c]/90 p-8 items-center">
@@ -89,7 +90,7 @@ export default function Registracija() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#030712' }}>
+    <View style={{ flex: 1, backgroundColor: col('#030712') }}>
       <AppHeader back />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingVertical: 32 }} keyboardShouldPersistTaps="handled">

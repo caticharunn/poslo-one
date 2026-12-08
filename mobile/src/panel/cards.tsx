@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Linking } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import Icon from '../Icon';
-import { Input, P, T, V } from '../ui';
+import { Input, P, T, V, LG } from '../ui';
 import { dashFetch } from './business';
 import { usePref } from './prefs';
 import QR from './QR';
@@ -15,7 +14,7 @@ import { useAccent } from './theme';
 
 const BTN = 'min-h-10 flex-row items-center justify-center gap-2 rounded-[10px] border border-white/10 bg-white/[0.04] px-3.5';
 const INPUT = 'mt-2 w-full rounded-[8px] bg-white/[0.05] px-3 py-2.5 text-base text-white';
-const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.07] bg-gray-900/70 p-[22px]';
+const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
 const fmt = (n: number) => `${n.toLocaleString('bs-BA', { maximumFractionDigits: 2 })} KM`;
 
 export function BookingLinkCard({ link, defaultLink = '', onSave }: { link: string; defaultLink?: string; onSave: (l: string) => void }) {
@@ -119,7 +118,7 @@ export function MonthlyGoal({ revenue, loading, businessId }: { revenue: number;
         <V>
           <T cls="text-2xl font-bold text-white">{loading ? '...' : fmt(revenue)}<T cls="text-sm font-medium text-slate-400">{'  '}od {fmt(goal)}</T></T>
           <V cls="mt-4 h-2.5 overflow-hidden rounded-full bg-white/10">
-            {pct >= 100 ? <V cls="h-full rounded-full bg-emerald-500" style={{ width: '100%' }} /> : <LinearGradient colors={[A.b600, A.b400]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: '100%', width: `${pct}%`, borderRadius: 999 }} />}
+            {pct >= 100 ? <V cls="h-full rounded-full bg-emerald-500" style={{ width: '100%' }} /> : <LG colors={[A.b600, A.b400]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: '100%', width: `${pct}%`, borderRadius: 999 }} />}
           </V>
           <T cls="mt-3 text-xs text-slate-400">{pct >= 100 ? 'Cilj je ostvaren. Čestitamo!' : `${pct}% ostvareno. Do cilja fali ${fmt(remaining)}, a do kraja mjeseca ${daysLeft} ${daysLeft === 1 ? 'dan' : 'dana'}.`}</T>
         </V>

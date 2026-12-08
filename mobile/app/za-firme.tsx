@@ -2,10 +2,9 @@ import React from 'react';
 import { Linking, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { LinearGradient } from 'expo-linear-gradient';
 import Icon, { type IconName } from '../src/Icon';
 import { AppHeader } from '../src/chrome';
-import { P, T, V } from '../src/ui';
+import { P, T, V, LG, useC } from '../src/ui';
 import { useT } from '../src/lang';
 import { SITE } from '../src/theme';
 
@@ -158,6 +157,7 @@ function DemoVideo() {
 }
 
 export default function ZaFirme() {
+  const col = useC();
   const h = useT(H_TEXT);
   const f = useT(F_TEXT);
   const c = useT(C_TEXT);
@@ -166,7 +166,7 @@ export default function ZaFirme() {
   const scroll = React.useRef<any>(null);
   const demoY = React.useRef(0);
   return (
-    <View style={{ flex: 1, backgroundColor: '#030712' }}>
+    <View style={{ flex: 1, backgroundColor: col('#030712') }}>
       <AppHeader back />
       <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Hero */}
@@ -244,14 +244,14 @@ export default function ZaFirme() {
         {/* Probaj besplatno */}
         <V cls="px-4 py-10">
           <V cls="overflow-hidden rounded-[32px] border border-blue-500/25">
-            <LinearGradient colors={['#080d1c', '#040814']} style={{ padding: 24, alignItems: 'center' }}>
+            <LG colors={['#080d1c', '#040814']} style={{ padding: 24, alignItems: 'center' }}>
               <T display cls="mb-4 text-center text-3xl font-extrabold tracking-tight text-white">{a.title}</T>
               <T cls="mb-7 text-center text-base leading-relaxed text-slate-300">{a.text}</T>
               <V cls="w-full gap-4">
                 <P onPress={start} cls="w-full items-center rounded-xl bg-blue-600 px-8 py-4"><T cls="font-semibold text-white">{a.start}</T></P>
                 <P onPress={() => router.push('/kontakt')} cls="w-full items-center rounded-xl border border-slate-800 bg-[#080d1c] px-8 py-4"><T cls="font-semibold text-slate-200">{a.contact}</T></P>
               </V>
-            </LinearGradient>
+            </LG>
           </V>
         </V>
       </ScrollView>

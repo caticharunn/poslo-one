@@ -3,6 +3,8 @@ import { useContext } from 'react';
 import { ThemeCtx } from '../ui';
 import type { TwTheme } from '../tw';
 import { usePref } from './prefs';
+import { useMode } from '../mode';
+import { LIGHT } from '../lightTheme';
 
 // Izgled panela (boja i pozadina): isto kao themeVars u app/dashboard/_lib/theme.ts (tamna tema).
 type Surface = 'midnight' | 'graphite';
@@ -43,12 +45,23 @@ function hslHex(h: number, s: number, l: number) {
 }
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-export function themeColors(raw: string): TwTheme {
+export function themeColors(raw: string, light = false): TwTheme {
   let t = DEFAULT;
   try { if (raw) t = { ...DEFAULT, ...JSON.parse(raw) }; } catch { /* zadano */ }
   const accent = /^#[0-9a-f]{6}$/i.test(t.accent) ? t.accent.toLowerCase() : DEFAULT.accent;
   const surface: Surface = t.surface === 'graphite' ? 'graphite' : 'midnight';
   const [h, s, l] = hexToHsl(accent);
+  if (light) {
+    // Svijetla tema: površine iz globals.css, a svijetli tonovi boje postaju tamniji da se čitaju na bijelom.
+    return { id: `L${accent}`, light: true, colors: {
+      ...LIGHT,
+      'blue-300': hslHex(h, s, clamp(l - 12, 22, 46)),
+      'blue-400': hslHex(h, s, clamp(l - 8, 24, 50)),
+      'blue-500': accent,
+      'blue-600': hslHex(h, s, clamp(l - 7, 8, 100)),
+      'blue-700': hslHex(h, s, clamp(l - 15, 6, 100)),
+    } };
+  }
   const colors: Record<string, string> = {
     'blue-300': hslHex(h, s, clamp(l + 20, 0, 85)),
     'blue-400': hslHex(h, s, clamp(l + 10, 0, 78)),
@@ -65,13 +78,18 @@ export function themeColors(raw: string): TwTheme {
 
 export function PanelTheme({ children }: { children: React.ReactNode }) {
   const [raw] = usePref('poslo-theme');
-  const theme = useMemo(() => themeColors(raw), [raw]);
+  const { resolved } = useMode();
+  const theme = useMemo(() => themeColors(raw, resolved === 'light'), [raw, resolved]);
   return <ThemeCtx.Provider value={theme}>{children}</ThemeCtx.Provider>;
 }
 
 // Boje za ikone i prelaze (ono što nije className).
 export function useAccent() {
   const t = useContext(ThemeCtx) || themeColors('');
+  if (t.light) {
+    const c = t.colors;
+    return { b300: c['blue-300'], b400: c['blue-400'], b500: c['blue-500'], b600: c['blue-600'], b900: c['blue-900'] || '#1e3a8a', g900: c['gray-900'], g950: c['gray-950'] };
+  }
   const c = t.colors;
   return { b300: c['blue-300'], b400: c['blue-400'], b500: c['blue-500'], b600: c['blue-600'], b900: c['blue-900'], g900: c['gray-900'], g950: c['gray-950'] };
 }

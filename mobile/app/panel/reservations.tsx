@@ -155,8 +155,17 @@ export default function Reservations() {
   const activeMobile = visible.some((c) => c.id === mobileCol) ? mobileCol : visible[0].id;
   const colWidth = Math.min(width * 0.86, 384);
   const step = colWidth + 12;
+  // Tabovi gore prate listanje kolona prstom (isto kao na webu): aktivni tab se mijenja odmah i ostaje vidljiv.
+  const tabsRef = useRef<any>(null);
+  const chipX = useRef<Record<string, number>>({});
+  const mobileRef = useRef<BoardColumn>(activeMobile);
+  useEffect(() => {
+    const x = chipX.current[activeMobile];
+    if (x !== undefined) tabsRef.current?.scrollTo({ x: Math.max(0, x - 24), animated: true });
+  }, [activeMobile]);
   const goTo = (id: BoardColumn) => {
     setMobileCol(id);
+    mobileRef.current = id;
     const i = visible.findIndex((c) => c.id === id);
     scroller.current?.scrollTo({ x: i * step, animated: true });
   };
@@ -222,11 +231,11 @@ export default function Reservations() {
           {error}
           {loading ? <T cls="py-10 text-center text-sm text-slate-500">Učitavanje prijava iz baze...</T> : (
             <>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -12 }} contentContainerStyle={{ paddingHorizontal: 12, gap: 8 }}>
+              <ScrollView ref={tabsRef} horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -12 }} contentContainerStyle={{ paddingHorizontal: 12, gap: 8 }}>
                 {visible.map((c) => {
                   const on = activeMobile === c.id;
                   return (
-                    <P key={c.id} onPress={() => goTo(c.id)} cls={`flex min-h-10 flex-row items-center gap-2 rounded-full border px-4 ${on ? 'border-blue-500 bg-blue-500' : 'border-white/10 bg-gray-900'}`}>
+                    <P key={c.id} onLayout={(e) => { chipX.current[c.id] = e.nativeEvent.layout.x; }} onPress={() => goTo(c.id)} cls={`flex min-h-10 flex-row items-center gap-2 rounded-full border px-4 ${on ? 'border-blue-500 bg-blue-500' : 'border-white/10 bg-gray-900'}`}>
                       <T cls={`text-xs font-semibold ${on ? 'text-white' : 'text-slate-400'}`}>{c.label}</T>
                       <V cls={`rounded-full px-1.5 ${on ? 'bg-white/20' : 'bg-white/[0.06]'}`}><T cls={`text-[10px] font-semibold ${on ? 'text-white' : 'text-slate-400'}`}>{columns[c.id].length}</T></V>
                     </P>
@@ -234,7 +243,7 @@ export default function Reservations() {
                 })}
               </ScrollView>
               <ScrollView ref={scroller} horizontal showsHorizontalScrollIndicator={false} snapToInterval={step} decelerationRate="fast" style={{ marginHorizontal: -12 }} contentContainerStyle={{ paddingHorizontal: 12, gap: 12 }}
-                onMomentumScrollEnd={(e) => { const i = Math.round(e.nativeEvent.contentOffset.x / step); const id = visible[Math.max(0, Math.min(visible.length - 1, i))].id; if (id !== activeMobile) setMobileCol(id); }}>
+                scrollEventThrottle={16} onScroll={(e) => { const i = Math.round(e.nativeEvent.contentOffset.x / step); const id = visible[Math.max(0, Math.min(visible.length - 1, i))].id; if (id !== mobileRef.current) { mobileRef.current = id; setMobileCol(id); } }}>
                 {visible.map((c) => {
                   const rows = columns[c.id];
                   const limited = (c.id === 'completed' || c.id === 'cancelled') && !expanded[c.id] ? rows.slice(0, PREVIEW) : rows;

@@ -20,7 +20,7 @@ import { useAccent } from '../../src/panel/theme';
 
 const MONTHS_GEN = ['januara', 'februara', 'marta', 'aprila', 'maja', 'juna', 'jula', 'augusta', 'septembra', 'oktobra', 'novembra', 'decembra'];
 const fmtDay = (t: number) => { const d = new Date(t); return `${d.getDate()}. ${MONTHS_GEN[d.getMonth()]}`; };
-const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.07] bg-gray-900/70 p-[22px]';
+const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
 const INPUT = 'w-full min-h-11 rounded-[8px] bg-white/[0.05] px-3.5 py-2.5 text-base text-white';
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -273,7 +273,7 @@ function BookingConfirmCard() {
     { auto: false, title: 'Ručno', text: 'Svaki novi termin čeka vašu potvrdu. Ako ga ne potvrdite u 24 sata, ističe.' },
   ];
   return (
-    <V cls="rounded-[14px] border border-white/[0.07] bg-gray-900/70 p-[22px]">
+    <V cls="rounded-[14px] border border-white/[0.06] bg-gray-900 p-4">
       <T cls="text-base font-semibold text-white">Potvrda termina</T>
       <T cls="mt-1 text-sm text-slate-400">Šta se dešava kad klijent zakaže termin preko vašeg linka.</T>
       <V cls="mt-4 gap-3">

@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import Icon from '../src/Icon';
 import { AppHeader } from '../src/chrome';
-import { Input, P, T, V } from '../src/ui';
+import { Input, P, T, V, useC } from '../src/ui';
 import { useT } from '../src/lang';
 import { SITE } from '../src/theme';
 
@@ -28,6 +28,7 @@ const field = 'w-full rounded-2xl border border-white/10 bg-white/[0.03] px-4 py
 const Label = ({ children }: { children: React.ReactNode }) => <T cls="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-400">{children}</T>;
 
 export default function Kontakt() {
+  const col = useC();
   const t = useT(TEXT);
   const [name, setName] = useState('');
   const [surname, setSurname] = useState('');
@@ -56,7 +57,7 @@ export default function Kontakt() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#030712' }}>
+    <View style={{ flex: 1, backgroundColor: col('#030712') }}>
       <AppHeader back />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingVertical: 24 }} keyboardShouldPersistTaps="handled">

@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, ActivityIndicator } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon, { type IconName } from '../../src/Icon';
-import { Input, P, T, V } from '../../src/ui';
+import { Input, P, T, V, LG, useC } from '../../src/ui';
 import { useLang, useT } from '../../src/lang';
 import { useAuth } from '../../src/auth';
 import { supabase } from '../../src/supabase';
@@ -15,6 +14,7 @@ import { SITE } from '../../src/theme';
 import AuthForm from '../../src/AuthForm';
 import { authErrorText } from '../../src/shared/authErrors';
 import { contactName, contactPhone, isValidName, isValidPhone, normalizePhone } from '../../src/shared/customerContact';
+import ThemeSwitch from '../../src/ThemeSwitch';
 
 // Moj profil: prepisano iz app/profil/page.tsx (podaci, e-mail, lozinka, jezik, brisanje računa, odjava).
 const TEXT = {
@@ -73,6 +73,7 @@ function Row({ icon, label, sub, onPress, danger, open, first }: { icon: IconNam
 const Card = ({ children }: { children: React.ReactNode }) => <V cls="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#0b1020]">{children}</V>;
 
 export default function Profil() {
+  const col = useC();
   const t = useT(TEXT);
   const { lang, setLang } = useLang();
   const { user, session, ready } = useAuth();
@@ -187,10 +188,10 @@ export default function Profil() {
     router.navigate('/');
   };
 
-  if (!ready) return <V cls="flex-1 items-center justify-center bg-[#030712]"><ActivityIndicator color="#3b82f6" /></V>;
+  if (!ready) return <V cls="flex-1 items-center justify-center bg-[#030712]"><ActivityIndicator color={col('#3b82f6')} /></V>;
   if (!user) {
     return (
-      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#050a18' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: col('#050a18') }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 32, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           <AuthForm />
         </ScrollView>
@@ -208,16 +209,16 @@ export default function Profil() {
   );
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#030712' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: col('#030712') }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 28, paddingBottom: 40, gap: 16 }} keyboardShouldPersistTaps="handled">
         <V cls="items-center pb-2">
           <Pressable onPress={uploadPhoto} disabled={busy !== ''} style={{ width: 96, height: 96 }}>
             {photo ? (
               <Image source={{ uri: photo }} style={{ width: 96, height: 96, borderRadius: 48, borderWidth: 2, borderColor: 'rgba(255,255,255,0.1)' }} />
             ) : (
-              <LinearGradient colors={['#3b82f6', '#9333ea']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' }}>
+              <LG colors={['#3b82f6', '#9333ea']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' }}>
                 <T cls="text-3xl font-black text-white">{initials}</T>
-              </LinearGradient>
+              </LG>
             )}
             <V cls="absolute bottom-0 right-0 h-8 w-8 items-center justify-center rounded-full border-2 border-[#030712] bg-blue-600">
               {busy === 'photo' ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="plus" size={16} color="#fff" />}
@@ -247,14 +248,14 @@ export default function Profil() {
 
         {stats?.owner ? (
           <P onPress={() => router.push('/panel')} cls="overflow-hidden rounded-3xl border border-blue-500/30">
-            <LinearGradient colors={['rgba(37,99,235,0.2)', 'rgba(124,58,237,0.15)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 16 }}>
+            <LG colors={['rgba(37,99,235,0.2)', 'rgba(124,58,237,0.15)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 16 }}>
               <V cls="h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600"><Icon name="dashboard" size={20} color="#fff" /></V>
               <V cls="min-w-0 flex-1">
                 <T cls="text-[15px] font-bold text-white">{t.panel}</T>
                 <T cls="text-xs text-blue-200/80">{t.panelSub}</T>
               </V>
               <T cls="text-lg text-blue-200">›</T>
-            </LinearGradient>
+            </LG>
           </P>
         ) : null}
 
@@ -285,6 +286,10 @@ export default function Profil() {
               <SaveBtn k="password" onPress={savePassword} />
             </V>
           ) : null}
+        </Card>
+
+        <Card>
+          <V cls="px-4 py-4"><ThemeSwitch lang={lang} /></V>
         </Card>
 
         <Card>

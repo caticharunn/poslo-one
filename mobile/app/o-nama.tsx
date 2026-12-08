@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Image, Linking, ScrollView, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { AppHeader } from '../src/chrome';
-import { P, T, V } from '../src/ui';
+import { P, T, V, useC } from '../src/ui';
 import { useT } from '../src/lang';
 
 // O nama: prepisano iz components/FounderSection.tsx.
@@ -23,10 +23,11 @@ const TEXT = {
 const LINKEDIN_URL = 'https://www.linkedin.com/in/harun-%C4%87ati%C4%87-a56045397';
 
 export default function ONama() {
+  const col = useC();
   const t = useT(TEXT);
   const [failed, setFailed] = useState(false);
   return (
-    <View style={{ flex: 1, backgroundColor: '#030712' }}>
+    <View style={{ flex: 1, backgroundColor: col('#030712') }}>
       <AppHeader back />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 48 }}>
         <V cls="mb-7 items-center">

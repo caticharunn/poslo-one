@@ -43,18 +43,6 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
   return lines;
 }
 
-function spaced(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, spacing: number) {
-  // Razmak između slova (ručno, jer letterSpacing ne radi u svim preglednicima).
-  const chars = [...text];
-  const total = chars.reduce((sum, c) => sum + ctx.measureText(c).width, 0) + spacing * (chars.length - 1);
-  let cx = x - total / 2;
-  ctx.textAlign = 'left';
-  for (const c of chars) {
-    ctx.fillText(c, cx, y);
-    cx += ctx.measureText(c).width + spacing;
-  }
-  ctx.textAlign = 'center';
-}
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
@@ -103,13 +91,21 @@ export async function drawPoster(input: PosterInput): Promise<HTMLCanvasElement>
     const lh = 170;
     const lw = Math.min(contentW * 0.7, (logo.naturalWidth / logo.naturalHeight) * lh);
     const realH = (logo.naturalHeight / logo.naturalWidth) * lw;
+    // Logo zadržava svoj oblik (kvadrat ili 16:9), sa zaobljenim ivicama i tankim rubom.
+    const r = Math.min(lw, realH) * 0.18;
+    ctx.save();
+    roundRect(ctx, cx - lw / 2, y, lw, realH, r);
+    ctx.clip();
     ctx.drawImage(logo, cx - lw / 2, y, lw, realH);
-    y += realH + 50;
+    ctx.restore();
+    ctx.save();
+    roundRect(ctx, cx - lw / 2, y, lw, realH, r);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = dark ? 'rgba(255,255,255,0.18)' : 'rgba(11,15,26,0.12)';
+    ctx.stroke();
+    ctx.restore();
+    y += realH + 20;
   }
-  ctx.fillStyle = dark ? '#a9bcff' : '#2563eb';
-  ctx.font = `700 30px ${SANS}`;
-  y += 30;
-  spaced(ctx, input.category.toUpperCase(), cx, y, 9);
 
   ctx.fillStyle = dark ? '#f4f5f8' : '#0b0f1a';
   let nameSize = 118;

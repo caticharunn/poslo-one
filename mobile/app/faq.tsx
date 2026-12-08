@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { AppHeader } from '../src/chrome';
-import { P, T, V } from '../src/ui';
+import { P, T, V, useC } from '../src/ui';
 import { useT } from '../src/lang';
 
 // Česta pitanja: prepisano iz components/FAQ.tsx (pitanja i odgovori isti).
@@ -69,10 +69,11 @@ const FAQS_BS = [
 
 
 export default function Faq() {
+  const col = useC();
   const [active, setActive] = useState<number | null>(null);
   const t = useT({ bs: { title: 'Često postavljana pitanja', faqs: FAQS_BS }, en: { title: 'Frequently asked questions', faqs: FAQS_EN } });
   return (
-    <View style={{ flex: 1, backgroundColor: '#030712' }}>
+    <View style={{ flex: 1, backgroundColor: col('#030712') }}>
       <AppHeader back />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 40 }}>
         <T display cls="mb-6 text-center text-3xl font-extrabold text-white">{t.title}</T>

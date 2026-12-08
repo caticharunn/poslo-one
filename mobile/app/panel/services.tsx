@@ -16,7 +16,7 @@ const fmtDay = (t: number) => { const d = new Date(t); return `${d.getDate()}. $
 type Service = { id: string; name: string; description: string | null; duration: string | null; price: number | null; price_on_request?: boolean | null };
 type Draft = { id: string; name: string; description: string; duration: string; price: string; priceOnRequest: boolean };
 const EMPTY: Draft = { id: '', name: '', description: '', duration: '', price: '', priceOnRequest: false };
-const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.07] bg-gray-900/70 p-[22px]';
+const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
 const INPUT = 'mt-2 w-full rounded-[8px] bg-white/[0.05] px-3 py-2.5 text-base text-white';
 
 function Radio({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) {

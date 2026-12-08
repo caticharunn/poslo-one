@@ -1,9 +1,28 @@
 import React, { createContext, useContext } from 'react';
 import { Image, Pressable, Text, TextInput, View, type ImageStyle, type PressableProps, type TextInputProps, type TextProps, type ViewProps } from 'react-native';
-import { tw, type TwTheme } from './tw';
+import { LinearGradient, type LinearGradientProps } from 'expo-linear-gradient';
+import { mapColor, mapStyle, tw, type TwTheme } from './tw';
+import { LIGHT_SOLID_CLASSES, LIGHT_SOLID_RESTORE } from './lightTheme';
 
 // Tema panela (boja i pozadina iz "Izgled panela"); van panela je null.
 export const ThemeCtx = createContext<TwTheme | null>(null);
+
+// U svijetloj temi, na punoj boji (dugme bg-blue-500 i sl.) bijeli tekst ostaje bijel, kao na webu.
+function childTheme(cls: string, th: TwTheme | null): TwTheme | null {
+  if (!th || !th.light) return th;
+  if (!cls.split(/\s+/).some((c) => LIGHT_SOLID_CLASSES.has(c))) return th;
+  return { id: `${th.id}~s`, colors: { ...th.colors, ...LIGHT_SOLID_RESTORE }, light: true };
+}
+function Themed({ th, children }: { cls: string; th: TwTheme | null; children: React.ReactNode }) {
+  const parent = useContext(ThemeCtx);
+  return parent === th ? <>{children}</> : <ThemeCtx.Provider value={th}>{children}</ThemeCtx.Provider>;
+}
+
+// Prelaz bojama prati temu (boje se mijenjaju isto kao u className).
+export function LG({ colors, ...rest }: LinearGradientProps) {
+  const th = useContext(ThemeCtx);
+  return <LinearGradient colors={(th ? colors.map((c) => mapColor(c as string, th)) : colors) as any} {...rest} />;
+}
 
 // Mali sloj iznad React Native-a da se className s weba prepiše 1:1:
 // V = div, T = tekst, P = dugme/link, Img = slika, Input = polje.
@@ -28,20 +47,20 @@ function split(style: Record<string, any>) {
 }
 
 export function V({ cls = '', style, children, ...rest }: ViewProps & { cls?: string }) {
-  const th = useContext(ThemeCtx);
+  const th = childTheme(cls, useContext(ThemeCtx));
   const parent = useContext(Inherit);
   const { text, box } = split(tw(cls, th));
   const inner = Object.keys(text).length ? { ...parent, ...text } : parent;
   return (
     <Inherit.Provider value={inner}>
-      <View style={[box, style]} {...rest}>{children}</View>
+      <View style={[box, mapStyle(style, th)]} {...rest}><Themed cls={cls} th={th}>{children}</Themed></View>
     </Inherit.Provider>
   );
 }
 
 // display = naslovi (h1, h2) u fontu Bricolage Grotesque, kao na webu.
 export function T({ cls = '', style, display, children, ...rest }: TextProps & { cls?: string; display?: boolean }) {
-  const th = useContext(ThemeCtx);
+  const th = childTheme(cls, useContext(ThemeCtx));
   const parent = useContext(Inherit);
   const own = tw(cls, th);
   const s: TextStyle = { ...parent, ...split(own).text };
@@ -50,24 +69,24 @@ export function T({ cls = '', style, display, children, ...rest }: TextProps & {
   const { box } = split(own);
   const ls = display && s.letterSpacing === undefined ? -0.035 * (s.fontSize || 16) : s.letterSpacing;
   return (
-    <Text allowFontScaling={false} style={[box, { ...s, fontWeight: undefined, fontFamily, letterSpacing: ls }, style]} {...rest}>
+    <Text allowFontScaling={false} style={[box, { ...s, fontWeight: undefined, fontFamily, letterSpacing: ls }, mapStyle(style, th)]} {...rest}>
       {children}
     </Text>
   );
 }
 
 export function P({ cls = '', style, children, pressedCls, ...rest }: PressableProps & { cls?: string; pressedCls?: string; children?: React.ReactNode }) {
-  const th = useContext(ThemeCtx);
+  const th = childTheme(cls, useContext(ThemeCtx));
   const parent = useContext(Inherit);
   const { text, box } = split(tw(cls, th));
   const inner = Object.keys(text).length ? { ...parent, ...text } : parent;
   return (
     <Inherit.Provider value={inner}>
       <Pressable
-        style={({ pressed }) => [box, pressed ? (pressedCls ? split(tw(pressedCls, th)).box : { opacity: 0.75 }) : null, style as any]}
+        style={({ pressed }) => [box, pressed ? (pressedCls ? split(tw(pressedCls, th)).box : { opacity: 0.75 }) : null, typeof style === 'function' ? style : mapStyle(style as any, th)]}
         {...rest}
       >
-        {children}
+        <Themed cls={cls} th={th}>{children}</Themed>
       </Pressable>
     </Inherit.Provider>
   );
@@ -87,9 +106,15 @@ export function Input({ cls = '', style, ...rest }: TextInputProps & { cls?: str
   return (
     <TextInput
       allowFontScaling={false}
-      placeholderTextColor="#64748b"
+      placeholderTextColor={mapColor('#64748b', th)}
       style={[{ ...s, fontWeight: undefined, fontFamily: MANROPE[weight], color: s.color || '#ffffff' }, style]}
       {...rest}
     />
   );
+}
+
+// Boja zadana direktno (pozadina ekrana, indikator): prati temu.
+export function useC() {
+  const th = useContext(ThemeCtx);
+  return (c: string) => mapColor(c, th);
 }

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Img, P, T, V } from '../ui';
+import { Img, P, T, V, LG } from '../ui';
 import { dashFetch } from './business';
 import { pickImages } from './image';
 import { useAccent } from './theme';
@@ -53,14 +52,14 @@ export default function CoverManager({ name, slug }: { name: string; slug?: stri
   } }]);
 
   return (
-    <V cls="min-w-0 overflow-hidden rounded-[14px] border border-white/[0.07] bg-gray-900/70">
+    <V cls="min-w-0 overflow-hidden rounded-[14px] border border-white/[0.06] bg-gray-900">
       <V cls="h-44">
         {cover ? (
           <>
             <Img uri={cover} cls="absolute inset-0 h-full w-full" />
-            <LinearGradient colors={['transparent', 'rgba(3,7,18,0.4)', A.g950]} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+            <LG colors={['transparent', 'rgba(3,7,18,0.4)', A.g950]} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
           </>
-        ) : <LinearGradient colors={[hexA(A.b900, 0.3), A.g900, A.g950]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />}
+        ) : <LG colors={[hexA(A.b900, 0.3), A.g900, A.g950]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />}
         <V cls="absolute bottom-0 left-0 right-0 p-[22px]">
           <T cls="text-[10px] font-bold uppercase tracking-widest text-blue-300">Pregled</T>
           <T cls="text-2xl font-black text-white" numberOfLines={1}>{name || 'Vaša firma'}</T>
