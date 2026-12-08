@@ -132,7 +132,7 @@ function Shell() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: A.g950 }} {...openPan.panHandlers}>
+    <View style={{ flex: 1, backgroundColor: A.g950 }}>
       {/* Zaglavlje */}
       <V cls="flex flex-row items-center justify-between border-b border-white/[0.06] bg-gray-900 px-3" style={{ paddingTop: insets.top, height: 64 + insets.top }}>
         <V cls="flex min-w-0 flex-1 flex-row items-center gap-3">
