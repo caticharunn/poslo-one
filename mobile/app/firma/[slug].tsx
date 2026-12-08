@@ -19,6 +19,7 @@ import Reviews from '../../src/firm/Reviews';
 import Inquiry from '../../src/firm/Inquiry';
 import StayPicker from '../../src/firm/StayPicker';
 import Photos from '../../src/firm/Photos';
+import SunSolution, { SUN_SLUG } from '../../src/firm/SunSolution';
 
 // Stranica firme i zakazivanje: prepisano iz components/BusinessBookingPage.tsx (isti koraci, tekstovi i pravila).
 
@@ -55,7 +56,14 @@ function Step({ n, title }: { n: number; title: string }) {
   );
 }
 
+// Sun Solution Mostar ima posebnu stranicu (samo upit, bez termina), kao app/katalog/sun-solution-mostar na webu.
 export default function Firma() {
+  const { slug } = useLocalSearchParams<{ slug: string }>();
+  if (String(slug || '') === SUN_SLUG) return <SunSolution />;
+  return <FirmaPage />;
+}
+
+function FirmaPage() {
   const col = useC();
   const { slug: rawSlug } = useLocalSearchParams<{ slug: string }>();
   const slug = String(rawSlug || '');

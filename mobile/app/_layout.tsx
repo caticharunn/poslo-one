@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -12,6 +12,8 @@ import { AuthProvider } from '../src/auth';
 import { LangProvider } from '../src/lang';
 import { MoreProvider } from '../src/chrome';
 import { ModeProvider, THEME_BG, useMode } from '../src/mode';
+import { router, usePathname } from 'expo-router';
+import { supabase } from '../src/supabase';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -43,11 +45,22 @@ export default function RootLayout() {
 
 function Root() {
   const { resolved } = useMode();
+  // Pri pokretanju (bez linka): neprijavljen korisnik ide na početni ekran s uvodom i prijavom, kao /app na webu.
+  const pathname = usePathname();
+  const first = useRef(pathname);
+  useEffect(() => {
+    if (first.current !== '/') return;
+    (async () => {
+      const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }) as any);
+      if (!data?.session) setTimeout(() => router.replace('/start'), 0);
+    })();
+  }, []);
   return (
     <>
       <StatusBar style={resolved === 'light' ? 'dark' : 'light'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: THEME_BG[resolved] }, animation: 'slide_from_right' }}>
         <Stack.Screen name="panel" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="start" options={{ gestureEnabled: false, animation: 'none' }} />
       </Stack>
     </>
   );

@@ -1,0 +1,212 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Image, PanResponder, View, useWindowDimensions } from 'react-native';
+import { router } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { LG, P, T, V, useC } from '../src/ui';
+import { useT } from '../src/lang';
+import { useMode } from '../src/mode';
+import { supabase } from '../src/supabase';
+import { googleSignIn } from '../src/google';
+
+// Početni ekran aplikacije: prepisano iz app/app/page.tsx.
+// Prijavljen korisnik ide na Početnu; neprijavljen prvi put vidi uvod (3 slajda), a poslije uvijek samo prijavu.
+// Pitanje za obavijesti (korak "notify" na webu) dolazi kad aplikacija dobije obavijesti na telefon.
+export const INTRO_KEY = 'poslo_intro_v1';
+
+const TEXT = {
+  bs: {
+    skip: 'Preskoči', next: 'Dalje', start: 'Počni',
+    slides: [
+      { t1: 'Pronađi firmu', t2: 'u svom gradu', s: 'Frizeri, praonice, apartmani, gradnja i još mnogo toga, sve na jednom mjestu.' },
+      { t1: 'Izaberi slobodan', t2: 'termin', s: 'Vidiš samo slobodna vremena, bez poziva i dopisivanja.' },
+      { t1: 'Potvrda odmah,', t2: 'podsjetnik dan prije', s: 'Ne moraš ništa pamtiti, javljamo ti na vrijeme.' },
+    ],
+    cats: ['Frizeri', 'Praonice', 'Apartmani', 'Zdravlje', 'Solari', 'Gradnja'],
+    search: 'Frizer u Mostaru…', confirmed: 'Termin je potvrđen', confirmedSub: 'Sutra u 10:30 · dobit ćeš podsjetnik',
+    reminder: 'Podsjetnik', reminderSub: 'Tvoj termin je sutra u 10:30',
+    welcome: 'Dobro došao', welcomeSub: 'Prijavi se da zakažeš prvi termin.',
+    google: 'Nastavi s Googleom', email: 'Prijavi se e-mailom', owner: 'Imaš firmu?', register: 'Registruj je besplatno',
+    googleError: 'Prijava s Googleom nije uspjela. Pokušaj ponovo.',
+  },
+  en: {
+    skip: 'Skip', next: 'Next', start: 'Get started',
+    slides: [
+      { t1: 'Find a business', t2: 'in your city', s: 'Hairdressers, car washes, apartments, construction and more, all in one place.' },
+      { t1: 'Pick a free', t2: 'time slot', s: 'You only see free times, no calls or messages.' },
+      { t1: 'Instant confirmation,', t2: 'reminder a day before', s: 'Nothing to remember, we let you know in time.' },
+    ],
+    cats: ['Hair', 'Car wash', 'Apartments', 'Health', 'Solar', 'Building'],
+    search: 'Hairdresser in Mostar…', confirmed: 'Booking confirmed', confirmedSub: 'Tomorrow at 10:30 · reminder on the way',
+    reminder: 'Reminder', reminderSub: 'Your booking is tomorrow at 10:30',
+    welcome: 'Welcome', welcomeSub: 'Sign in to book your first appointment.',
+    google: 'Continue with Google', email: 'Sign in with email', owner: 'Own a business?', register: 'Register it for free',
+    googleError: 'Google sign-in failed. Please try again.',
+  },
+};
+const CAT_COLORS = ['#f59e0b', '#10b981', '#8b5cf6', '#ef4444', '#06b6d4', '#f97316'];
+const LOGO = require('../assets/logo.png');
+const LOGO_LIGHT = require('../assets/logo-light.png');
+
+function GoogleMark() {
+  return (
+    <Svg viewBox="0 0 48 48" width={24} height={24}>
+      <Path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <Path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <Path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <Path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 38.4 44 33 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </Svg>
+  );
+}
+
+export default function AppStart() {
+  const col = useC();
+  const t = useT(TEXT);
+  const { resolved } = useMode();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const [stage, setStage] = useState<'logo' | 'intro' | 'login'>('logo');
+  const [slide, setSlide] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const x = useRef(new Animated.Value(0)).current;
+  const slideRef = useRef(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let signedIn = false;
+      try { signedIn = Boolean((await supabase.auth.getSession()).data.session); } catch {}
+      if (cancelled) return;
+      if (signedIn) { router.replace('/'); return; }
+      const seen = (await AsyncStorage.getItem(INTRO_KEY).catch(() => null)) === '1';
+      if (!cancelled) setStage(seen ? 'login' : 'intro');
+    })();
+    // Kad se prijava završi (e-mailom ili Googleom), ide se na Početnu.
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => { if (session) router.replace('/'); });
+    return () => { cancelled = true; sub.subscription.unsubscribe(); };
+  }, []);
+
+  const goTo = (i: number) => {
+    slideRef.current = i;
+    setSlide(i);
+    Animated.timing(x, { toValue: -i * width, duration: 500, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true }).start();
+  };
+  const finishIntro = () => {
+    AsyncStorage.setItem(INTRO_KEY, '1').catch(() => {});
+    setStage('login');
+  };
+  const nextSlide = () => (slideRef.current < 2 ? goTo(slideRef.current + 1) : finishIntro());
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy),
+    onPanResponderRelease: (_, g) => {
+      if (g.dx < -50) nextSlide();
+      else if (g.dx > 50 && slideRef.current > 0) goTo(slideRef.current - 1);
+    },
+  })).current;
+
+  const google = async () => {
+    setBusy(true); setError('');
+    try { await googleSignIn(); } catch { setError(t.googleError); } finally { setBusy(false); }
+  };
+
+  const illustrations = [
+    <V key="a" cls="w-full" style={{ maxWidth: 300 }}>
+      <V cls="mb-4 flex h-14 flex-row items-center gap-3 rounded-full border border-blue-400/30 bg-[#0f172a] px-5">
+        <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={col('#93c5fd')} strokeWidth={2.2} strokeLinecap="round"><Circle cx="11" cy="11" r="7" /><Path d="M20 20l-3.5-3.5" /></Svg>
+        <T cls="text-[15px] text-slate-500">{t.search}</T>
+      </V>
+      <V cls="flex flex-row flex-wrap justify-between gap-y-3">
+        {t.cats.map((c, i) => (
+          <V key={c} cls="items-center gap-2 rounded-2xl border border-white/[0.07] bg-[#0f172a] py-4" style={{ width: '31%' }}>
+            <View style={{ height: 36, width: 36, borderRadius: 12, backgroundColor: CAT_COLORS[i] }} />
+            <T cls="text-[12px] font-semibold text-slate-200">{c}</T>
+          </V>
+        ))}
+      </V>
+    </V>,
+    <V key="b" cls="h-[230px] w-[230px] rounded-[32px] border-2 border-blue-400/30 bg-[#0f172a]">
+      <V cls="h-14 rounded-t-[30px] bg-blue-600" />
+      <V cls="absolute -top-4 left-12 h-11 w-3.5 rounded-full bg-slate-200" />
+      <V cls="absolute -top-4 right-12 h-11 w-3.5 rounded-full bg-slate-200" />
+      <V cls="flex flex-row flex-wrap justify-between gap-y-3 p-5">
+        {Array.from({ length: 12 }).map((_, i) => <V key={i} cls={`h-8 rounded-lg ${i === 6 ? 'bg-blue-400' : 'bg-slate-800'}`} style={{ width: '21%' }} />)}
+      </V>
+    </V>,
+    <V key="c" cls="w-full gap-3" style={{ maxWidth: 320 }}>
+      <V cls="flex flex-row items-center gap-3 rounded-3xl border border-white/10 bg-[#111827] p-4">
+        <V cls="h-11 w-11 items-center justify-center rounded-xl bg-emerald-500">
+          <Svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke="#ffffff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12l5 5 9-10" /></Svg>
+        </V>
+        <V cls="flex-1"><T cls="text-[15px] font-bold text-white">{t.confirmed}</T><T cls="text-[12px] text-slate-400">{t.confirmedSub}</T></V>
+      </V>
+      <V cls="ml-6 flex flex-row items-center gap-3 rounded-3xl border border-white/[0.07] bg-[#111827]/90 p-4">
+        <V cls="h-10 w-10 items-center justify-center rounded-xl bg-amber-500">
+          <Svg viewBox="0 0 24 24" width={20} height={20} fill="#ffffff"><Path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zm0 18a2.5 2.5 0 0 0 2.4-2h-4.8A2.5 2.5 0 0 0 12 21z" /></Svg>
+        </V>
+        <V cls="flex-1"><T cls="text-[14px] font-bold text-white">{t.reminder}</T><T cls="text-[12px] text-slate-400">{t.reminderSub}</T></V>
+      </V>
+    </V>,
+  ];
+  const logo = resolved === 'light' ? LOGO_LIGHT : LOGO;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: col('#030712'), overflow: 'hidden' }}>
+      {stage !== 'logo' ? (
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+          <LG colors={['rgba(37,99,235,0.28)', 'transparent']} start={{ x: 0.12, y: 0.22 }} end={{ x: 0.6, y: 0.6 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+          <LG colors={['rgba(124,58,237,0.22)', 'transparent']} start={{ x: 0.95, y: 0.58 }} end={{ x: 0.45, y: 0.4 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+        </View>
+      ) : null}
+
+      {stage === 'intro' ? (
+        <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: 24 + insets.bottom }}>
+          <V cls="h-14 flex-row items-center justify-end px-5">
+            <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, alignItems: 'center' }}>
+              <Image source={logo} style={{ width: 52, height: 52 }} />
+            </View>
+            <P onPress={finishIntro}><T cls="text-[15px] font-semibold text-slate-400">{t.skip}</T></P>
+          </V>
+          <View style={{ flex: 1, overflow: 'hidden' }} {...pan.panHandlers}>
+            <Animated.View style={{ flex: 1, flexDirection: 'row', width: width * 3, transform: [{ translateX: x }] }}>
+              {t.slides.map((s, i) => (
+                <V key={i} cls="items-center px-7" style={{ width }} accessibilityElementsHidden={i !== slide}>
+                  <V cls="flex-1 items-center justify-center self-stretch">{illustrations[i]}</V>
+                  <T cls="text-center text-[30px] font-black leading-tight tracking-tight">{s.t1}{'\n'}<T cls="text-blue-400">{s.t2}</T></T>
+                  <T cls="mt-3 text-center text-[15px] leading-relaxed text-slate-400" style={{ maxWidth: 300 }}>{s.s}</T>
+                </V>
+              ))}
+            </Animated.View>
+          </View>
+          <V cls="mt-7 flex-row justify-center gap-2">
+            {[0, 1, 2].map((i) => <V key={i} cls={`h-1.5 rounded-full ${i === slide ? 'w-8 bg-blue-500' : 'w-3 bg-slate-700'}`} />)}
+          </V>
+          <V cls="px-6 pt-8">
+            <P onPress={nextSlide} cls="h-14 w-full items-center justify-center rounded-2xl bg-blue-600"><T cls="text-[16px] font-bold text-white">{slide < 2 ? t.next : t.start}</T></P>
+          </V>
+        </View>
+      ) : null}
+
+      {stage === 'login' ? (
+        <View style={{ flex: 1, paddingHorizontal: 24, paddingTop: insets.top, paddingBottom: 32 + insets.bottom }}>
+          <V cls="flex-1 items-center justify-center pb-6">
+            <Image source={logo} style={{ width: 132, height: 132, marginBottom: 32 }} />
+            <T cls="text-[34px] font-black tracking-tight">{t.welcome}</T>
+            <T cls="mt-2 text-center text-[15px] text-slate-400">{t.welcomeSub}</T>
+          </V>
+          <V cls="w-full gap-3 self-center" style={{ maxWidth: 384 }}>
+            {error ? <T cls="text-center text-sm text-red-400">{error}</T> : null}
+            <P onPress={google} disabled={busy} cls={`flex h-14 w-full flex-row items-center justify-center gap-3 rounded-2xl bg-white ${busy ? 'opacity-60' : ''}`}>
+              <GoogleMark /><T cls="text-[16px] font-bold text-[#0b1020]">{t.google}</T>
+            </P>
+            <P onPress={() => router.push('/prijava')} cls="h-14 w-full items-center justify-center rounded-2xl border border-white/15 bg-white/[0.06]">
+              <T cls="text-[16px] font-bold">{t.email}</T>
+            </P>
+            <T cls="pt-3 text-center text-[13px] text-slate-400">{t.owner} <T cls="font-semibold text-blue-300" onPress={() => router.push('/registracija')}>{t.register}</T></T>
+          </V>
+        </View>
+      ) : null}
+    </View>
+  );
+}

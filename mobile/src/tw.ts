@@ -129,6 +129,7 @@ function one(cls: string, s: Style) {
     case 'text-left': s.textAlign = 'left'; return;
     case 'text-right': s.textAlign = 'right'; return;
     case 'uppercase': s.textTransform = 'uppercase'; return;
+    case 'normal-case': s.textTransform = 'none'; return;
     case 'italic': s.fontStyle = 'italic'; return;
     case 'underline': s.textDecorationLine = 'underline'; return;
     case 'line-through': s.textDecorationLine = 'line-through'; return;
