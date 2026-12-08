@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Image, Linking, ScrollView, View } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
+import Image from '../src/CImage';
 import Svg, { Path } from 'react-native-svg';
 import { AppHeader } from '../src/chrome';
 import { P, T, V, useC } from '../src/ui';

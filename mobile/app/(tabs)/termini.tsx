@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView } from 'react-native';
+import { Modal, Pressable, ScrollView } from 'react-native';
+import Image from '../../src/CImage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

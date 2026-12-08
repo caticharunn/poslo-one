@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Linking, ScrollView, View } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
+import Image from '../CImage';
 import { router } from 'expo-router';
 import Icon from '../Icon';
 import { Input, P, T, V, useC } from '../ui';

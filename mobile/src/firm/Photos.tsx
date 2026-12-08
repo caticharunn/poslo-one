@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, useWindowDimensions } from 'react-native';
+import { Modal, Pressable, ScrollView, useWindowDimensions } from 'react-native';
+import Image from '../CImage';
 import { T, V } from '../ui';
 
 // Slike usluge: listaju se prstom, tačkice pokazuju gdje ste, dodir otvara sliku preko cijelog ekrana
