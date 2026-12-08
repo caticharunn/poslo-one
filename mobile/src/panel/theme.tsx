@@ -72,6 +72,8 @@ export function themeColors(raw: string, light = false): TwTheme {
     'blue-900': hslHex(h, s * 0.8, clamp(l - 30, 4, 100)),
     'blue-950': hslHex(h, s * 0.6, 12),
     ...SURFACES[surface],
+    // .dash-ink na webu: pomoćni tekst u tamnom panelu malo svjetliji.
+    'slate-500': '#8E9AB0', 'gray-500': '#959CAA', 'slate-400': '#AEB9CB', 'gray-400': '#B3B9C5',
   };
   return { id: `${accent}-${surface}`, colors };
 }
