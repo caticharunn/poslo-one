@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -16,6 +16,7 @@ import { ModeProvider, THEME_BG, useMode } from '../src/mode';
 import { router, usePathname } from 'expo-router';
 import { supabase } from '../src/supabase';
 import { GUEST_KEY } from '../src/keys';
+import { listenForTaps, registerPush, wantsNotify } from '../src/push';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -54,15 +55,24 @@ function Root() {
     if (first.current !== '/') return;
     (async () => {
       const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }) as any);
-      // Bez naloga ide na start, osim ako je ranije izabrao "Nastavi bez prijave".
+      // Bez naloga ide na start (osim ako je izabrao "Nastavi bez prijave"); prijavljen samo jednom, zbog pitanja za obavijesti.
       const guest = (await AsyncStorage.getItem(GUEST_KEY).catch(() => null)) === '1';
-      if (!data?.session && !guest) setTimeout(() => router.replace('/start'), 0);
+      if ((!data?.session && !guest) || (data?.session && (await wantsNotify()))) setTimeout(() => router.replace('/start'), 0);
     })();
+  }, []);
+  // Obavijesti: tap otvara pravi ekran; poslije prijave telefon se veže za nalog (ako je dozvoljeno).
+  useEffect(() => {
+    const stop = listenForTaps();
+    registerPush().catch(() => {});
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_IN') registerPush().catch(() => {});
+    });
+    return () => { stop(); sub.subscription.unsubscribe(); };
   }, []);
   return (
     <>
       <StatusBar style={resolved === 'light' ? 'dark' : 'light'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: THEME_BG[resolved] }, animation: 'slide_from_right' }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: THEME_BG[resolved] }, animation: Platform.OS === 'ios' ? 'default' : 'ios_from_right', animationDuration: 320 }}>
         <Stack.Screen name="panel" options={{ gestureEnabled: false }} />
         <Stack.Screen name="start" options={{ gestureEnabled: false, animation: 'none' }} />
       </Stack>

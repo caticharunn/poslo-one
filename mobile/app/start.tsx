@@ -11,10 +11,11 @@ import { useMode } from '../src/mode';
 import { supabase } from '../src/supabase';
 import { googleSignIn } from '../src/google';
 import { AppleButton, appleSignIn } from '../src/apple';
+import { NOTIFY_LATER_KEY, requestPush, wantsNotify } from '../src/push';
 
 // Početni ekran aplikacije: prepisano iz app/app/page.tsx.
 // Prijavljen korisnik ide na Početnu; neprijavljen prvi put vidi uvod (3 slajda), a poslije uvijek samo prijavu.
-// Pitanje za obavijesti (korak "notify" na webu) dolazi kad aplikacija dobije obavijesti na telefon.
+// Prije prijave (ili odmah, ako je već prijavljen) jednom pita za obavijesti, kao korak "notify" na webu.
 export const INTRO_KEY = 'poslo_intro_v1';
 import { GUEST_KEY } from '../src/keys';
 
@@ -33,6 +34,10 @@ const TEXT = {
     appleError: 'Prijava s Appleom nije uspjela. Pokušaj ponovo.', guest: 'Nastavi bez prijave',
     google: 'Nastavi s Googleom', email: 'Prijavi se e-mailom', owner: 'Imaš firmu?', register: 'Registruj je besplatno',
     googleError: 'Prijava s Googleom nije uspjela. Pokušaj ponovo.',
+    notifyTitle: 'Uključi obavijesti',
+    notifySub: 'Javit ćemo ti kad je termin potvrđen i podsjetiti te dan prije. Ako imaš firmu, odmah saznaš za svaku novu rezervaciju.',
+    notifyAllow: 'Dozvoli obavijesti',
+    notifyLater: 'Ne sada',
   },
   en: {
     skip: 'Skip', next: 'Next', start: 'Get started',
@@ -48,6 +53,10 @@ const TEXT = {
     appleError: 'Apple sign-in failed. Please try again.', guest: 'Continue without signing in',
     google: 'Continue with Google', email: 'Sign in with email', owner: 'Own a business?', register: 'Register it for free',
     googleError: 'Google sign-in failed. Please try again.',
+    notifyTitle: 'Turn on notifications',
+    notifySub: 'We let you know when a booking is confirmed and remind you a day before. Business owners hear about every new booking right away.',
+    notifyAllow: 'Allow notifications',
+    notifyLater: 'Not now',
   },
 };
 const CAT_COLORS = ['#f59e0b', '#10b981', '#8b5cf6', '#ef4444', '#06b6d4', '#f97316'];
@@ -71,7 +80,7 @@ export default function AppStart() {
   const { resolved } = useMode();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const [stage, setStage] = useState<'logo' | 'intro' | 'login'>('logo');
+  const [stage, setStage] = useState<'logo' | 'intro' | 'notify' | 'login'>('logo');
   const [slide, setSlide] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -83,13 +92,17 @@ export default function AppStart() {
     (async () => {
       let signedIn = false;
       try { signedIn = Boolean((await supabase.auth.getSession()).data.session); } catch {}
+      const askNotify = await wantsNotify();
       if (cancelled) return;
-      if (signedIn) { router.replace('/'); return; }
+      if (signedIn) {
+        if (askNotify) { afterNotify.current = '/'; setStage('notify'); } else router.replace('/');
+        return;
+      }
       const seen = (await AsyncStorage.getItem(INTRO_KEY).catch(() => null)) === '1';
-      if (!cancelled) setStage(seen ? 'login' : 'intro');
+      if (!cancelled) setStage(seen ? (askNotify ? 'notify' : 'login') : 'intro');
     })();
     // Kad se prijava završi (e-mailom ili Googleom), ide se na Početnu.
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => { if (session) router.replace('/'); });
+    const { data: sub } = supabase.auth.onAuthStateChange((e, session) => { if (session && e === 'SIGNED_IN') router.replace('/'); });
     return () => { cancelled = true; sub.subscription.unsubscribe(); };
   }, []);
 
@@ -98,9 +111,17 @@ export default function AppStart() {
     setSlide(i);
     Animated.timing(x, { toValue: -i * width, duration: 500, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true }).start();
   };
-  const finishIntro = () => {
+  const afterNotify = useRef<string | null>(null);
+  const finishIntro = async () => {
     AsyncStorage.setItem(INTRO_KEY, '1').catch(() => {});
-    setStage('login');
+    setStage((await wantsNotify()) ? 'notify' : 'login');
+  };
+  const doneNotify = async (allow: boolean) => {
+    if (allow) await requestPush();
+    // Pamti odgovor da se ekran ne pokazuje ponovo; uključiti se može kasnije u postavkama telefona.
+    else await AsyncStorage.setItem(NOTIFY_LATER_KEY, '1').catch(() => {});
+    if (afterNotify.current) router.replace(afterNotify.current as any);
+    else setStage('login');
   };
   const nextSlide = () => (slideRef.current < 2 ? goTo(slideRef.current + 1) : finishIntro());
   const pan = useRef(PanResponder.create({
@@ -198,6 +219,26 @@ export default function AppStart() {
           </V>
           <V cls="px-6 pt-8">
             <P onPress={nextSlide} cls="h-14 w-full items-center justify-center rounded-2xl bg-blue-600"><T cls="text-[16px] font-bold text-white">{slide < 2 ? t.next : t.start}</T></P>
+          </V>
+        </View>
+      ) : null}
+
+      {stage === 'notify' ? (
+        <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 28, paddingTop: insets.top, paddingBottom: 32 + insets.bottom }}>
+          <V cls="flex-1 items-center justify-center">
+            <V cls="mb-8 h-28 w-28 items-center justify-center rounded-[32px] border border-blue-500/30 bg-blue-600/15">
+              <Svg viewBox="0 0 24 24" width={56} height={56} fill="none" stroke={col('#60a5fa')} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                <Path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                <Path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+              </Svg>
+              <View style={{ position: 'absolute', right: -4, top: -4, height: 20, width: 20, borderRadius: 10, backgroundColor: '#ef4444', borderWidth: 4, borderColor: col('#030712') }} />
+            </V>
+            <T cls="text-center text-[30px] font-black leading-tight tracking-tight">{t.notifyTitle}</T>
+            <T cls="mt-3 text-center text-[15px] leading-relaxed text-slate-400" style={{ maxWidth: 320 }}>{t.notifySub}</T>
+          </V>
+          <V cls="w-full gap-3">
+            <P onPress={() => doneNotify(true)} cls="h-14 w-full items-center justify-center rounded-2xl bg-blue-600"><T cls="text-[16px] font-bold text-white">{t.notifyAllow}</T></P>
+            <P onPress={() => doneNotify(false)} cls="h-12 w-full items-center justify-center"><T cls="text-[15px] font-semibold text-slate-400">{t.notifyLater}</T></P>
           </V>
         </View>
       ) : null}

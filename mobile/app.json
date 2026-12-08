@@ -38,7 +38,13 @@
           "backgroundColor": "#030712"
         }
       ],
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "expo-notifications",
+        {
+          "color": "#2563eb"
+        }
+      ]
     ],
     "updates": {
       "url": "https://u.expo.dev/dc4427ae-3535-41fb-b568-9d0221d7441b"
