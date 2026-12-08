@@ -50,7 +50,7 @@ export function T({ cls = '', style, display, children, ...rest }: TextProps & {
   const { box } = split(own);
   const ls = display && s.letterSpacing === undefined ? -0.035 * (s.fontSize || 16) : s.letterSpacing;
   return (
-    <Text style={[box, { ...s, fontWeight: undefined, fontFamily, letterSpacing: ls }, style]} {...rest}>
+    <Text allowFontScaling={false} style={[box, { ...s, fontWeight: undefined, fontFamily, letterSpacing: ls }, style]} {...rest}>
       {children}
     </Text>
   );
@@ -86,6 +86,7 @@ export function Input({ cls = '', style, ...rest }: TextInputProps & { cls?: str
   const weight = String(s.fontWeight || '400');
   return (
     <TextInput
+      allowFontScaling={false}
       placeholderTextColor="#64748b"
       style={[{ ...s, fontWeight: undefined, fontFamily: MANROPE[weight], color: s.color || '#ffffff' }, style]}
       {...rest}

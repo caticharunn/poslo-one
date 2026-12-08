@@ -31,7 +31,9 @@ export default function RootLayout() {
         <AuthProvider>
           <MoreProvider>
             <StatusBar style="light" />
-            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#030712' }, animation: 'slide_from_right' }} />
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#030712' }, animation: 'slide_from_right' }}>
+              <Stack.Screen name="panel" options={{ gestureEnabled: false }} />
+            </Stack>
           </MoreProvider>
         </AuthProvider>
       </LangProvider>

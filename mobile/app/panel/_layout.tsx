@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, BackHandler, PanResponder, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Stack, router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../src/Icon';
@@ -20,6 +20,33 @@ function Shell() {
   const pathname = usePathname();
   const { business, ownerName, status, refresh } = useBusiness();
   const [menu, setMenu] = useState(false);
+  const { width: screenW } = useWindowDimensions();
+  const drawerW = Math.min(screenW * 0.86, 320);
+  const drag = useRef(new Animated.Value(0)).current;
+  const menuRef = useRef(false);
+  useEffect(() => {
+    menuRef.current = menu;
+    Animated.timing(drag, { toValue: menu ? drawerW : 0, duration: 180, useNativeDriver: true }).start();
+  }, [menu, drawerW, drag]);
+  const settle = (open: boolean) => {
+    if (open === menuRef.current) Animated.timing(drag, { toValue: open ? drawerW : 0, duration: 180, useNativeDriver: true }).start();
+    setMenu(open);
+  };
+  const horizontal = (g: { dx: number; dy: number }) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.3;
+  const openPan = useMemo(() => PanResponder.create({
+    // Rub ekrana uvijek otvara meni; dalje od ruba (do 45% širine) samo ako unutrašnji sadržaj ne lista ustranu.
+    onMoveShouldSetPanResponderCapture: (_, g) => !menuRef.current && g.x0 < 24 && g.dx > 0 && horizontal(g),
+    onMoveShouldSetPanResponder: (_, g) => !menuRef.current && g.x0 < screenW * 0.45 && g.dx > 0 && horizontal(g),
+    onPanResponderMove: (_, g) => drag.setValue(Math.max(0, Math.min(drawerW, g.dx))),
+    onPanResponderRelease: (_, g) => settle(g.dx > drawerW * 0.35 || g.vx > 0.5),
+    onPanResponderTerminate: () => settle(false),
+  }), [screenW, drawerW]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closePan = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_, g) => menuRef.current && g.dx < 0 && horizontal(g),
+    onPanResponderMove: (_, g) => drag.setValue(Math.max(0, Math.min(drawerW, drawerW + g.dx))),
+    onPanResponderRelease: (_, g) => settle(!(g.dx < -drawerW * 0.35 || g.vx < -0.5)),
+    onPanResponderTerminate: () => settle(true),
+  }), [drawerW]); // eslint-disable-line react-hooks/exhaustive-deps
   const [query, setQuery] = useState('');
   const [firmaOpen, setFirmaOpen] = useState(true);
   const mode = panelModeOf(categoryOf(business.category), business.jobs_enabled);
@@ -50,6 +77,10 @@ function Shell() {
   useEffect(() => {
     if (needsPlan && pathname && !pathname.startsWith('/panel/paket')) router.replace('/panel/paket');
   }, [needsPlan, pathname]);
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (menuRef.current) { setMenu(false); return true; } return false; });
+    return () => sub.remove();
+  }, []);
   const go = (item: NavItem) => { setMenu(false); router.replace(appRoute(item.href) as any); };
   const q = query.trim().toLowerCase();
   const match = (i: NavItem) => !q || labelOf(i).toLowerCase().includes(q);
@@ -83,7 +114,7 @@ function Shell() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: A.g950 }}>
+    <View style={{ flex: 1, backgroundColor: A.g950 }} {...openPan.panHandlers}>
       {/* Zaglavlje */}
       <V cls="flex flex-row items-center justify-between border-b border-white/[0.06] bg-gray-900 px-3" style={{ paddingTop: insets.top, height: 64 + insets.top }}>
         <V cls="flex min-w-0 flex-1 flex-row items-center gap-3">
@@ -119,10 +150,12 @@ function Shell() {
         </P>
       </V>
 
-      {/* Meni s lijeve strane */}
-      <Modal visible={menu} transparent animationType="none" onRequestClose={() => setMenu(false)}>
-        <View style={{ flex: 1, flexDirection: 'row' }}>
-          <V cls="h-full w-[86%] border-r border-white/[0.07] bg-gray-900 p-3" style={{ paddingTop: insets.top + 12, paddingBottom: Math.max(12, insets.bottom) }}>
+      {/* Meni s lijeve strane: otvara se povlačenjem prsta udesno i prati prst, kao na webu (useSwipeMenu). */}
+      <Animated.View pointerEvents={menu ? 'auto' : 'none'} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.6)', opacity: drag.interpolate({ inputRange: [0, drawerW], outputRange: [0, 1], extrapolate: 'clamp' }) }}>
+        <Pressable onPress={() => setMenu(false)} style={{ flex: 1 }} />
+      </Animated.View>
+      <Animated.View {...closePan.panHandlers} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: drawerW, transform: [{ translateX: drag.interpolate({ inputRange: [0, drawerW], outputRange: [-drawerW, 0], extrapolate: 'clamp' }) }] }}>
+          <V cls="h-full border-r border-white/[0.07] bg-gray-900 p-3" style={{ width: drawerW, paddingTop: insets.top + 12, paddingBottom: Math.max(12, insets.bottom) }}>
             <V cls="mb-3 flex flex-row items-center gap-3 px-1">
               <V cls="h-10 w-10 items-center justify-center rounded-xl bg-blue-500/15"><T cls="text-sm font-bold text-blue-300">{initials}</T></V>
               <V cls="min-w-0 flex-1">
@@ -154,9 +187,7 @@ function Shell() {
               </P>
             </V>
           </V>
-          <Pressable onPress={() => setMenu(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' }} />
-        </View>
-      </Modal>
+      </Animated.View>
     </View>
   );
 }
