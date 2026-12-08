@@ -4,7 +4,7 @@ import Image from '../src/CImage';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { LG, P, T, V, useC } from '../src/ui';
 import { useT } from '../src/lang';
 import { useMode } from '../src/mode';
@@ -85,6 +85,12 @@ export default function AppStart() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const x = useRef(new Animated.Value(0)).current;
+  const win = useWindowDimensions();
+  // Prelaz sa ekrana za pokretanje (ista tamna boja) na prvi ekran: sadržaj se mekano pojavi, bez bljeska.
+  const shown = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (stage !== 'logo') Animated.timing(shown, { toValue: 1, duration: 380, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true }).start();
+  }, [stage === 'logo']); // eslint-disable-line react-hooks/exhaustive-deps
   const slideRef = useRef(0);
 
   useEffect(() => {
@@ -187,13 +193,9 @@ export default function AppStart() {
   const logo = resolved === 'light' ? LOGO_LIGHT : LOGO;
 
   return (
-    <View style={{ flex: 1, backgroundColor: col('#030712'), overflow: 'hidden' }}>
-      {stage !== 'logo' ? (
-        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
-          <LG colors={['rgba(37,99,235,0.28)', 'transparent']} start={{ x: 0.12, y: 0.22 }} end={{ x: 0.6, y: 0.6 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-          <LG colors={['rgba(124,58,237,0.22)', 'transparent']} start={{ x: 0.95, y: 0.58 }} end={{ x: 0.45, y: 0.4 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-        </View>
-      ) : null}
+    <Animated.View style={{ flex: 1, backgroundColor: col('#030712'), overflow: 'hidden' }}>
+      <Animated.View style={{ flex: 1, opacity: shown }}>
+      {stage !== 'logo' ? <Glow w={win.width} h={win.height} /> : null}
 
       {stage === 'intro' ? (
         <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: 24 + insets.bottom }}>
@@ -264,6 +266,30 @@ export default function AppStart() {
           </V>
         </View>
       ) : null}
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+// Sjaj u pozadini prepisan sa weba: dva kružna prelaza (radial-gradient circle at 12% 22% i 95% 58%, do 45%).
+function Glow({ w, h }: { w: number; h: number }) {
+  const r = (cx: number, cy: number) => 0.45 * Math.hypot(Math.max(cx, 1 - cx) * w, Math.max(cy, 1 - cy) * h);
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+      <Svg width={w} height={h}>
+        <Defs>
+          <RadialGradient id="g1" cx={0.12 * w} cy={0.22 * h} r={r(0.12, 0.22)} gradientUnits="userSpaceOnUse">
+            <Stop offset="0" stopColor="#2563eb" stopOpacity={0.28} />
+            <Stop offset="1" stopColor="#2563eb" stopOpacity={0} />
+          </RadialGradient>
+          <RadialGradient id="g2" cx={0.95 * w} cy={0.58 * h} r={r(0.95, 0.58)} gradientUnits="userSpaceOnUse">
+            <Stop offset="0" stopColor="#7c3aed" stopOpacity={0.22} />
+            <Stop offset="1" stopColor="#7c3aed" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect x={0} y={0} width={w} height={h} fill="url(#g1)" />
+        <Rect x={0} y={0} width={w} height={h} fill="url(#g2)" />
+      </Svg>
     </View>
   );
 }
