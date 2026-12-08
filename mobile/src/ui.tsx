@@ -30,7 +30,8 @@ export function LG({ colors, ...rest }: LinearGradientProps) {
 
 const TEXT_KEYS = ['color', 'fontSize', 'lineHeight', 'fontWeight', 'letterSpacing', 'textTransform', 'textAlign', 'fontStyle', 'textDecorationLine'];
 type TextStyle = Record<string, any>;
-const Inherit = createContext<TextStyle>({ color: '#ffffff', fontSize: 16, fontWeight: '400' });
+// _root: boja teksta nije nigdje zadana (kao boja body-ja na webu), pa prati temu.
+const Inherit = createContext<TextStyle>({ color: '#ffffff', fontSize: 16, fontWeight: '400', _root: true });
 
 const MANROPE: Record<string, string> = {
   '400': 'Manrope_400Regular', '500': 'Manrope_500Medium', '600': 'Manrope_600SemiBold', '700': 'Manrope_700Bold', '800': 'Manrope_800ExtraBold', '900': 'Manrope_800ExtraBold',
@@ -50,7 +51,7 @@ export function V({ cls = '', style, children, ...rest }: ViewProps & { cls?: st
   const th = childTheme(cls, useContext(ThemeCtx));
   const parent = useContext(Inherit);
   const { text, box } = split(tw(cls, th));
-  const inner = Object.keys(text).length ? { ...parent, ...text } : parent;
+  const inner = Object.keys(text).length ? { ...parent, ...text, _root: parent._root && !text.color } : parent;
   return (
     <Inherit.Provider value={inner}>
       <View style={[box, mapStyle(style, th)]} {...rest}><Themed cls={cls} th={th}>{children}</Themed></View>
@@ -63,14 +64,16 @@ export function T({ cls = '', style, display, children, ...rest }: TextProps & {
   const th = childTheme(cls, useContext(ThemeCtx));
   const parent = useContext(Inherit);
   const own = tw(cls, th);
-  const s: TextStyle = { ...parent, ...split(own).text };
+  const ownText = split(own).text;
+  const s: TextStyle = { ...parent, ...ownText, _root: parent._root && !ownText.color };
+  if (s._root) s.color = mapColor('#ffffff', th);
   const weight = String(s.fontWeight || '400');
   const fontFamily = (display ? BRICOLAGE : MANROPE)[weight] || MANROPE['400'];
   const { box } = split(own);
   const ls = display && s.letterSpacing === undefined ? -0.035 * (s.fontSize || 16) : s.letterSpacing;
   return (
-    <Text allowFontScaling={false} style={[box, { ...s, fontWeight: undefined, fontFamily, letterSpacing: ls }, mapStyle(style, th)]} {...rest}>
-      {children}
+    <Text allowFontScaling={false} style={[box, { ...s, _root: undefined, fontWeight: undefined, fontFamily, letterSpacing: ls }, mapStyle(style, th)]} {...rest}>
+      <Inherit.Provider value={s}>{children}</Inherit.Provider>
     </Text>
   );
 }
@@ -79,7 +82,7 @@ export function P({ cls = '', style, children, pressedCls, ...rest }: PressableP
   const th = childTheme(cls, useContext(ThemeCtx));
   const parent = useContext(Inherit);
   const { text, box } = split(tw(cls, th));
-  const inner = Object.keys(text).length ? { ...parent, ...text } : parent;
+  const inner = Object.keys(text).length ? { ...parent, ...text, _root: parent._root && !text.color } : parent;
   return (
     <Inherit.Provider value={inner}>
       <Pressable
