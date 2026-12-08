@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Linking, RefreshControl, ScrollView, useWindowDimensions } from 'react-native';
+import { Alert, AppState, FlatList, Linking, RefreshControl, ScrollView, useWindowDimensions } from 'react-native';
 import { usePref } from '../../src/panel/prefs';
 import { useLocalSearchParams } from 'expo-router';
 import { P, T, V } from '../../src/ui';
@@ -207,9 +207,42 @@ export default function Reservations() {
 
   const error = errorMsg ? <V cls="rounded-xl border border-red-800 bg-red-950/50 p-4"><T cls="text-sm text-red-200">{errorMsg}</T></V> : null;
 
+  // Lista može imati stotine termina: crta se samo ono što je na ekranu (FlatList).
+  const renderRes = ({ item: res }: { item: Reservation }) => {
+              const status = res.status || 'Aktivno';
+    const [tone, text] = badgeTone(normalizedStatus(status));
+    return (
+      <V cls={`gap-3 rounded-[14px] border bg-gray-900 p-4 ${highlightId === res.id ? 'border-blue-500' : 'border-white/[0.06]'}`}>
+        <V cls="flex flex-row items-start justify-between gap-3">
+          <V cls="min-w-0 flex-1">
+            <T cls="font-semibold text-white">{res.customer_name || 'Klijent'}</T>
+            <T cls="mt-1 text-xs text-blue-300">{res.customer_phone || 'Telefon nije naveden'}</T>
+          </V>
+          <V cls={`rounded-full border px-2.5 py-1 ${tone}`}><T cls={`text-[11px] font-semibold ${text}`}>{statusLabel(status)}</T></V>
+        </V>
+        <V cls="flex flex-row flex-wrap gap-y-2 border-t border-white/[0.06] pt-3">
+          <V cls="w-full"><T cls="text-xs text-slate-500">Usluga</T><T cls="mt-0.5 text-xs text-slate-200">{res.service_name || 'Usluga'}</T></V>
+          <V cls="w-1/2"><T cls="text-xs text-slate-500">Datum i vrijeme</T><T cls="mt-0.5 text-xs text-slate-200">{res.reservation_date ? fullDate(new Date(res.reservation_date)) : '-'}</T></V>
+          <V cls="w-1/2"><T cls="text-xs text-slate-500">Cijena</T><T cls="mt-0.5 text-xs font-semibold text-white">{priceLabel(res.price)}</T></V>
+        </V>
+        <V cls="flex flex-row flex-wrap gap-2 border-t border-white/[0.06] pt-3">{actions(res)}</V>
+      </V>
+    );
+  };
+
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 24 }} keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void fetchReservations(true); }} />}>
+    <FlatList
+      data={view === 'list' && !loading ? filtered : []}
+      keyExtractor={(r) => r.id}
+      renderItem={renderRes}
+      initialNumToRender={8}
+      windowSize={7}
+      ItemSeparatorComponent={() => <V cls="h-3" />}
+      contentContainerStyle={{ padding: 12, paddingBottom: 48 }}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={<RefreshControl refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void fetchReservations(true); }} />}
+      ListHeaderComponent={
+        <V cls="gap-6 pb-3">
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">{stay ? 'Boravci' : 'Rezervacije i kalendar'}</T>
         <T cls="mt-1 text-sm text-slate-400">{stay ? 'Sve rezervacije smještaja i njihov status. Zauzete noći vidite u "Kalendar zauzetosti".' : 'Automatski pregled svih prijava klijenata, termina i statusa.'}</T>
@@ -281,33 +314,15 @@ export default function Reservations() {
             ))}
           </V>
           {error}
-          <V cls="gap-3">
+          <V>
             {loading ? <T cls="py-10 text-center text-sm text-slate-500">Učitavanje prijava iz baze...</T> : filtered.length === 0 ? (
               <T cls="rounded-xl border border-white/[0.07] bg-gray-900/60 px-4 py-10 text-center text-sm text-slate-500">Nema pristiglih prijava u ovoj kategoriji.</T>
-            ) : filtered.map((res) => {
-              const status = res.status || 'Aktivno';
-              const [tone, text] = badgeTone(normalizedStatus(status));
-              return (
-                <V key={res.id} cls={`gap-3 rounded-[14px] border bg-gray-900/70 p-4 ${highlightId === res.id ? 'border-blue-500' : 'border-white/[0.07]'}`}>
-                  <V cls="flex flex-row items-start justify-between gap-3">
-                    <V cls="min-w-0 flex-1">
-                      <T cls="font-semibold text-white">{res.customer_name || 'Klijent'}</T>
-                      <T cls="mt-1 text-xs text-blue-300">{res.customer_phone || 'Telefon nije naveden'}</T>
-                    </V>
-                    <V cls={`rounded-full border px-2.5 py-1 ${tone}`}><T cls={`text-[11px] font-semibold ${text}`}>{statusLabel(status)}</T></V>
-                  </V>
-                  <V cls="flex flex-row flex-wrap gap-y-2 border-t border-white/[0.06] pt-3">
-                    <V cls="w-full"><T cls="text-xs text-slate-500">Usluga</T><T cls="mt-0.5 text-xs text-slate-200">{res.service_name || 'Usluga'}</T></V>
-                    <V cls="w-1/2"><T cls="text-xs text-slate-500">Datum i vrijeme</T><T cls="mt-0.5 text-xs text-slate-200">{res.reservation_date ? fullDate(new Date(res.reservation_date)) : '-'}</T></V>
-                    <V cls="w-1/2"><T cls="text-xs text-slate-500">Cijena</T><T cls="mt-0.5 text-xs font-semibold text-white">{priceLabel(res.price)}</T></V>
-                  </V>
-                  <V cls="flex flex-row flex-wrap gap-2 border-t border-white/[0.06] pt-3">{actions(res)}</V>
-                </V>
-              );
-            })}
+            ) : null}
           </V>
         </>
       )}
-    </ScrollView>
+        </V>
+      }
+    />
   );
 }

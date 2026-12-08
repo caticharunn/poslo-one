@@ -12,14 +12,20 @@ export function useEntry() {
 }
 
 export function CountUp({ value, entry, format, cls, style }: { value: number; entry: number; format?: (n: number) => string; cls?: string; style?: any }) {
-  const [shown, setShown] = useState(0);
+  const [shown, setShown] = useState(value);
   const raf = useRef<number | null>(null);
   useEffect(() => {
+    if (!value) { setShown(0); return; }
+    // Osvježava samo ovaj broj, najviše 30 puta u sekundi (dovoljno glatko, a manje posla za telefon).
     const start = Date.now();
+    let last = 0;
     const tick = () => {
-      const p = Math.min(1, (Date.now() - start) / DURATION);
-      const e = 1 - Math.pow(1 - p, 3);
-      setShown(value * e);
+      const now = Date.now();
+      const p = Math.min(1, (now - start) / DURATION);
+      if (now - last >= 33 || p === 1) {
+        last = now;
+        setShown(value * (1 - Math.pow(1 - p, 3)));
+      }
       if (p < 1) raf.current = requestAnimationFrame(tick);
     };
     setShown(0);
@@ -30,20 +36,20 @@ export function CountUp({ value, entry, format, cls, style }: { value: number; e
   return <T cls={cls} style={style}>{out}</T>;
 }
 
-// Vrijednost 0..100 koja raste od nule pri svakom ulasku (za visinu stupca ili širinu trake).
-export function useGrow(pct: number, entry: number) {
+// Stupci i trake rastu od nule pri svakom ulasku. Animaciju radi telefon sam (native), bez posla za JavaScript po sličici.
+function useGrowNative(entry: number, deps: unknown) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     v.setValue(0);
-    Animated.timing(v, { toValue: pct, duration: DURATION, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
-  }, [pct, entry, v]);
-  return v.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] });
+    Animated.timing(v, { toValue: 1, duration: DURATION, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [entry, deps, v]);
+  return v;
 }
 export function GrowBar({ pct, entry, children, style }: { pct: number; entry: number; children: React.ReactNode; style?: any }) {
-  const h = useGrow(pct, entry);
-  return <Animated.View style={[{ height: h, width: '100%' }, style]}>{children}</Animated.View>;
+  const v = useGrowNative(entry, pct);
+  return <Animated.View style={[{ height: `${pct}%`, width: '100%', transformOrigin: 'bottom', transform: [{ scaleY: v }] }, style]}>{children}</Animated.View>;
 }
 export function GrowFill({ pct, entry, children, style }: { pct: number; entry: number; children: React.ReactNode; style?: any }) {
-  const w = useGrow(pct, entry);
-  return <Animated.View style={[{ width: w, height: '100%' }, style]}>{children}</Animated.View>;
+  const v = useGrowNative(entry, pct);
+  return <Animated.View style={[{ width: `${pct}%`, height: '100%', transformOrigin: 'left', transform: [{ scaleX: v }] }, style]}>{children}</Animated.View>;
 }

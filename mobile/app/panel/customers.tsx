@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, View } from 'react-native';
+import { FlatList, Linking, Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../src/Icon';
 import { Input, P, T, V } from '../../src/ui';
@@ -122,8 +122,41 @@ export default function Customers() {
   };
   const statusTone = (s: string) => (isCancelled(s) ? 'text-red-300' : isCompleted(s) ? 'text-blue-300' : normalize(s) === 'potvrdjeno' ? 'text-emerald-300' : 'text-amber-300');
 
+  // Duga lista klijenata: crta se samo ono što je na ekranu (FlatList), a ne svi odjednom.
+  const renderRow = ({ item: c, index: i }: { item: Customer; index: number }) => {
+    const last = i === visibleCustomers.length - 1;
+    return (
+      <P onPress={() => open(c.key)} cls={`flex flex-row flex-wrap items-center gap-x-4 gap-y-2 border-x border-white/[0.06] bg-gray-900 px-4 py-3.5 ${i > 0 ? 'border-t border-t-white/[0.05]' : 'rounded-t-[14px] border-t border-t-white/[0.06]'} ${last ? 'rounded-b-[14px] border-b border-b-white/[0.06]' : ''}`}>
+        <V cls="h-10 w-10 items-center justify-center rounded-full bg-blue-500/15"><T cls="text-sm font-bold text-blue-300">{c.name.slice(0, 1).toUpperCase()}</T></V>
+        <V cls="min-w-0 flex-1">
+          <V cls="flex flex-row flex-wrap items-center gap-1.5">
+            <T cls="text-sm font-semibold text-white" numberOfLines={1}>{c.name}</T>
+            {tagsOf(c).map((t) => <Tag key={t.label} t={t} />)}
+            {notes[c.key] ? <V cls="h-1.5 w-1.5 rounded-full bg-blue-400" /> : null}
+          </V>
+          <T cls="text-xs text-slate-400" numberOfLines={1}>{c.phone || c.email || 'Kontakt nije naveden'}</T>
+        </V>
+        <V cls="w-full flex-row items-end justify-between pl-14">
+          <V><T cls="text-xs font-semibold text-slate-200">{c.visits.length}</T><T cls="text-xs text-slate-400">rezervacija</T></V>
+          <V><T cls="text-xs text-slate-200">{formatDate(c.lastReservation)}</T><T cls="text-xs text-slate-400">zadnja posjeta</T></V>
+          <T cls="text-sm font-semibold text-emerald-400">{money(c.totalSpent)}</T>
+        </V>
+      </P>
+    );
+  };
+
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled">
+    <>
+    <FlatList
+      data={loading ? [] : visibleCustomers}
+      keyExtractor={(c) => c.key}
+      renderItem={renderRow}
+      initialNumToRender={12}
+      windowSize={7}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ padding: 12, paddingBottom: 48 }}
+      ListHeaderComponent={
+        <V cls="mb-5 gap-5">
       <V cls="gap-4">
         <V>
           <T display cls="text-3xl font-bold tracking-tight text-white">Klijenti</T>
@@ -159,29 +192,16 @@ export default function Customers() {
         ))}
       </V>
 
-      <V cls="rounded-[14px] border border-white/[0.06] bg-gray-900">
-        {loading ? <V cls="gap-3 p-4">{[0, 1, 2, 3].map((i) => <V key={i} cls="h-16 rounded-lg bg-white/5" />)}</V> : visibleCustomers.length === 0 ? (
-          <T cls="px-4 py-14 text-center text-sm text-slate-500">{search ? 'Nema rezultata pretrage.' : 'Još nema evidentiranih klijenata. Pojavit će se čim prva rezervacija stigne.'}</T>
-        ) : visibleCustomers.map((c, i) => (
-          <P key={c.key} onPress={() => open(c.key)} cls={`flex flex-row flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 ${i > 0 ? 'border-t border-white/[0.05]' : ''}`}>
-            <V cls="h-10 w-10 items-center justify-center rounded-full bg-blue-500/15"><T cls="text-sm font-bold text-blue-300">{c.name.slice(0, 1).toUpperCase()}</T></V>
-            <V cls="min-w-0 flex-1">
-              <V cls="flex flex-row flex-wrap items-center gap-1.5">
-                <T cls="text-sm font-semibold text-white" numberOfLines={1}>{c.name}</T>
-                {tagsOf(c).map((t) => <Tag key={t.label} t={t} />)}
-                {notes[c.key] ? <V cls="h-1.5 w-1.5 rounded-full bg-blue-400" /> : null}
-              </V>
-              <T cls="text-xs text-slate-400" numberOfLines={1}>{c.phone || c.email || 'Kontakt nije naveden'}</T>
-            </V>
-            <V cls="w-full flex-row items-end justify-between pl-14">
-              <V><T cls="text-xs font-semibold text-slate-200">{c.visits.length}</T><T cls="text-xs text-slate-400">rezervacija</T></V>
-              <V><T cls="text-xs text-slate-200">{formatDate(c.lastReservation)}</T><T cls="text-xs text-slate-400">zadnja posjeta</T></V>
-              <T cls="text-sm font-semibold text-emerald-400">{money(c.totalSpent)}</T>
-            </V>
-          </P>
-        ))}
-      </V>
-
+        </V>
+      }
+      ListEmptyComponent={
+        <V cls="rounded-[14px] border border-white/[0.06] bg-gray-900">
+          {loading ? <V cls="gap-3 p-4">{[0, 1, 2, 3].map((i) => <V key={i} cls="h-16 rounded-lg bg-white/5" />)}</V> : (
+            <T cls="px-4 py-14 text-center text-sm text-slate-500">{search ? 'Nema rezultata pretrage.' : 'Još nema evidentiranih klijenata. Pojavit će se čim prva rezervacija stigne.'}</T>
+          )}
+        </V>
+      }
+    />
       <Modal visible={!!selected} transparent animationType="slide" onRequestClose={() => setSelectedKey('')}>
         <View style={{ flex: 1, flexDirection: 'row' }}>
           <Pressable onPress={() => setSelectedKey('')} style={{ width: 24, backgroundColor: 'rgba(0,0,0,0.6)' }} />
@@ -241,6 +261,6 @@ export default function Customers() {
           ) : null}
         </View>
       </Modal>
-    </ScrollView>
+    </>
   );
 }
