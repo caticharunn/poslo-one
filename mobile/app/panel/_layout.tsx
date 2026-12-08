@@ -12,6 +12,7 @@ import { BOTTOM_BY_MODE, MAIN_BY_MODE, SECTIONS, appRoute, type NavItem } from '
 import { panelModeOf } from '../../src/shared/panelMode';
 import { categoryOf } from '../../src/shared/catalog';
 import { supabase } from '../../src/supabase';
+import { clearLocalCache } from '../../src/cache';
 import AuthForm from '../../src/AuthForm';
 import NotificationBell from '../../src/panel/NotificationBell';
 import { PanelTheme, useAccent } from '../../src/panel/theme';
@@ -197,7 +198,7 @@ function Shell() {
               {SECTIONS[1].items.filter(match).map(navLink)}
             </ScrollView>
             <V cls="gap-1 px-3 pt-2">
-              <P onPress={() => { setMenu(false); router.navigate('/'); }} cls="flex h-10 flex-row items-center gap-3 rounded-xl px-1">
+              <P onPress={() => { setMenu(false); if (router.canGoBack()) router.back(); else router.replace('/'); }} cls="flex h-10 flex-row items-center gap-3 rounded-xl px-1">
                 <Icon name="home" size={18} color="#64748b" /><T cls="text-sm font-medium text-slate-400">Nazad u aplikaciju</T>
               </P>
               <V cls="flex flex-row items-center gap-2.5 rounded-xl bg-gray-900 p-2.5">
@@ -206,7 +207,7 @@ function Shell() {
                   <T cls="text-[13px] font-semibold text-white" numberOfLines={1}>{ownerName && !ownerName.includes('@') ? ownerName : business.name}</T>
                   <T cls="text-[11px] text-slate-500" numberOfLines={1}>{user?.email || business.owner_email}</T>
                 </V>
-                <P onPress={async () => { setMenu(false); await supabase.auth.signOut(); router.replace('/'); }} accessibilityLabel="Odjavi se" cls="rounded-lg p-1.5"><Icon name="logout" size={18} color="#f87171" /></P>
+                <P onPress={async () => { setMenu(false); await clearLocalCache(); await supabase.auth.signOut(); router.replace('/'); }} accessibilityLabel="Odjavi se" cls="rounded-lg p-1.5"><Icon name="logout" size={18} color="#f87171" /></P>
               </V>
             </V>
           </V>

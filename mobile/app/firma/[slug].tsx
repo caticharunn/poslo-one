@@ -444,7 +444,7 @@ function FirmaPage() {
                               const isTaken = overlaps(s, s + dur * 60000, busy);
                               const on = resTime === tm;
                               return (
-                                <P key={tm} disabled={isTaken} onPress={() => setResTime(tm)} cls={`items-center rounded-xl border py-2 ${isTaken ? 'border-white/5 bg-gray-900/50 opacity-40' : on ? 'border-blue-400 bg-blue-600' : 'border-white/10 bg-[#030712]'}`} style={{ width: (width - 32 - 48 - 16) / 3 }}>
+                                <P key={tm} disabled={isTaken} onPress={() => setResTime(tm)} cls={`items-center rounded-xl border py-2 ${isTaken ? 'border-white/5 bg-gray-900/50 opacity-40' : on ? 'border-blue-400 bg-blue-600' : 'border-white/10 bg-[#030712]'}`} style={{ width: '31%', transform: on ? [{ scale: 1.05 }] : undefined }}>
                                   <T cls={`text-xs font-bold ${isTaken ? 'text-gray-600 line-through' : on ? 'text-white' : 'text-gray-300'}`}>{tm}{isTaken ? ` (${t.taken})` : ''}</T>
                                 </P>
                               );

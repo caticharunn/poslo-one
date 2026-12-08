@@ -87,6 +87,8 @@ export function T({ cls = '', style, display, children, ...rest }: TextProps & {
   );
 }
 
+// Pritisak kao na webu (html.app-ui button:active): dugme lagano utone, scale 0.97.
+const PRESSED = { transform: [{ scale: 0.97 }] };
 export function P({ cls = '', style, children, pressedCls, ...rest }: PressableProps & { cls?: string; pressedCls?: string; children?: React.ReactNode }) {
   const th = childTheme(cls, useContext(ThemeCtx));
   const parent = useContext(Inherit);
@@ -95,7 +97,7 @@ export function P({ cls = '', style, children, pressedCls, ...rest }: PressableP
   return (
     <Inherit.Provider value={inner}>
       <Pressable
-        style={({ pressed }) => [box, pressed ? (pressedCls ? split(tw(pressedCls, th)).box : { opacity: 0.75 }) : null, typeof style === 'function' ? style : mapStyle(style as any, th)]}
+        style={({ pressed }) => [box, pressed ? (pressedCls ? split(tw(pressedCls, th)).box : PRESSED) : null, typeof style === 'function' ? style : mapStyle(style as any, th)]}
         {...rest}
       >
         {lightButton(cls, th) ? <ButtonFill box={box} /> : null}
