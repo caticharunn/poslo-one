@@ -10,8 +10,8 @@ const PALETTE: Record<string, Record<string, string>> = {
   gray: { 50: '#f9fafb', 100: '#f3f4f6', 200: '#e5e7eb', 300: '#d1d5db', 400: '#9ca3af', 500: '#6b7280', 600: '#4b5563', 700: '#374151', 800: '#1f2937', 900: '#111827', 950: '#030712' },
   blue: { 50: '#eff6ff', 100: '#dbeafe', 200: '#bfdbfe', 300: '#93c5fd', 400: '#60a5fa', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8', 800: '#1e40af', 900: '#1e3a8a', 950: '#172554' },
   indigo: { 300: '#a5b4fc', 400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' },
-  violet: { 300: '#c4b5fd', 400: '#a78bfa', 500: '#8b5cf6', 600: '#7c3aed' },
-  emerald: { 100: '#d1fae5', 200: '#a7f3d0', 300: '#6ee7b7', 400: '#34d399', 500: '#10b981', 600: '#059669' },
+  violet: { 100: '#ede9fe', 200: '#ddd6fe', 300: '#c4b5fd', 400: '#a78bfa', 500: '#8b5cf6', 600: '#7c3aed' },
+  emerald: { 100: '#d1fae5', 200: '#a7f3d0', 300: '#6ee7b7', 400: '#34d399', 500: '#10b981', 600: '#059669', 700: '#047857', 800: '#065f46', 900: '#064e3b', 950: '#022c22' },
   green: { 300: '#86efac', 400: '#4ade80', 500: '#22c55e', 600: '#16a34a' },
   amber: { 100: '#fef3c7', 200: '#fde68a', 300: '#fcd34d', 400: '#fbbf24', 500: '#f59e0b', 600: '#d97706' },
   yellow: { 300: '#fde047', 400: '#facc15' },
@@ -19,7 +19,8 @@ const PALETTE: Record<string, Record<string, string>> = {
   red: { 100: '#fee2e2', 200: '#fecaca', 300: '#fca5a5', 400: '#f87171', 500: '#ef4444', 600: '#dc2626' },
   rose: { 300: '#fda4af', 400: '#fb7185', 500: '#f43f5e' },
   sky: { 300: '#7dd3fc', 400: '#38bdf8', 500: '#0ea5e9' },
-  cyan: { 300: '#67e8f9', 400: '#22d3ee' },
+  cyan: { 300: '#67e8f9', 400: '#22d3ee', 500: '#06b6d4' },
+  pink: { 300: '#f9a8d4', 400: '#f472b6', 500: '#ec4899' },
   teal: { 300: '#5eead4', 400: '#2dd4bf' },
 };
 
@@ -32,6 +33,10 @@ export function hexA(hex: string, a = 1): string {
 }
 
 // "blue-500/15", "white/[0.05]", "[#030712]", "[#030712]/90" -> boja
+// Boje panela koje korisnik izabere (Izgled panela) zamijene npr. blue-500 i gray-900.
+export type TwTheme = { id: string; colors: Record<string, string> };
+let OVERRIDE: Record<string, string> | null = null;
+
 export function color(token: string): string | null {
   let alpha = 1;
   let base = token;
@@ -51,7 +56,8 @@ export function color(token: string): string | null {
   else if (/^\[#[0-9a-fA-F]{3,8}\]$/.test(base)) hex = base.slice(1, -1);
   else {
     const m = base.match(/^([a-z]+)-(\d{2,3})$/);
-    if (m && PALETTE[m[1]]?.[m[2]]) hex = PALETTE[m[1]][m[2]];
+    if (m && OVERRIDE?.[`${m[1]}-${m[2]}`]) hex = OVERRIDE[`${m[1]}-${m[2]}`];
+    else if (m && PALETTE[m[1]]?.[m[2]]) hex = PALETTE[m[1]][m[2]];
   }
   if (!hex) return null;
   if (hex.length === 9) return hexA(hex.slice(0, 7), (parseInt(hex.slice(7), 16) / 255) * alpha);
@@ -185,11 +191,17 @@ function one(cls: string, s: Style) {
 const cache = new Map<string, Style>();
 
 // Glavna funkcija: tw('flex items-center gap-2 rounded-2xl bg-white/[0.05] p-4')
-export function tw(classes: string): Style {
-  const hit = cache.get(classes);
+export function tw(classes: string, theme?: TwTheme | null): Style {
+  const key = theme ? `${theme.id}|${classes}` : classes;
+  const hit = cache.get(key);
   if (hit) return hit;
   const s: Style = {};
-  for (const c of classes.split(/\s+/).filter(Boolean)) one(c, s);
+  OVERRIDE = theme ? theme.colors : null;
+  try {
+    for (const c of classes.split(/\s+/).filter(Boolean)) one(c, s);
+  } finally {
+    OVERRIDE = null;
+  }
   if (s._tracking !== undefined) {
     s.letterSpacing = s._tracking * (s.fontSize || 14);
     delete s._tracking;
@@ -198,6 +210,6 @@ export function tw(classes: string): Style {
     s.lineHeight = Math.round(s._leading * (s.fontSize || 14));
     delete s._leading;
   }
-  cache.set(classes, s);
+  cache.set(key, s);
   return s;
 }

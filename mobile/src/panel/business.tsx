@@ -76,7 +76,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       setStatus((s) => (s === 'active' ? s : 'error'));
     }
   }, []);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { void refresh(); void import('./prefs').then((m) => m.pullPrefs()); }, [refresh]);
 
   return <BusinessCtx.Provider value={{ business, ownerName, status, refresh }}>{children}</BusinessCtx.Provider>;
 }

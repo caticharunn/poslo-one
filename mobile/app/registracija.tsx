@@ -61,7 +61,7 @@ export default function Registracija() {
       if (!response.ok) throw new Error(result.error || t.error);
       if (!result.needsEmailConfirmation) {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-        if (!signInError) { router.replace('/panel'); return; }
+        if (!signInError) { router.replace('/panel?dobrodoslica=1' as any); return; }
       }
       setSuccess(true);
     } catch (err: any) {

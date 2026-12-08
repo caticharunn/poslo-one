@@ -1,18 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { Stack, router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../src/Icon';
 import { Input, P, T, V } from '../../src/ui';
-import { BusinessProvider, useBusiness } from '../../src/panel/business';
+import { BusinessProvider, dashFetch, useBusiness } from '../../src/panel/business';
 import { BOTTOM_BY_MODE, MAIN_BY_MODE, SECTIONS, appRoute, type NavItem } from '../../src/panel/nav';
 import { panelModeOf } from '../../src/shared/panelMode';
 import { categoryOf } from '../../src/shared/catalog';
 import { supabase } from '../../src/supabase';
 import AuthForm from '../../src/AuthForm';
+import NotificationBell from '../../src/panel/NotificationBell';
+import { PanelTheme, useAccent } from '../../src/panel/theme';
 
 // Panel za firme: zaglavlje, meni s lijeve strane i donja traka, prepisano iz app/dashboard/layout.tsx.
 function Shell() {
+  const A = useAccent();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const { business, ownerName, status, refresh } = useBusiness();
@@ -32,6 +35,21 @@ function Shell() {
     if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
     return source.trim().slice(0, 2).toUpperCase() || 'PO';
   })();
+  // Kad je besplatni period istekao i nema plaćenog paketa, panel vodi na Paket (kao na webu).
+  const [needsPlan, setNeedsPlan] = useState(false);
+  useEffect(() => {
+    if (status !== 'active' || !business.id) return;
+    let cancelled = false;
+    (async () => {
+      const res = await dashFetch('/api/billing/status').catch(() => null);
+      const json = res?.ok ? await res.json().catch(() => null) : null;
+      if (!cancelled) setNeedsPlan(Boolean(json?.requiresPayment));
+    })();
+    return () => { cancelled = true; };
+  }, [status, business.id]);
+  useEffect(() => {
+    if (needsPlan && pathname && !pathname.startsWith('/panel/paket')) router.replace('/panel/paket');
+  }, [needsPlan, pathname]);
   const go = (item: NavItem) => { setMenu(false); router.replace(appRoute(item.href) as any); };
   const q = query.trim().toLowerCase();
   const match = (i: NavItem) => !q || labelOf(i).toLowerCase().includes(q);
@@ -46,7 +64,7 @@ function Shell() {
   if (status === 'pending' || status === 'no-business' || status === 'error') {
     const text = status === 'pending' ? 'Vaša firma čeka odobrenje. Javit ćemo vam se čim bude aktivna.' : status === 'no-business' ? 'Ovaj nalog nema firmu. Registrujte firmu da dobijete panel.' : 'Podatke nije moguće učitati. Provjerite internet i pokušajte ponovo.';
     return (
-      <View style={{ flex: 1, backgroundColor: '#030712', paddingTop: insets.top, padding: 24, justifyContent: 'center', gap: 16 }}>
+      <View style={{ flex: 1, backgroundColor: A.g950, paddingTop: insets.top, padding: 24, justifyContent: 'center', gap: 16 }}>
         <T cls="text-center text-sm text-slate-300">{text}</T>
         {status === 'no-business' ? <P onPress={() => router.replace('/registracija')} cls="items-center rounded-xl bg-blue-600 py-3"><T cls="text-sm font-bold text-white">Registruj firmu</T></P> : null}
         <P onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} cls="items-center rounded-xl border border-white/10 py-3"><T cls="text-sm font-semibold text-slate-200">Nazad</T></P>
@@ -58,27 +76,30 @@ function Shell() {
     const active = isActive(item);
     return (
       <P key={item.href} onPress={() => go(item)} cls={`flex h-10 flex-row items-center gap-3 rounded-xl px-3 ${active ? 'bg-blue-500/15' : ''}`}>
-        <Icon name={item.icon} size={18} color={active ? '#93c5fd' : '#9ca3af'} />
+        <Icon name={item.icon} size={18} color={active ? A.b300 : '#9ca3af'} />
         <T cls={`text-sm ${active ? 'font-bold text-blue-300' : 'font-medium text-gray-400'}`} numberOfLines={1}>{labelOf(item)}</T>
       </P>
     );
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#030712' }}>
+    <View style={{ flex: 1, backgroundColor: A.g950 }}>
       {/* Zaglavlje */}
       <V cls="flex flex-row items-center justify-between border-b border-white/[0.06] bg-gray-900 px-3" style={{ paddingTop: insets.top, height: 64 + insets.top }}>
         <V cls="flex min-w-0 flex-1 flex-row items-center gap-3">
           <P onPress={() => setMenu(true)} accessibilityLabel="Otvori navigaciju" cls="h-11 w-11 items-center justify-center rounded-lg"><Icon name="menu" size={20} color="#d1d5db" /></P>
           <T cls="flex-1 text-[15px] font-bold text-gray-100" numberOfLines={1}>{currentTitle}</T>
         </V>
+        <V cls="flex flex-row items-center gap-2">
+        <NotificationBell businessId={business.id} />
         <P onPress={() => router.navigate('/profil')} accessibilityLabel="Moj profil" cls="h-9 w-9 items-center justify-center rounded-full border border-blue-500/30 bg-blue-500/15">
           <T cls="text-xs font-bold text-blue-300">{initials}</T>
         </P>
+        </V>
       </V>
 
       <View style={{ flex: 1 }}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#030712' }, animation: 'fade' }} />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: A.g950 }, animation: 'fade' }} />
       </View>
 
       {/* Donji meni */}
@@ -87,7 +108,7 @@ function Shell() {
           const active = isActive(item);
           return (
             <P key={item.href} onPress={() => go(item)} cls="min-h-[60px] flex-1 items-center justify-center gap-1">
-              <Icon name={item.icon} size={22} color={active ? '#93c5fd' : '#6b7280'} />
+              <Icon name={item.icon} size={22} color={active ? A.b300 : '#6b7280'} />
               <T cls={`text-[11px] font-semibold ${active ? 'text-blue-300' : 'text-gray-500'}`}>{labelOf(item)}</T>
             </P>
           );
@@ -143,7 +164,9 @@ function Shell() {
 export default function PanelLayout() {
   return (
     <BusinessProvider>
-      <Shell />
+      <PanelTheme>
+        <Shell />
+      </PanelTheme>
     </BusinessProvider>
   );
 }

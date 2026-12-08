@@ -4,12 +4,14 @@ import { useLocalSearchParams } from 'expo-router';
 import { P, T, V } from '../../src/ui';
 import { dashFetch, useBusiness } from '../../src/panel/business';
 import JobsBoard, { type Job } from '../../src/panel/JobsBoard';
+import { useAccent } from '../../src/panel/theme';
 
 // Upiti: prepisano iz app/dashboard/inquiries/page.tsx.
 
 const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.07] bg-gray-900/70 p-[22px]';
 
 export default function Inquiries() {
+  const A = useAccent();
   const { business, refresh } = useBusiness();
   const params = useLocalSearchParams<{ id?: string }>();
   const highlight = typeof params.id === 'string' ? params.id : null;
@@ -78,7 +80,7 @@ export default function Inquiries() {
     </V>
   );
   const errorBox = error ? <V cls="rounded-xl border border-red-500/30 bg-red-500/10 p-3"><T cls="text-sm text-red-300">{error}</T></V> : null;
-  const refreshControl = <RefreshControl refreshing={refreshing} tintColor="#3b82f6" onRefresh={() => { setRefreshing(true); void load(); }} />;
+  const refreshControl = <RefreshControl refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void load(); }} />;
 
   if (business.jobs_enabled) {
     return (
