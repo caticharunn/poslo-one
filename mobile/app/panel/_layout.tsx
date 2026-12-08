@@ -99,7 +99,7 @@ function Shell() {
       </V>
 
       <View style={{ flex: 1 }}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: A.g950 }, animation: 'fade' }} />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: A.g950 }, animation: 'none' }} />
       </View>
 
       {/* Donji meni */}
@@ -120,7 +120,7 @@ function Shell() {
       </V>
 
       {/* Meni s lijeve strane */}
-      <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)}>
+      <Modal visible={menu} transparent animationType="none" onRequestClose={() => setMenu(false)}>
         <View style={{ flex: 1, flexDirection: 'row' }}>
           <V cls="h-full w-[86%] border-r border-white/[0.07] bg-gray-900 p-3" style={{ paddingTop: insets.top + 12, paddingBottom: Math.max(12, insets.bottom) }}>
             <V cls="mb-3 flex flex-row items-center gap-3 px-1">
