@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
-import { Linking, Pressable } from 'react-native';
-import * as WebBrowser from 'expo-web-browser';
-import * as ExpoLinking from 'expo-linking';
+import { Pressable } from 'react-native';
 import Icon from './Icon';
 import { Input, P, T, V, LG } from './ui';
 import { useLang } from './lang';
 import { supabase } from './supabase';
 import { SITE } from './theme';
 import { authErrorText } from './shared/authErrors';
+import { googleSignIn } from './google';
+import { router } from 'expo-router';
 
 // Prijava i registracija klijenta: prepisano iz app/nalog/page.tsx (dio "nije prijavljen").
 const TEXT = {
@@ -79,16 +79,9 @@ export default function AuthForm({ onDone }: { onDone?: () => void }) {
   const continueWithGoogle = async () => {
     setLoading(true); setError('');
     try {
-      const redirectTo = ExpoLinking.createURL('auth');
-      const { data, error: e } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo, skipBrowserRedirect: true } });
-      if (e || !data?.url) throw e || new Error(t.loginFailed);
-      const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-      if (res.type !== 'success') return;
-      const code = new URL(res.url).searchParams.get('code');
-      if (!code) throw new Error(t.loginFailed);
-      const { data: done, error: ex } = await supabase.auth.exchangeCodeForSession(code);
-      if (ex) throw ex;
-      if (done.session) syncNews(done.session.access_token, done.session.user.user_metadata || {});
+      const session = await googleSignIn();
+      if (!session) return;
+      syncNews(session.access_token, session.user.user_metadata || {});
       onDone?.();
     } catch (err) {
       setError(authErrorText(err, lang, t.loginFailed));
@@ -120,7 +113,7 @@ export default function AuthForm({ onDone }: { onDone?: () => void }) {
             </V>
           </V>
           {!isRegistering ? (
-            <P onPress={() => Linking.openURL(`${SITE}/zaboravljena-lozinka`)} cls="-mt-1 self-start"><T cls="text-xs font-medium text-blue-400">{t.forgot}</T></P>
+            <P onPress={() => router.push('/zaboravljena-lozinka')} cls="-mt-1 self-start"><T cls="text-xs font-medium text-blue-400">{t.forgot}</T></P>
           ) : (
             <P onPress={() => setNewsOptIn((v) => !v)} cls="flex flex-row items-start gap-3">
               <V cls={`mt-0.5 h-4 w-4 items-center justify-center rounded border ${newsOptIn ? 'border-blue-500 bg-blue-500' : 'border-slate-500'}`}>{newsOptIn ? <Icon name="check" size={12} color="#fff" /> : null}</V>

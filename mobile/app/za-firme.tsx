@@ -1,5 +1,5 @@
 import React from 'react';
-import { Linking, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import Icon, { type IconName } from '../src/Icon';
@@ -187,7 +187,7 @@ export default function ZaFirme() {
               <T cls="font-semibold text-white">{h.how}</T>
             </P>
           </V>
-          <P onPress={() => Linking.openURL(`${SITE}/demo`)} cls="mt-3 self-start">
+          <P onPress={() => router.push('/demo')} cls="mt-3 self-start">
             <T cls="text-sm font-semibold text-blue-300">{h.demo}</T>
           </P>
           <V cls="mt-5 flex flex-row flex-wrap gap-x-4 gap-y-2 border-t border-white/[0.07] pt-4">
