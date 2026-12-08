@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { Stack, router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../src/Icon';
 import { Input, P, T, V } from '../../src/ui';
-import { BusinessProvider, useBusiness } from '../../src/panel/business';
+import { BusinessProvider, dashFetch, useBusiness } from '../../src/panel/business';
 import { BOTTOM_BY_MODE, MAIN_BY_MODE, SECTIONS, appRoute, type NavItem } from '../../src/panel/nav';
 import { panelModeOf } from '../../src/shared/panelMode';
 import { categoryOf } from '../../src/shared/catalog';
@@ -34,6 +34,21 @@ function Shell() {
     if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
     return source.trim().slice(0, 2).toUpperCase() || 'PO';
   })();
+  // Kad je besplatni period istekao i nema plaćenog paketa, panel vodi na Paket (kao na webu).
+  const [needsPlan, setNeedsPlan] = useState(false);
+  useEffect(() => {
+    if (status !== 'active' || !business.id) return;
+    let cancelled = false;
+    (async () => {
+      const res = await dashFetch('/api/billing/status').catch(() => null);
+      const json = res?.ok ? await res.json().catch(() => null) : null;
+      if (!cancelled) setNeedsPlan(Boolean(json?.requiresPayment));
+    })();
+    return () => { cancelled = true; };
+  }, [status, business.id]);
+  useEffect(() => {
+    if (needsPlan && pathname && !pathname.startsWith('/panel/paket')) router.replace('/panel/paket');
+  }, [needsPlan, pathname]);
   const go = (item: NavItem) => { setMenu(false); router.replace(appRoute(item.href) as any); };
   const q = query.trim().toLowerCase();
   const match = (i: NavItem) => !q || labelOf(i).toLowerCase().includes(q);

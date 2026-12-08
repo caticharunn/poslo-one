@@ -9,7 +9,7 @@ import { panelModeOf } from '../../src/shared/panelMode';
 import { categoryOf } from '../../src/shared/catalog';
 import { businessLogo } from '../../src/shared/partnerLogos';
 import { fullDate, longToday, monthShort, shortDateTime, timeOf, weekdayShort } from '../../src/panel/dates';
-import Soon from '../../src/panel/Soon';
+import { JobsHome, StayHome } from '../../src/panel/homes';
 import { BookingLinkCard, JobsSummaryCard, MonthlyGoal } from '../../src/panel/cards';
 import { usePref } from '../../src/panel/prefs';
 import { useLocalSearchParams } from 'expo-router';
@@ -531,6 +531,7 @@ function TerminiHome() {
 export default function PanelHome() {
   const { business } = useBusiness();
   const mode = panelModeOf(categoryOf(business.category), business.jobs_enabled);
-  if (mode !== 'termini') return <Soon web="/dashboard" />;
+  if (mode === 'poslovi') return <JobsHome />;
+  if (mode === 'smjestaj') return <StayHome />;
   return <TerminiHome />;
 }
