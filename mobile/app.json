@@ -17,7 +17,8 @@
         "CFBundleDisplayName": "POSLO ONE",
         "ITSAppUsesNonExemptEncryption": false,
         "NSPhotoLibraryUsageDescription": "POSLO ONE koristi tvoje slike samo kad sam izabereš sliku za profil, logo, naslovnu ili slike usluga.",
-        "NSCameraUsageDescription": "POSLO ONE koristi kameru samo kad sam želiš uslikati sliku za profil ili firmu."
+        "NSCameraUsageDescription": "POSLO ONE koristi kameru samo kad sam želiš uslikati sliku za profil ili firmu.",
+        "CADisableMinimumFrameDurationOnPhone": true
       }
     },
     "android": {
