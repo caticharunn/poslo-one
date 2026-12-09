@@ -31,12 +31,15 @@ function Shell() {
   const drawerW = Math.min(screenW * 0.86, 320);
   const drag = useRef(new Animated.Value(0)).current;
   const menuRef = useRef(false);
+  // Meni (dogovor C + D): brzo i oštro izleti (0,2 s), a stavke uđu jedna za drugom.
+  const items = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     menuRef.current = menu;
-    Animated.timing(drag, { toValue: menu ? drawerW : 0, duration: 180, useNativeDriver: true }).start();
-  }, [menu, drawerW, drag]);
+    Animated.timing(drag, { toValue: menu ? drawerW : 0, ...(menu ? OPEN : CLOSE), useNativeDriver: true }).start();
+    if (menu) { items.setValue(0); Animated.timing(items, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }
+  }, [menu, drawerW, drag]); // eslint-disable-line react-hooks/exhaustive-deps
   const settle = (open: boolean) => {
-    if (open === menuRef.current) Animated.timing(drag, { toValue: open ? drawerW : 0, duration: 180, useNativeDriver: true }).start();
+    if (open === menuRef.current) Animated.timing(drag, { toValue: open ? drawerW : 0, ...(open ? OPEN : CLOSE), useNativeDriver: true }).start();
     setMenu(open);
   };
   const horizontal = (g: { dx: number; dy: number }) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.3;
@@ -193,9 +196,9 @@ function Shell() {
                 <Icon name="search" size={16} color="#64748b" />
                 <Input value={query} onChangeText={setQuery} placeholder="Pretraži meni" cls="flex-1 text-[13px] text-white" />
               </V>
-              {main.filter(match).map(navLink)}
+              {main.filter(match).map((it, i) => <Stagger key={it.href} v={items} i={i}>{navLink(it)}</Stagger>)}
               <V cls="mx-4 my-2 h-px bg-white/[0.05]" />
-              {SECTIONS[1].items.filter(match).map(navLink)}
+              {SECTIONS[1].items.filter(match).map((it, i) => <Stagger key={it.href} v={items} i={i + main.length}>{navLink(it)}</Stagger>)}
             </ScrollView>
             <V cls="gap-1 px-3 pt-2">
               <P onPress={() => { setMenu(false); if (router.canGoBack()) router.back(); else router.replace('/'); }} cls="flex h-10 flex-row items-center gap-3 rounded-xl px-1">
@@ -224,4 +227,14 @@ export default function PanelLayout() {
       </PanelTheme>
     </BusinessProvider>
   );
+}
+
+const OPEN = { duration: 200, easing: Easing.bezier(0.25, 0.9, 0.3, 1) };
+const CLOSE = { duration: 160, easing: Easing.in(Easing.quad) };
+
+/** Stavka menija: lagano uđe s lijeva, svaka malo poslije prethodne (sve na samom telefonu). */
+function Stagger({ v, i, children }: { v: Animated.Value; i: number; children: React.ReactNode }) {
+  const start = Math.min(0.08 + i * 0.05, 0.6);
+  const t = v.interpolate({ inputRange: [0, start, Math.min(start + 0.4, 1)], outputRange: [0, 0, 1], extrapolate: 'clamp' });
+  return <Animated.View style={{ opacity: t, transform: [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [-14, 0] }) }] }}>{children}</Animated.View>;
 }
