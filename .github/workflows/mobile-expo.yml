@@ -84,6 +84,11 @@ jobs:
           echo "::notice title=Expo Go (kanal)::exp://u.expo.dev/$PID?channel-name=production&runtime-version=$RT"
           echo "::notice title=Expo Go (ova verzija)::exp://u.expo.dev/$PID/group/$GROUP"
           echo "::notice title=SDK::$SDK runtime=$RT"
+          # Ista izmjena i za pravu aplikaciju (TestFlight / App Store), čiji je runtime verzija aplikacije (npr. 1.0.0).
+          APPV=$(node -e "console.log(require('./app.json').expo.version)")
+          node -e "const f='app.json',j=require('./'+f);j.expo.runtimeVersion=process.argv[1];require('fs').writeFileSync(f,JSON.stringify(j,null,2))" "$APPV"
+          npx eas-cli@latest update --channel production --message "$MSG" --non-interactive --json > ../update-app.json 2> >(tee -a ../expo.log >&2)
+          echo "::notice title=Prava aplikacija::runtime=$APPV"
 
       - name: Greška (sažetak)
         if: failure()
