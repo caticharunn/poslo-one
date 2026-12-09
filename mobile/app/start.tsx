@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, PanResponder, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Image as RNImage, PanResponder, View, useWindowDimensions } from 'react-native';
 import Image from '../src/CImage';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -17,6 +17,7 @@ import { NOTIFY_LATER_KEY, requestPush, wantsNotify } from '../src/push';
 // Prijavljen korisnik ide na Početnu; neprijavljen prvi put vidi uvod (3 slajda), a poslije uvijek samo prijavu.
 // Prije prijave (ili odmah, ako je već prijavljen) jednom pita za obavijesti, kao korak "notify" na webu.
 export const INTRO_KEY = 'poslo_intro_v1';
+const SPLASH = require('../assets/splash-icon.png');
 import { GUEST_KEY } from '../src/keys';
 
 const TEXT = {
@@ -88,8 +89,9 @@ export default function AppStart() {
   const win = useWindowDimensions();
   // Prelaz sa ekrana za pokretanje (ista tamna boja) na prvi ekran: sadržaj se mekano pojavi, bez bljeska.
   const shown = useRef(new Animated.Value(0)).current;
+  const [splashGone, setSplashGone] = useState(false);
   useEffect(() => {
-    if (stage !== 'logo') Animated.timing(shown, { toValue: 1, duration: 380, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true }).start();
+    if (stage !== 'logo') Animated.timing(shown, { toValue: 1, duration: 420, delay: 80, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true }).start(() => setSplashGone(true));
   }, [stage === 'logo']); // eslint-disable-line react-hooks/exhaustive-deps
   const slideRef = useRef(0);
 
@@ -267,6 +269,14 @@ export default function AppStart() {
         </View>
       ) : null}
       </Animated.View>
+      {/* Ista slika kao ekran za pokretanje (tamna pozadina, ikona 160 px na sredini): nestaje mekano dok se sadržaj pojavljuje. */}
+      {!splashGone ? (
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#030712', alignItems: 'center', justifyContent: 'center', opacity: shown.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }}>
+          <Animated.View style={{ transform: [{ scale: shown.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) }] }}>
+            <RNImage source={SPLASH} style={{ width: 160, height: 160 }} resizeMode="contain" fadeDuration={0} />
+          </Animated.View>
+        </Animated.View>
+      ) : null}
     </Animated.View>
   );
 }
