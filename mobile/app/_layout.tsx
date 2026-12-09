@@ -1,3 +1,4 @@
+import '../src/formFetch';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef } from 'react';
 import { Platform, View } from 'react-native';
@@ -13,6 +14,7 @@ import { AuthProvider } from '../src/auth';
 import { LangProvider } from '../src/lang';
 import { MoreProvider } from '../src/chrome';
 import { ModeProvider, THEME_BG, useMode } from '../src/mode';
+import * as SystemUI from 'expo-system-ui';
 import { router, usePathname } from 'expo-router';
 import { supabase } from '../src/supabase';
 import { GUEST_KEY } from '../src/keys';
@@ -76,6 +78,8 @@ function Root() {
     });
     return () => { stop(); sub.subscription.unsubscribe(); };
   }, []);
+  // Pozadina ispod svih ekrana (vidi se pri povlačenju nazad i u uglovima) prati temu, bez bijelog bljeska.
+  useEffect(() => { SystemUI.setBackgroundColorAsync(THEME_BG[resolved]).catch(() => {}); }, [resolved]);
   return (
     <>
       <StatusBar style={resolved === 'light' ? 'dark' : 'light'} />
