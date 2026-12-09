@@ -4,7 +4,8 @@
   },
   "build": {
     "production": {
-      "channel": "production"
+      "channel": "production",
+      "autoIncrement": true
     },
     "simulator": {
       "channel": "simulator",
@@ -12,6 +13,11 @@
       "ios": {
         "simulator": true
       }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {}
     }
   }
 }
