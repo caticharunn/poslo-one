@@ -4,13 +4,21 @@
   },
   "build": {
     "production": {
-      "channel": "production"
+      "channel": "production",
+      "autoIncrement": true
     },
     "simulator": {
       "channel": "simulator",
       "distribution": "internal",
       "ios": {
         "simulator": true
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascAppId": "6845128889"
       }
     }
   }
