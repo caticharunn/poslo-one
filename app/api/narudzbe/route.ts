@@ -280,7 +280,7 @@ export async function POST(request: NextRequest) {
 
         // Prava obavijest klijentu u aplikaciji (uz e-mail).
         await sendNativeToUsers(supabase, [authData.user.id], {
-            title: autoConfirm ? 'Termin je zakazan ✅' : 'Zahtjev za termin je poslan',
+            title: autoConfirm ? 'Termin je zakazan' : 'Zahtjev za termin je poslan',
             body: packageName + ' kod ' + partnerName + ', ' + displayDate + (time ? ' u ' + time : ''),
             url: 'https://poslo.one/termini',
         });

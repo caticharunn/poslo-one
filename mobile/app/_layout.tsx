@@ -79,7 +79,7 @@ function Root() {
   return (
     <>
       <StatusBar style={resolved === 'light' ? 'dark' : 'light'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: THEME_BG[resolved] }, animation: Platform.OS === 'ios' ? 'default' : 'ios_from_right', animationDuration: 320 }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: THEME_BG[resolved] }, statusBarStyle: resolved === 'light' ? 'dark' : 'light', animation: Platform.OS === 'ios' ? 'default' : 'ios_from_right', animationDuration: 320 }}>
         <Stack.Screen name="panel" options={{ gestureEnabled: false }} />
         <Stack.Screen name="start" options={{ gestureEnabled: false, animation: 'none' }} />
       </Stack>
