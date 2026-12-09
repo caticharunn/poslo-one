@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Modal, ScrollView, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Linking, Modal, ScrollView, View, useWindowDimensions } from 'react-native';
 import Image from '../../src/CImage';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import Icon from '../../src/Icon';
 import { Input, P, T, V, LG, useC } from '../../src/ui';
 import { AppHeader } from '../../src/chrome';
@@ -153,6 +153,21 @@ function FirmaPage() {
     .map((r) => { const s = new Date(String(r.reservation_date).slice(0, 19)).getTime(); return { start: s, end: s + (Number(r.duration_minutes) || 120) * 60000 }; }), [taken]);
   const activeMine = useMemo(() => mine.filter((r) => isUpcomingActive(r) && (!r.business_id || !biz?.id || r.business_id === biz.id)), [mine, biz]);
   const dur = selected ? selected.durationMinutes : 30;
+
+  // Termini uživo: dok je ekran otvoren i aplikacija u prvom planu, zauzeti termini se osvježavaju svake 4 sekunde,
+  // pa termin koji neko drugi upravo uzme postane siv i ovdje (baza svakako odbije dupli upis).
+  useFocusEffect(useCallback(() => {
+    let active = AppState.currentState === 'active';
+    const tick = setInterval(() => { if (active) loadTaken(); }, 4000);
+    const sub = AppState.addEventListener('change', (st) => { active = st === 'active'; if (active) loadTaken(); });
+    return () => { clearInterval(tick); sub.remove(); };
+  }, [loadTaken]));
+  // Ako je termin koji je korisnik izabrao u međuvremenu zauzet, poništi izbor da ne pošalje zauzet termin.
+  useEffect(() => {
+    if (!resDate || !resTime) return;
+    const st = at(resDate, resTime);
+    if (overlaps(st, st + dur * 60000, busy)) setResTime('');
+  }, [busy, resDate, resTime, dur]);
   const workDaySet = useMemo(() => new Set((biz?.work_days || []).map(normalizeDay)), [biz]);
   const isWorkDay = (d: Date) => (workDaySet.size === 0 ? d.getDay() !== 0 : workDaySet.has(normalizeDay(DAY_CODES[d.getDay()])));
   const base = { work_start: biz?.work_start, work_end: biz?.work_end };
