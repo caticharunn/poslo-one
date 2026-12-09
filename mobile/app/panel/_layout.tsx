@@ -36,7 +36,7 @@ function Shell() {
   useEffect(() => {
     menuRef.current = menu;
     Animated.timing(drag, { toValue: menu ? drawerW : 0, ...(menu ? OPEN : CLOSE), useNativeDriver: true }).start();
-    if (menu) { items.setValue(0); Animated.timing(items, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }
+    if (menu) { items.setValue(0); Animated.timing(items, { toValue: 1, duration: STAG_TOTAL, easing: Easing.linear, useNativeDriver: true }).start(); }
   }, [menu, drawerW, drag]); // eslint-disable-line react-hooks/exhaustive-deps
   const settle = (open: boolean) => {
     if (open === menuRef.current) Animated.timing(drag, { toValue: open ? drawerW : 0, ...(open ? OPEN : CLOSE), useNativeDriver: true }).start();
@@ -232,9 +232,11 @@ export default function PanelLayout() {
 const OPEN = { duration: 200, easing: Easing.bezier(0.25, 0.9, 0.3, 1) };
 const CLOSE = { duration: 160, easing: Easing.in(Easing.quad) };
 
-/** Stavka menija: lagano uđe s lijeva, svaka malo poslije prethodne (sve na samom telefonu). */
+/** Stavka menija: kreće tek kad meni stigne (0,15 s), pa se stavke pune odozgo prema dole, 40 ms jedna za drugom. */
+const STAG_DELAY = 150, STAG_STEP = 40, STAG_ITEM = 280, STAG_TOTAL = 150 + 16 * 40 + 280;
 function Stagger({ v, i, children }: { v: Animated.Value; i: number; children: React.ReactNode }) {
-  const start = Math.min(0.08 + i * 0.05, 0.6);
-  const t = v.interpolate({ inputRange: [0, start, Math.min(start + 0.4, 1)], outputRange: [0, 0, 1], extrapolate: 'clamp' });
-  return <Animated.View style={{ opacity: t, transform: [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [-14, 0] }) }] }}>{children}</Animated.View>;
+  const a = (STAG_DELAY + Math.min(i, 16) * STAG_STEP) / STAG_TOTAL;
+  const b = Math.min(a + STAG_ITEM / STAG_TOTAL, 1);
+  const t = v.interpolate({ inputRange: [0, a, b], outputRange: [0, 0, 1], extrapolate: 'clamp', easing: Easing.out(Easing.cubic) });
+  return <Animated.View style={{ opacity: t, transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }] }}>{children}</Animated.View>;
 }
