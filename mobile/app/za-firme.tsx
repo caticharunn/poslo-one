@@ -15,10 +15,9 @@ type C_Item = { title: string; desc: string };
 
 const H_TEXT = {
   bs: {
-    badge: "Online zakazivanje za male firme",
-    h1a: "Manje poziva.",
-    h1b: "Više termina.",
-    lead: "Klijenti sami zakazuju preko tvoje stranice, a ti odmah dobiješ obavijest. Bez poruka u 11 navečer i bez duplih termina.",
+    h1a: "POSLO ONE",
+    h1b: "za firme",
+    lead: "Termini, klijenti i podsjetnici na jednom mjestu. Klijenti sami zakazuju, a ti odmah dobiješ obavijest.",
     who: "Za salone, servise, autopraonice i sve koji rade po terminima.",
     start: "Probaj 30 dana besplatno",
     how: "Pogledaj kako radi",
@@ -27,10 +26,9 @@ const H_TEXT = {
     video: "Kako klijent zakaže termin preko POSLO ONE",
   },
   en: {
-    badge: "Online booking for small businesses",
-    h1a: "Fewer calls.",
-    h1b: "More bookings.",
-    lead: "Clients book on their own through your page, and you get notified right away. No messages at 11 PM and no double bookings.",
+    h1a: "POSLO ONE",
+    h1b: "for businesses",
+    lead: "Bookings, clients and reminders in one place. Clients book on their own, and you get notified right away.",
     who: "For salons, repair shops, car washes and anyone who works by appointment.",
     start: "Try 30 days free",
     how: "See how it works",
@@ -133,14 +131,14 @@ const C_TEXT = {
 
 const A_TEXT = {
   bs: {
-    title: "Probaj POSLO ONE 30 dana besplatno",
-    text: "Pošalji nam svoje usluge i cijene, a mi ti pripremimo stranicu za zakazivanje. Ako ti se ne svidi, ne plaćaš ništa.",
+    title: "Imaš pitanje?",
+    text: "Javi nam se, odgovaramo brzo i pomažemo da sve postaviš.",
     start: "Započni besplatno",
     contact: "Kontakt",
   },
   en: {
-    title: "Try POSLO ONE free for 30 days",
-    text: "Send us your services and prices, and we'll prepare your booking page. If you don't like it, you pay nothing.",
+    title: "Have a question?",
+    text: "Get in touch, we reply quickly and help you set everything up.",
     start: "Start for free",
     contact: "Contact",
   },
@@ -171,10 +169,6 @@ export default function ZaFirme() {
       <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Hero */}
         <V cls="px-5 pb-10 pt-6">
-          <V cls="mb-4 flex flex-row items-center gap-2 self-start rounded-full border border-blue-500/25 bg-blue-500/[0.08] px-3 py-1.5">
-            <V cls="h-2 w-2 rounded-full bg-blue-400" />
-            <T cls="text-[11px] font-bold uppercase tracking-wider text-blue-300">{h.badge}</T>
-          </V>
           <T display cls="text-[44px] font-extrabold text-white" style={{ lineHeight: 44 }}>{h.h1a}</T>
           <T display cls="text-[44px] font-extrabold text-indigo-300" style={{ lineHeight: 48 }}>{h.h1b}</T>
           <T cls="mt-4 text-[15px] leading-6 text-slate-300">{h.lead}</T>
@@ -241,15 +235,14 @@ export default function ZaFirme() {
           </V>
         </V>
 
-        {/* Probaj besplatno */}
+        {/* Kontakt */}
         <V cls="px-4 py-10">
           <V cls="overflow-hidden rounded-[32px] border border-blue-500/25">
             <LG colors={['#080d1c', '#040814']} style={{ padding: 24, alignItems: 'center' }}>
               <T display cls="mb-4 text-center text-3xl font-extrabold tracking-tight text-white">{a.title}</T>
               <T cls="mb-7 text-center text-base leading-relaxed text-slate-300">{a.text}</T>
               <V cls="w-full gap-4">
-                <P onPress={start} cls="w-full items-center rounded-xl bg-blue-600 px-8 py-4"><T cls="font-semibold text-white">{a.start}</T></P>
-                <P onPress={() => router.push('/kontakt')} cls="w-full items-center rounded-xl border border-slate-800 bg-[#080d1c] px-8 py-4"><T cls="font-semibold text-slate-200">{a.contact}</T></P>
+                <P onPress={() => router.push('/kontakt')} cls="w-full items-center rounded-xl bg-blue-600 px-8 py-4"><T cls="font-semibold text-white">{a.contact}</T></P>
               </V>
             </LG>
           </V>
