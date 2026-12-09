@@ -26,9 +26,11 @@ export default function RootLayout() {
     BricolageGrotesque_400Regular, BricolageGrotesque_500Medium, BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold,
   });
   const ready = loaded || Boolean(error);
+  // Ekran za pokretanje skida Root tek kad zna koji je prvi ekran (bez kratkog bljeska Početne prije starta).
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => {});
-  }, [ready]);
+    const t = setTimeout(() => SplashScreen.hideAsync().catch(() => {}), 4000);
+    return () => clearTimeout(t);
+  }, []);
   if (!ready) return <View style={{ flex: 1, backgroundColor: '#030712' }} />;
 
   return (
@@ -52,12 +54,17 @@ function Root() {
   const pathname = usePathname();
   const first = useRef(pathname);
   useEffect(() => {
-    if (first.current !== '/') return;
+    const hide = () => SplashScreen.hideAsync().catch(() => {});
+    if (first.current !== '/') { hide(); return; }
     (async () => {
       const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }) as any);
       // Bez naloga ide na start (osim ako je izabrao "Nastavi bez prijave"); prijavljen samo jednom, zbog pitanja za obavijesti.
       const guest = (await AsyncStorage.getItem(GUEST_KEY).catch(() => null)) === '1';
-      if ((!data?.session && !guest) || (data?.session && (await wantsNotify()))) setTimeout(() => router.replace('/start'), 0);
+      if ((!data?.session && !guest) || (data?.session && (await wantsNotify()))) {
+        router.replace('/start');
+        // Start na sredini pokaže istu ikonu, pa se zamjena ne vidi; onda ikona mekano nestane.
+        setTimeout(hide, 60);
+      } else hide();
     })();
   }, []);
   // Obavijesti: tap otvara pravi ekran; poslije prijave telefon se veže za nalog (ako je dozvoljeno).
