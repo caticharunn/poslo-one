@@ -1,7 +1,7 @@
 import '../src/formFetch';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useEffect, useRef } from 'react';
-import { Platform, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Image as RNImage, Platform, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -55,8 +55,9 @@ function Root() {
   // Pri pokretanju (bez linka): neprijavljen korisnik ide na početni ekran s uvodom i prijavom, kao /app na webu.
   const pathname = usePathname();
   const first = useRef(pathname);
+  const [launch, setLaunch] = useState(false);
   useEffect(() => {
-    const hide = () => SplashScreen.hideAsync().catch(() => {});
+    const hide = () => { SplashScreen.hideAsync().catch(() => {}); setLaunch(true); };
     if (first.current !== '/') { hide(); return; }
     (async () => {
       const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }) as any);
@@ -87,6 +88,32 @@ function Root() {
         <Stack.Screen name="panel" options={{ gestureEnabled: false }} />
         <Stack.Screen name="start" options={{ gestureEnabled: false, animation: 'none' }} />
       </Stack>
+      <LaunchLogo go={launch} />
     </>
+  );
+}
+
+// Ulazak u aplikaciju (verzija C): ista ikona kao ekran za pokretanje stoji kratko, pa se poveća i nestane,
+// a prvi ekran izroni iza nje. Sve se vrti na telefonu (native driver), samo pri pokretanju.
+const LAUNCH_ICON = require('../assets/splash-icon.png');
+function LaunchLogo({ go }: { go: boolean }) {
+  const [done, setDone] = useState(false);
+  const icon = useRef(new Animated.Value(0)).current;
+  const bg = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (!go) return;
+    Animated.parallel([
+      Animated.timing(icon, { toValue: 1, duration: 600, delay: 350, easing: Easing.bezier(0.4, 0, 0.2, 1), useNativeDriver: true }),
+      Animated.timing(bg, { toValue: 0, duration: 450, delay: 600, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+    ]).start(() => setDone(true));
+  }, [go]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (done) return null;
+  return (
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#030712', opacity: bg }} />
+      <Animated.View style={{ opacity: icon.interpolate({ inputRange: [0, 0.25, 1], outputRange: [1, 1, 0] }), transform: [{ scale: icon.interpolate({ inputRange: [0, 1], outputRange: [1, 2.6] }) }] }}>
+        <RNImage source={LAUNCH_ICON} style={{ width: 160, height: 160 }} resizeMode="contain" fadeDuration={0} />
+      </Animated.View>
+    </Animated.View>
   );
 }
