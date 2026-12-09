@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView } from 'react-native';
 import Image from '../../src/CImage';
 import * as Location from 'expo-location';
@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import Icon from '../../src/Icon';
 import { Img, Input, P, T, V, LG, useC } from '../../src/ui';
-import { Rise } from '../../src/motion';
+import { FadeIn } from '../../src/motion';
 import { useLang } from '../../src/lang';
 import { useAuth } from '../../src/auth';
 import { getCatalog, logoOf, ownerSummary, type CatalogBusiness, type OwnerSummary } from '../../src/api';
@@ -49,6 +49,13 @@ function PartnerLogo({ b, size }: { b: CatalogBusiness; size: number }) {
       <T cls="text-sm font-bold text-slate-200">{partnerInitials(b.name)}</T>
     </V>
   );
+}
+
+const ownerMemory: Record<string, OwnerSummary | null | undefined> = {};
+
+/** Mjesto za karticu dok prvi put stižu podaci (iste visine, pa ekran ne skače). */
+function OwnerSkeleton() {
+  return <V cls="mb-6 h-[84px] rounded-3xl border border-white/[0.06] bg-white/[0.04]" />;
 }
 
 function OwnerCard({ data, t }: { data: OwnerSummary; t: (typeof TEXT)['bs'] }) {
@@ -100,7 +107,10 @@ export default function Home() {
   const [businesses, setBusinesses] = useState<CatalogBusiness[]>([]);
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [owner, setOwner] = useState<OwnerSummary | null>(null);
+  // Kartica "Tvoj biznis" se pamti na telefonu: pri svakom ulasku stoji odmah, bez treptanja.
+  // Samo prvi put poslije prijave čeka siva kartica dok stignu podaci (briše se pri odjavi).
+  const skelShown = useRef(false);
+  const [owner, setOwner] = useState<OwnerSummary | null | undefined>(() => (user ? ownerMemory[user.id] : null));
 
   const [selectedCity, setSelectedCity] = useState(ALL);
   const [query, setQuery] = useState('');
@@ -134,7 +144,20 @@ export default function Home() {
 
   useEffect(() => {
     if (!user) { setOwner(null); return; }
-    ownerSummary().then(setOwner).catch(() => setOwner(null));
+    const key = `poslo-dash-cache:owner:${user.id}`;
+    let fresh = false;
+    if (ownerMemory[user.id] === undefined) {
+      AsyncStorage.getItem(key).then((raw) => {
+        if (fresh || raw == null) return;
+        try { const v = JSON.parse(raw) as OwnerSummary | null; ownerMemory[user.id] = v; setOwner(v); } catch {}
+      }).catch(() => {});
+    } else setOwner(ownerMemory[user.id]);
+    ownerSummary().then((v) => {
+      fresh = true;
+      ownerMemory[user.id] = v;
+      setOwner(v);
+      AsyncStorage.setItem(key, JSON.stringify(v)).catch(() => {});
+    }).catch(() => { fresh = true; setOwner((cur) => (cur === undefined ? null : cur)); });
   }, [user]);
 
   const askNear = async () => {
@@ -300,7 +323,7 @@ export default function Home() {
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} tintColor={col('#3b82f6')} onRefresh={() => { setRefreshing(true); load(); }} />}
     >
-      {owner ? <Rise><OwnerCard data={owner} t={t} /></Rise> : null}
+      {owner ? (skelShown.current ? <FadeIn><OwnerCard data={owner} t={t} /></FadeIn> : <OwnerCard data={owner} t={t} />) : owner === undefined && user ? ((skelShown.current = true), <OwnerSkeleton />) : null}
 
       {/* Pretraga i filteri */}
       <V cls="flex items-center gap-2">
