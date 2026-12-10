@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { HIDE_PRICING } from '../src/store';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import Icon from '../src/Icon';
@@ -15,7 +16,7 @@ const TEXT = {
     error: 'Došlo je do greške prilikom registracije.', created: 'Nalog je kreiran!',
     confirm: 'Potvrdite email adresu preko linka koji smo vam poslali, a zatim se prijavite i podesite svoju stranicu: usluge, cijene, radno vrijeme i logo.',
     login: 'Prijavi se u panel', back: 'Nazad na početnu', title: 'Registruj svoj biznis',
-    sub: 'Panel ti se otvara odmah nakon registracije, a prvih 30 dana je besplatno. Paket biraš i plaćaš kasnije, kad se odlučiš.',
+    sub: HIDE_PRICING ? 'Panel ti se otvara odmah nakon registracije, a prvih 30 dana je besplatno.' : 'Panel ti se otvara odmah nakon registracije, a prvih 30 dana je besplatno. Paket biraš i plaćaš kasnije, kad se odlučiš.',
     owner: 'Ime i prezime', business: 'Naziv biznisa', businessPh: 'npr. Frizerski salon Ana', city: 'Grad', phone: 'Telefon', category: 'Djelatnost',
     pickCategory: 'Izaberite djelatnost', password: 'Lozinka', passwordPh: 'Minimum 6 karaktera', creating: 'Kreiranje naloga...', create: 'Kreiraj nalog',
   },
@@ -23,7 +24,7 @@ const TEXT = {
     error: 'Something went wrong during sign-up.', created: 'Your account is created!',
     confirm: 'Confirm your email address using the link we sent you, then log in and set up your page: services, prices, working hours and logo.',
     login: 'Log in to the panel', back: 'Back to home', title: 'Register your business',
-    sub: 'Your panel opens right after sign-up, and the first 30 days are free. You choose and pay for a plan later, when you decide.',
+    sub: HIDE_PRICING ? 'Your panel opens right after sign-up, and the first 30 days are free.' : 'Your panel opens right after sign-up, and the first 30 days are free. You choose and pay for a plan later, when you decide.',
     owner: 'Full name', business: 'Business name', businessPh: "e.g. Anna's Hair Salon", city: 'City', phone: 'Phone', category: 'Category',
     pickCategory: 'Choose a category', password: 'Password', passwordPh: 'At least 6 characters', creating: 'Creating account...', create: 'Create account',
   },

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { HIDE_PRICING } from '../../src/store';
 import { ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -139,7 +140,7 @@ export default function SettingsPage() {
         <T cls="mt-1 text-sm text-slate-400">Naziv, kontakt i radno vrijeme koje klijenti vide na vašoj stranici.</T>
       </V>
       {errorMessage ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-3"><T cls="text-sm text-red-200">{errorMessage}</T></V> : null}
-      {locked ? <V cls="rounded-lg border border-amber-500/25 bg-amber-500/10 p-3"><T cls="text-xs leading-relaxed text-amber-200">Vaš paket je Starter: radno vrijeme, radni dani i zaključani dani su zaključani. <T cls="font-semibold underline" onPress={() => router.replace('/panel/paket')}>Pređite na Pro</T> da ih uređujete sami.</T></V> : null}
+      {locked ? <V cls="rounded-lg border border-amber-500/25 bg-amber-500/10 p-3"><T cls="text-xs leading-relaxed text-amber-200">Vaš paket je Starter: radno vrijeme, radni dani i zaključani dani su zaključani.{HIDE_PRICING ? ' Uređivanje je dostupno na Pro paketu.' : <> <T cls="font-semibold underline" onPress={() => router.replace('/panel/paket')}>Pređite na Pro</T> da ih uređujete sami.</>}</T></V> : null}
       {setupUntil > 0 ? <V cls="rounded-lg border border-blue-500/25 bg-blue-500/10 p-3"><T cls="text-xs leading-relaxed text-blue-100">Starter paket: radno vrijeme i radne dane možete uređivati do {fmtDay(setupUntil)}. Poslije se zaključaju, a mijenjati ih možete na Pro paketu.</T></V> : null}
 
       {/* Profil firme */}

@@ -3,6 +3,7 @@ import { RefreshControl, ScrollView } from 'react-native';
 import { T, V } from '../../src/ui';
 import { dashFetch } from '../../src/panel/business';
 import { useAccent } from '../../src/panel/theme';
+import { HIDE_PRICING } from '../../src/store';
 
 // Paket i plaćanje: prepisano iz app/dashboard/paket/page.tsx, verzija za aplikaciju (store-only):
 // u aplikaciji se vidi paket i do kada vrijedi, a plaćanje i promjena paketa nisu dostupni (pravila App Storea i Google Playa).
@@ -61,14 +62,24 @@ export default function BillingPage() {
     else if (!provider && s.accessUntil && daysLeft !== null && daysLeft > 0) summary = `Besplatni period traje do ${fmt(s.accessUntil)} (još ${daysLeft} ${daysLeft === 1 ? 'dan' : 'dana'}).`;
     else if (s.trialDaysLeft > 0) summary = `Besplatni period traje još ${s.trialDaysLeft} ${s.trialDaysLeft === 1 ? 'dan' : 'dana'}.`;
   }
+  // iOS: samo stanje paketa, bez naplate, kartica i poziva na kupovinu (pravila App Storea).
+  if (s && HIDE_PRICING) {
+    const dl = (n: number) => `${n} ${n === 1 ? 'dan' : 'dana'}`;
+    if (free) summary = 'Trajno besplatan pristup.';
+    else if (s.requiresPayment) summary = 'Pristup panelu trenutno nije aktivan. Vaši podaci su sačuvani.';
+    else if (s.trialDaysLeft > 0) summary = `Besplatni period traje još ${dl(s.trialDaysLeft)}.`;
+    else if (!provider && s.accessUntil && daysLeft !== null && daysLeft > 0) summary = `Besplatni period traje do ${fmt(s.accessUntil)}.`;
+    else if (s.planUntil) summary = `Paket vrijedi do ${fmt(s.planUntil)}.`;
+    else summary = 'Paket je aktivan.';
+  }
 
   return (
     <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void load(); }} />}>
       <V>
-        <T display cls="text-3xl font-bold tracking-tight text-white">Paket i plaćanje</T>
-        <T cls="mt-1 text-sm text-slate-400">Ovdje vidite koji paket imate i do kada vrijedi. Promjene paketa i plaćanje nisu dostupni u aplikaciji.</T>
+        <T display cls="text-3xl font-bold tracking-tight text-white">{HIDE_PRICING ? 'Paket' : 'Paket i plaćanje'}</T>
+        <T cls="mt-1 text-sm text-slate-400">{HIDE_PRICING ? 'Ovdje vidite koji paket imate i do kada vrijedi.' : 'Ovdje vidite koji paket imate i do kada vrijedi. Promjene paketa i plaćanje nisu dostupni u aplikaciji.'}</T>
       </V>
-      {s?.testMode && dodo ? (
+      {!HIDE_PRICING && s?.testMode && dodo ? (
         <V cls="rounded-lg border border-violet-500/30 bg-violet-500/10 p-3"><T cls="text-xs text-violet-200">Probni način: plaćanja nisu stvarna i ne naplaćuje se pravi novac. Za probu koristite testnu karticu 4242 4242 4242 4242.</T></V>
       ) : null}
       <V cls={PANEL}>
@@ -77,13 +88,13 @@ export default function BillingPage() {
           <V cls="mt-2">
             <T display cls="text-2xl font-bold text-white">
               {planName(s.plan)}
-              {s.billingStatus && !free ? <T cls="text-sm font-medium text-slate-300">{'   '}· {onBank ? 'Uplatnica' : 'Pretplata'}: {STATUS_TEXT[s.billingStatus] || s.billingStatus}</T> : null}
+              {s.billingStatus && !free && !HIDE_PRICING ? <T cls="text-sm font-medium text-slate-300">{'   '}· {onBank ? 'Uplatnica' : 'Pretplata'}: {STATUS_TEXT[s.billingStatus] || s.billingStatus}</T> : null}
             </T>
             <T cls="mt-1 text-sm text-slate-400">{summary}</T>
           </V>
         )}
       </V>
-      {s && !cardEnabled && !bankEnabled ? <T cls="text-xs text-slate-500">Online plaćanje još nije uključeno. Za aktivaciju paketa nas kontaktirajte.</T> : null}
+      {s && !HIDE_PRICING && !cardEnabled && !bankEnabled ? <T cls="text-xs text-slate-500">Online plaćanje još nije uključeno. Za aktivaciju paketa nas kontaktirajte.</T> : null}
     </ScrollView>
   );
 }

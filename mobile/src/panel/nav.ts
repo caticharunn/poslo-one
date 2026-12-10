@@ -1,3 +1,4 @@
+import { HIDE_PRICING } from '../store';
 import type { IconName } from '../Icon';
 import type { PanelMode } from '../shared/panelMode';
 
@@ -22,7 +23,7 @@ export const SECTIONS: { title: string; items: NavItem[] }[] = [
   ] },
   { title: 'Firma', items: [
     { href: '/dashboard/settings', label: 'Podaci o firmi', icon: 'building' },
-    { href: '/dashboard/paket', label: 'Paket i plaćanje', icon: 'wallet' },
+    { href: '/dashboard/paket', label: HIDE_PRICING ? 'Paket' : 'Paket i plaćanje', icon: 'wallet' },
     { href: '/dashboard/qr-poster', label: 'QR poster za print', icon: 'qr' },
     { href: '/dashboard/preporuke', label: 'Preporuči i zaradi', icon: 'handshake' },
     { href: '/dashboard/izgled', label: 'Izgled panela', icon: 'palette' },

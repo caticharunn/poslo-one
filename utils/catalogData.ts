@@ -8,7 +8,7 @@ export type CatalogBusiness = { slug: string; name: string; city: string; catego
 // Javni katalog: samo aktivne firme s bar jednom uslugom i samo podaci koji su ionako javni.
 // Koriste ga i API (/api/catalog) i stranica /katalog (na serveru, pa se stranica odmah prikaže cijela).
 // Firme koje rade, ali se ne prikazuju u katalogu, pretrazi ni sitemapu (npr. probna firma za Googleov pregled aplikacije).
-export const HIDDEN_SLUGS = new Set(['demo-google-pregled']);
+export const HIDDEN_SLUGS = new Set(['demo-google-pregled', 'autosjaj-mostar-demo']);
 
 export async function getCatalogBusinesses(): Promise<CatalogBusiness[] | null> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
