@@ -14,9 +14,9 @@ import CoverManager from '../../src/panel/CoverManager';
 
 const MONTHS_GEN = ['januara', 'februara', 'marta', 'aprila', 'maja', 'juna', 'jula', 'augusta', 'septembra', 'oktobra', 'novembra', 'decembra'];
 const fmtDay = (t: number) => { const d = new Date(t); return `${d.getDate()}. ${MONTHS_GEN[d.getMonth()]}`; };
-type Service = { id: string; name: string; description: string | null; duration: string | null; price: number | null; price_on_request?: boolean | null };
-type Draft = { id: string; name: string; description: string; duration: string; price: string; priceOnRequest: boolean };
-const EMPTY: Draft = { id: '', name: '', description: '', duration: '', price: '', priceOnRequest: false };
+type Service = { id: string; name: string; description: string | null; duration: string | null; price: number | null; price_on_request?: boolean | null; group_name?: string | null };
+type Draft = { id: string; name: string; description: string; duration: string; price: string; priceOnRequest: boolean; group: string };
+const EMPTY: Draft = { id: '', name: '', description: '', duration: '', price: '', priceOnRequest: false, group: '' };
 const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
 const INPUT = 'mt-2 w-full rounded-[8px] bg-white/[0.05] px-3 py-2.5 text-base text-white';
 
@@ -34,6 +34,7 @@ export default function ServicesPage() {
   const locked = !canEditCatalogData(business.plan, business.created_at);
   const setupUntil = business.plan === 'starter' && !locked ? setupEndsAt(business.created_at) : 0;
   const [services, setServices] = useState<Service[]>([]);
+  const groups = Array.from(new Set(services.map((x) => (x.group_name || '').trim()).filter(Boolean)));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -71,7 +72,7 @@ export default function ServicesPage() {
     try {
       const response = await dashFetch('/api/dashboard/services', {
         method: draft.id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...(draft.id ? { id: draft.id } : {}), name: draft.name.trim(), description: draft.description.trim(), duration: draft.duration.trim() || null, ...(draft.priceOnRequest ? { price_on_request: true } : { price, price_on_request: false }) }),
+        body: JSON.stringify({ ...(draft.id ? { id: draft.id } : {}), name: draft.name.trim(), description: draft.description.trim(), duration: draft.duration.trim() || null, group_name: draft.group.trim() || null, ...(draft.priceOnRequest ? { price_on_request: true } : { price, price_on_request: false }) }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Uslugu nije moguće sačuvati.');
@@ -130,6 +131,20 @@ export default function ServicesPage() {
       {draft ? (
         <V cls={`${PANEL} gap-4`}>
           <V><T cls="text-xs font-medium text-slate-300">Naziv usluge</T><Input cls={INPUT} maxLength={150} value={draft.name} onChangeText={(v) => setDraft({ ...draft, name: v })} /></V>
+          <V>
+            <T cls="text-xs font-medium text-slate-300">Grupa (neobavezno)</T>
+            <Input cls={INPUT} maxLength={40} placeholder="npr. Šišanje, Brada, Bojanje" value={draft.group} onChangeText={(v) => setDraft({ ...draft, group: v })} />
+            {groups.length ? (
+              <V cls="mt-2 flex flex-row flex-wrap gap-2">
+                {groups.map((g) => (
+                  <P key={g} onPress={() => setDraft({ ...draft, group: draft.group === g ? '' : g })} cls={`rounded-lg border px-2.5 py-1.5 ${draft.group === g ? 'border-blue-500 bg-blue-500/15' : 'border-white/10'}`}>
+                    <T cls="text-xs font-semibold text-slate-200">{g}</T>
+                  </P>
+                ))}
+              </V>
+            ) : null}
+            <T cls="mt-1 text-[11px] text-slate-500">Kad usluge imaju bar dvije grupe, kupci ih vide razvrstane, bez dugog listanja.</T>
+          </V>
           <V><T cls="text-xs font-medium text-slate-300">Opis</T><Input cls={`${INPUT} min-h-[110px]`} multiline textAlignVertical="top" maxLength={1000} placeholder={"Kratak opis usluge\n- Prva stavka\n- Druga stavka"} value={draft.description} onChangeText={(v) => setDraft({ ...draft, description: v })} /><T cls="mt-1 text-[11px] text-slate-500">Svaku stavku napišite u novom redu (npr. „- Usisavanje”). Kupci je vide kao listu s kvačicama.</T></V>
           <V>
             <T cls="text-xs font-medium text-slate-300">Cijena</T>
@@ -156,13 +171,14 @@ export default function ServicesPage() {
             <V key={service.id} cls={`gap-3 ${i > 0 ? 'border-t border-white/5 pt-4' : ''} ${i < services.length - 1 ? 'pb-4' : ''}`}>
               <V cls="min-w-0">
                 <T cls="font-semibold text-white">{service.name}</T>
+                {service.group_name ? <T cls="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{service.group_name}</T> : null}
                 {service.description ? <T cls="mt-1 text-xs text-slate-400">{service.description}</T> : null}
                 <T cls="mt-1 text-xs text-blue-300">{price}{price && service.duration ? ' · ' : ''}{service.duration || ''}</T>
                 <ServicePhotos serviceId={service.id} photos={photos[service.id] || []} max={photoMax} onChange={(list) => setPhotos((prev) => ({ ...prev, [service.id]: list }))} />
               </V>
               {!locked ? (
                 <V cls="flex flex-row gap-2">
-                  <P onPress={() => { setError(''); setMessage(''); setDraft({ id: service.id, name: service.name, description: service.description || '', duration: service.duration || '', price: service.price != null ? String(service.price) : '', priceOnRequest: !!service.price_on_request }); }} cls="min-h-10 justify-center rounded-lg border border-white/10 px-3">
+                  <P onPress={() => { setError(''); setMessage(''); setDraft({ id: service.id, name: service.name, description: service.description || '', duration: service.duration || '', price: service.price != null ? String(service.price) : '', priceOnRequest: !!service.price_on_request, group: service.group_name || '' }); }} cls="min-h-10 justify-center rounded-lg border border-white/10 px-3">
                     <T cls="text-xs font-semibold text-slate-200">Uredi</T>
                   </P>
                   <P onPress={() => remove(service)} cls="min-h-10 justify-center rounded-lg border border-red-500/30 px-3"><T cls="text-xs font-semibold text-red-300">Obriši</T></P>

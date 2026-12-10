@@ -129,6 +129,7 @@ function FirmaPage() {
             durationMinutes: Number.isFinite(n) && n >= 30 && n <= 720 ? n : legacy?.durationMinutes || 120,
             desc: s.description || legacy?.desc || '', features: legacy?.features || [], badge: legacy?.badge,
             photos: (s.photos || []).filter((u) => typeof u === 'string' && u.startsWith('https://')),
+            group: String(s.group_name || '').trim(),
           };
         }));
       })

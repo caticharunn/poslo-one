@@ -12,6 +12,7 @@ export type Service = {
   duration: string | null;
   price: number | null;
   price_on_request: boolean | null;
+  group_name?: string | null;
   photos: string[];
 };
 
