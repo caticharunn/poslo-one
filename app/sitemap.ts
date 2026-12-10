@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { getCatalogBusinesses } from '../utils/catalogData';
+import { getCatalogBusinesses, HIDDEN_SLUGS } from '../utils/catalogData';
 
 const SITE = 'https://poslo.one';
 
@@ -14,7 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: path === '' ? ('daily' as const) : ('monthly' as const),
     priority: path === '' ? 1 : path === '/cjenovnik' ? 0.8 : 0.5,
   }));
-  const businesses = (await getCatalogBusinesses()) || [];
+  const businesses = ((await getCatalogBusinesses()) || []).filter((b) => !HIDDEN_SLUGS.has(b.slug));
   return [
     ...fixed,
     ...businesses.map((b) => ({ url: `${SITE}/katalog/${b.slug}`, lastModified: now, changeFrequency: 'weekly' as const, priority: 0.7 })),
