@@ -66,20 +66,6 @@ jobs:
           set -o pipefail
           npx expo export --platform ios --platform android --output-dir dist 2>&1 | tee -a ../expo.log
 
-      - name: PRIVREMENO web pregled za slike ekrana
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        run: npx expo export --platform web --output-dir web-dist 2>&1 | tail -40
-
-      - name: PRIVREMENO upload web pregleda
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: web-dist
-          path: mobile/web-dist
-          retention-days: 2
-
       - name: Objava na Expo (EAS Update)
         if: github.event_name != 'pull_request'
         env:
