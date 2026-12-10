@@ -19,12 +19,11 @@ import { PARTNER_LOGOS } from '../../src/shared/partnerLogos';
 import Reviews from '../../src/firm/Reviews';
 import Inquiry from '../../src/firm/Inquiry';
 import StayPicker from '../../src/firm/StayPicker';
-import Photos from '../../src/firm/Photos';
+import ServiceList, { layoutFor, type Pkg } from '../../src/firm/ServiceList';
 import SunSolution, { SUN_SLUG } from '../../src/firm/SunSolution';
 
 // Stranica firme i zakazivanje: prepisano iz components/BusinessBookingPage.tsx (isti koraci, tekstovi i pravila).
 
-type Pkg = { id: string; serviceId: string; name: string; price: string; duration: string; durationMinutes: number; badge?: string; desc: string; features: string[]; photos: string[] };
 type Profile = { id: string; name: string; category: string; city: string; address: string; phone: string; work_start: string; work_end: string; work_days: string[]; closed_dates: string[]; schedule: Schedule | null; logo_url: string; cover_url: string };
 type Busy = { start: number; end: number };
 
@@ -146,6 +145,7 @@ function FirmaPage() {
   const category = categoryOf(biz?.category);
   const isStay = isStayCategory(category);
   const inquiryOnly = !isStay && (['gradjevina-i-radovi', 'solarni-sistemi'].includes(category) || (packages.length > 0 && packages.every((p) => p.price === 'Na upit')));
+  const layout = layoutFor(category, isStay, inquiryOnly);
   const stayCheckInAt = checkInTime(biz?.work_start);
   const occupied = useMemo(() => (selected ? occupiedNights(taken, selected.name) : new Set<string>()), [taken, selected]);
   const busy = useMemo<Busy[]>(() => taken
@@ -327,57 +327,11 @@ function FirmaPage() {
 
           {/* 1. Paketi */}
           <V cls="space-y-4">
-            <Step n={1} title={isStay ? t.step1Stay : t.step1} />
+            <Step n={1} title={layout === 'units' ? t.step1Stay : layout === 'courts' ? t.step1Court : layout === 'inquiry' ? t.step1Inquiry : layout === 'list' ? t.step1List : t.step1} />
             {packages.length === 0 ? (
               <V cls="rounded-2xl border border-white/10 bg-[#0b0f19] p-4"><T cls="text-center text-sm text-gray-400">{t.noServices}</T></V>
             ) : null}
-            <V cls="gap-6">
-              {packages.map((pkg) => {
-                const on = selected?.id === pkg.id;
-                return (
-                  <P key={pkg.id} onPress={() => pickPackage(pkg)} pressedCls="opacity-90" cls={`overflow-hidden rounded-3xl border ${on ? 'border-blue-500' : 'border-white/10'}`}>
-                    <LG colors={on ? ['rgba(30,58,138,0.2)', '#0b0f19'] : ['#0b0f19', '#0b0f19']} style={{ padding: 24 }}>
-                      <Photos photos={pkg.photos} width={cardW} />
-                      <V cls="mb-3 flex flex-row items-start justify-between gap-3">
-                        <V cls="flex-1">
-                          {pkg.badge ? (
-                            <V cls="mb-2 self-start rounded-md border border-blue-500/20 bg-blue-500/10 px-2.5 py-1">
-                              <T cls="text-[10px] font-bold uppercase tracking-widest text-blue-400">{pkg.badge}</T>
-                            </V>
-                          ) : null}
-                          <T cls="text-2xl font-extrabold text-white">{pkg.name}</T>
-                          {!isStay ? (
-                            <V cls="mt-1 flex items-center gap-1">
-                              <Icon name="clock" size={14} color="#9ca3af" />
-                              <T cls="text-[11px] font-semibold text-gray-400">{t.duration}: </T>
-                              <T cls="text-[11px] font-semibold text-blue-400">{pkg.duration}</T>
-                            </V>
-                          ) : null}
-                        </V>
-                        <V cls="items-end">
-                          <T cls="text-2xl font-black text-blue-400">{pkg.price === 'Na upit' ? t.priceOnRequest : pkg.price}</T>
-                          {isStay && pkg.price !== 'Na upit' ? <T cls="text-[11px] font-semibold text-gray-400">{t.perNight}</T> : null}
-                        </V>
-                      </V>
-                      {pkg.desc ? <T cls="mb-6 text-xs leading-relaxed text-gray-400">{pkg.desc}</T> : null}
-                      {pkg.features.length > 0 ? (
-                        <V cls="space-y-2 border-t border-white/5 pt-4">
-                          {pkg.features.map((f) => (
-                            <V key={f} cls="flex items-center gap-2"><T cls="font-bold text-blue-400">✓</T><T cls="text-xs text-gray-300">{f}</T></V>
-                          ))}
-                        </V>
-                      ) : null}
-                      <V cls="mt-6 flex items-center justify-between border-t border-white/5 pt-4">
-                        <T cls="text-xs font-semibold text-gray-400">{on ? t.selected : t.clickToSelect}</T>
-                        <V cls={`h-6 w-6 items-center justify-center rounded-full border ${on ? 'border-blue-500 bg-blue-500' : 'border-white/20'}`}>
-                          {on ? <T cls="text-xs font-bold text-white">✓</T> : null}
-                        </V>
-                      </V>
-                    </LG>
-                  </P>
-                );
-              })}
-            </V>
+            <ServiceList layout={layout} packages={packages} selected={selected} onPick={pickPackage} t={t} width={cardW + 48} />
           </V>
 
           {/* 2. Upit ili datum */}

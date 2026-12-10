@@ -171,7 +171,8 @@ export default function ServicesPage() {
           </label>
           <label className="block text-xs font-medium text-slate-300 sm:col-span-2">
             Opis
-            <textarea className={input} rows={3} maxLength={1000} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+            <textarea className={input} rows={4} maxLength={1000} placeholder={"Kratak opis usluge\n- Prva stavka\n- Druga stavka"} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+            <span className="mt-1 block font-normal text-slate-500">Svaku stavku napišite u novom redu (npr. „- Usisavanje”). Kupci je vide kao listu s kvačicama.</span>
           </label>
           <div className="block text-xs font-medium text-slate-300">
             Cijena
