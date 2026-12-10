@@ -14,6 +14,7 @@ import { categoryLabel, categoryOf } from '../utils/catalog';
 import StayPicker from './StayPicker';
 import { CHECK_OUT_TIME, checkInTime, isStayCategory, nightsBetween, occupiedNights } from '../utils/stay';
 import { BOOKING_TEXT, statusText } from '../utils/bookingText';
+import { splitDesc } from '../utils/serviceDesc';
 import { useLang } from './site/LangProvider';
 import { statusKind } from '../utils/reservationFlow';
 import { isValidName, isValidPhone, normalizePhone, profileContact } from '../utils/customerContact';
@@ -638,15 +639,22 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
                       </div>
                     </div>
 
-                    <p className="text-xs text-gray-400 mb-6 leading-relaxed">{pkg.desc}</p>
-
-                    {pkg.features.length > 0 && <div className="space-y-2 border-t border-white/5 pt-4">
-                      {pkg.features.map((feat, idx) => (
-                        <div key={idx} className="flex items-center gap-2 text-xs text-gray-300">
-                          <span className="text-blue-400 font-bold">✓</span> {feat}
-                        </div>
-                      ))}
-                    </div>}
+                    {(() => {
+                      const { intro, items } = splitDesc(pkg.desc, pkg.features);
+                      return (
+                        <>
+                          {intro && <p className="text-xs text-gray-400 mb-6 leading-relaxed">{intro}</p>}
+                          {items.length > 0 && <div className="space-y-2 border-t border-white/5 pt-4">
+                            <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-gray-500">{t.included}</p>
+                            {items.map((feat, idx) => (
+                              <div key={idx} className="flex items-start gap-2 text-xs text-gray-300">
+                                <span className="text-blue-400 font-bold">✓</span> <span className="flex-1">{feat}</span>
+                              </div>
+                            ))}
+                          </div>}
+                        </>
+                      );
+                    })()}
                   </div>
 
                   <div className="mt-6 pt-4 border-t border-white/5 flex items-center justify-between">

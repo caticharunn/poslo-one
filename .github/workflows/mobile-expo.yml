@@ -33,7 +33,7 @@ jobs:
       # Zajednička pravila (djelatnosti, raspored, statusi) moraju biti ista kao na webu.
       - name: Isti kod kao web (utils)
         run: |
-          for f in catalog bihCities partnerLogos schedule reservationFlow stay bookingText customerContact authErrors panelMode jobs servicePrice plan stayStats; do
+          for f in catalog bihCities partnerLogos schedule reservationFlow stay bookingText customerContact authErrors panelMode jobs servicePrice plan stayStats serviceDesc; do
             diff -q "../utils/$f.ts" "src/shared/$f.ts" || { echo "::error::mobile/src/shared/$f.ts nije isti kao utils/$f.ts"; exit 1; }
           done
           diff -q ../app/dashboard/_lib/dates.ts src/panel/dates.ts || { echo "::error::mobile/src/panel/dates.ts nije isti kao app/dashboard/_lib/dates.ts"; exit 1; }
@@ -65,6 +65,20 @@ jobs:
         run: |
           set -o pipefail
           npx expo export --platform ios --platform android --output-dir dist 2>&1 | tee -a ../expo.log
+
+      - name: PRIVREMENO web pregled za slike ekrana
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: npx expo export --platform web --output-dir web-dist 2>&1 | tail -40
+
+      - name: PRIVREMENO upload web pregleda
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: mobile/web-dist
+          retention-days: 2
 
       - name: Objava na Expo (EAS Update)
         if: github.event_name != 'pull_request'

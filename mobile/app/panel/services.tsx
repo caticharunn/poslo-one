@@ -130,7 +130,7 @@ export default function ServicesPage() {
       {draft ? (
         <V cls={`${PANEL} gap-4`}>
           <V><T cls="text-xs font-medium text-slate-300">Naziv usluge</T><Input cls={INPUT} maxLength={150} value={draft.name} onChangeText={(v) => setDraft({ ...draft, name: v })} /></V>
-          <V><T cls="text-xs font-medium text-slate-300">Opis</T><Input cls={`${INPUT} min-h-[80px]`} multiline textAlignVertical="top" maxLength={1000} value={draft.description} onChangeText={(v) => setDraft({ ...draft, description: v })} /></V>
+          <V><T cls="text-xs font-medium text-slate-300">Opis</T><Input cls={`${INPUT} min-h-[110px]`} multiline textAlignVertical="top" maxLength={1000} placeholder={"Kratak opis usluge\n- Prva stavka\n- Druga stavka"} value={draft.description} onChangeText={(v) => setDraft({ ...draft, description: v })} /><T cls="mt-1 text-[11px] text-slate-500">Svaku stavku napišite u novom redu (npr. „- Usisavanje”). Kupci je vide kao listu s kvačicama.</T></V>
           <V>
             <T cls="text-xs font-medium text-slate-300">Cijena</T>
             <V cls="mt-2 flex flex-row gap-4">
