@@ -3,6 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { AppHeader } from '../src/chrome';
 import { P, T, V, useC } from '../src/ui';
 import { useT } from '../src/lang';
+import { HIDE_PRICING } from '../src/store';
 
 // Česta pitanja: prepisano iz components/FAQ.tsx (pitanja i odgovori isti).
 const FAQS_EN = [
@@ -78,7 +79,7 @@ export default function Faq() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 40 }}>
         <T display cls="mb-6 text-center text-3xl font-extrabold text-white">{t.title}</T>
         <V cls="space-y-4">
-          {t.faqs.map((faq, i) => {
+          {t.faqs.filter((faq) => !(HIDE_PRICING && /KM/.test(faq.a))).map((faq, i) => {
             const open = active === i;
             return (
               <V key={i} cls={`overflow-hidden rounded-2xl border ${open ? 'border-blue-500/40 bg-[#080d1c]/90' : 'border-gray-800 bg-gray-900/40'}`}>

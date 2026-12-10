@@ -7,6 +7,7 @@ import { AppHeader } from '../src/chrome';
 import { P, T, V, LG, useC } from '../src/ui';
 import { useT } from '../src/lang';
 import { SITE } from '../src/theme';
+import { HIDE_PRICING } from '../src/store';
 
 // Za firme: prepisano iz app/za-firme/page.tsx (Hero, Features, Comparison, CTASection), isti tekstovi.
 
@@ -185,7 +186,7 @@ export default function ZaFirme() {
             <T cls="text-sm font-semibold text-blue-300">{h.demo}</T>
           </P>
           <V cls="mt-5 flex flex-row flex-wrap gap-x-4 gap-y-2 border-t border-white/[0.07] pt-4">
-            {h.benefits.map((b: string) => (
+            {h.benefits.filter((b: string) => !(HIDE_PRICING && /KM/.test(b))).map((b: string) => (
               <V key={b} cls="flex flex-row items-center gap-1.5">
                 <V cls="h-4 w-4 items-center justify-center rounded-full border border-blue-500/40 bg-blue-500/10"><T cls="text-[10px] text-blue-400">✓</T></V>
                 <T cls="text-[13px] text-slate-300">{b}</T>
@@ -223,7 +224,7 @@ export default function ZaFirme() {
             <T cls="text-center text-sm text-gray-400">{c.sub}</T>
           </V>
           <V cls="space-y-3">
-            {c.items.map((item: { title: string; desc: string }, i: number) => (
+            {c.items.filter((item: { title: string; desc: string }) => !(HIDE_PRICING && /KM/.test(item.desc))).map((item: { title: string; desc: string }, i: number) => (
               <V key={i} cls="flex flex-row items-start gap-4 rounded-[24px] border border-blue-500/15 bg-[#080d1c]/80 p-4">
                 <V cls="h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-500/25 bg-blue-500/10"><Icon name={C_icons[i]} size={20} color="#93c5fd" /></V>
                 <V cls="min-w-0 flex-1">

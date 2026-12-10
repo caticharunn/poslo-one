@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { HIDE_PRICING } from '../../src/store';
 import { Alert, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import Icon from '../../src/Icon';
@@ -115,7 +116,7 @@ export default function ServicesPage() {
 
       {locked ? (
         <V cls="rounded-lg border border-amber-500/25 bg-amber-500/10 p-3">
-          <T cls="text-xs leading-relaxed text-amber-200">Vaš paket je Starter: usluge i cijene su zaključane. Slike možete mijenjati. <T cls="font-semibold underline" onPress={() => router.replace('/panel/paket')}>Pređite na Pro</T> da usluge i cijene mijenjate sami.</T>
+          <T cls="text-xs leading-relaxed text-amber-200">Vaš paket je Starter: usluge i cijene su zaključane. Slike možete mijenjati.{HIDE_PRICING ? ' Uređivanje usluga i cijena je dostupno na Pro paketu.' : <> <T cls="font-semibold underline" onPress={() => router.replace('/panel/paket')}>Pređite na Pro</T> da usluge i cijene mijenjate sami.</>}</T>
         </V>
       ) : null}
       {setupUntil > 0 ? (
