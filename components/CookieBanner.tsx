@@ -35,12 +35,9 @@ export default function CookieBanner({ onOpenPrivacy }: CookieBannerProps) {
       <p className="cookie-short leading-snug">{t.short} <a href="/kolacici" className="font-semibold text-blue-400 underline">{t.cookies}</a></p>
       <p className="cookie-long leading-relaxed text-xs md:text-sm">
         {t.text}{" "}
-        <button
-          onClick={onOpenPrivacy}
-          className="text-blue-400 underline hover:text-blue-300 cursor-pointer inline font-medium"
-        >
+        <a href="/kolacici" className="text-blue-400 underline hover:text-blue-300 cursor-pointer inline font-medium">
           {t.cookies}
-        </button>{" "}
+        </a>{" "}
         {t.and}{" "}
         <button
           onClick={onOpenPrivacy}
