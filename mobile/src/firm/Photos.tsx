@@ -30,17 +30,27 @@ export default function Photos({ photos, width, compact }: { photos: string[]; w
     );
   }
 
-  const h = Math.round(width * 0.62);
+  return <Strip list={list} width={width} onFail={fail} onOpen={setOpen} index={index} setIndex={setIndex} open={open} setOpenNull={() => setOpen(null)} />;
+}
+
+// Traka slika: širina stranice se mjeri iz stvarnog okvira (onLayout), pa svaka slika tačno popuni okvir.
+// Ranije je slika bila 2 piksela šira od okvira (okvir kartice), pa se kod svake sljedeće slike vidio sve veći komad prethodne.
+// Do 8 slika se prikazuju tačkice, a uvijek brojač "3 / 27".
+function Strip({ list, width, onFail, onOpen, index, setIndex, open, setOpenNull }: {
+  list: string[]; width: number; onFail: (p: string) => void; onOpen: (i: number) => void; index: number; setIndex: (i: number) => void; open: number | null; setOpenNull: () => void;
+}) {
+  const [w, setW] = useState(width);
+  const h = Math.round(w * 0.62);
   return (
-    <V cls="mb-5 overflow-hidden rounded-2xl">
-      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}>
+    <V cls="mb-5 overflow-hidden rounded-2xl" onLayout={(e: any) => { const lw = e.nativeEvent.layout.width; if (lw > 0 && Math.abs(lw - w) > 0.1) setW(lw); }}>
+      <ScrollView key={w} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / w))}>
         {list.map((p, i) => (
-          <Pressable key={p} onPress={() => setOpen(i)}>
-            <Image source={{ uri: p }} onError={() => fail(p)} style={{ width, height: h, backgroundColor: '#030712' }} resizeMode="cover" />
+          <Pressable key={p} onPress={() => onOpen(i)} style={{ width: w, height: h }}>
+            <Image source={{ uri: p }} onError={() => onFail(p)} style={{ width: w, height: h, backgroundColor: '#030712' }} resizeMode="cover" />
           </Pressable>
         ))}
       </ScrollView>
-      {list.length > 1 ? (
+      {list.length > 1 && list.length <= 8 ? (
         <V cls="absolute bottom-2 left-0 right-0 flex flex-row justify-center gap-1.5" pointerEvents="none">
           {list.map((p, i) => <V key={p} cls={`h-1.5 rounded-full ${i === index ? 'w-4 bg-white' : 'w-1.5 bg-white/50'}`} />)}
         </V>
@@ -48,7 +58,7 @@ export default function Photos({ photos, width, compact }: { photos: string[]; w
       {list.length > 1 ? (
         <V cls="absolute right-2 top-2 rounded-md bg-black/60 px-2 py-0.5" pointerEvents="none"><T cls="text-[11px] font-bold text-white">{index + 1} / {list.length}</T></V>
       ) : null}
-      <Gallery photos={list} start={open} onClose={() => setOpen(null)} />
+      <Gallery photos={list} start={open} onClose={setOpenNull} />
     </V>
   );
 }
@@ -95,7 +105,7 @@ function Gallery({ photos, start, onClose }: { photos: string[]; start: number |
             <Icon name="cancel" size={24} color="#ffffff" />
           </Pressable>
         </View>
-        {photos.length > 1 ? (
+        {photos.length > 1 && photos.length <= 12 ? (
           <View style={{ position: 'absolute', bottom: insets.bottom + 24, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 6 }} pointerEvents="none">
             {photos.map((p, i) => <View key={p} style={{ height: 6, width: i === index ? 16 : 6, borderRadius: 3, backgroundColor: i === index ? '#fff' : 'rgba(255,255,255,0.4)' }} />)}
           </View>
