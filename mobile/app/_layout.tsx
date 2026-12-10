@@ -15,7 +15,7 @@ import { LangProvider } from '../src/lang';
 import { MoreProvider } from '../src/chrome';
 import { ModeProvider, THEME_BG, useMode } from '../src/mode';
 import * as SystemUI from 'expo-system-ui';
-import { router, usePathname } from 'expo-router';
+import { router, usePathname, ThemeProvider, DarkTheme, DefaultTheme } from 'expo-router';
 import { supabase } from '../src/supabase';
 import { GUEST_KEY } from '../src/keys';
 import { listenForTaps, registerPush, wantsNotify } from '../src/push';
@@ -81,15 +81,18 @@ function Root() {
   }, []);
   // Pozadina ispod svih ekrana (vidi se pri povlačenju nazad i u uglovima) prati temu, bez bijelog bljeska.
   useEffect(() => { SystemUI.setBackgroundColorAsync(THEME_BG[resolved]).catch(() => {}); }, [resolved]);
+  // Navigacija ispod ekrana ima svoju pozadinu (zadano bijela). Pri prelazu i povlačenju nazad vidjela se u uglovima i uz rub, pa dobija boju teme.
+  const base = resolved === 'light' ? DefaultTheme : DarkTheme;
+  const navTheme = { ...base, colors: { ...base.colors, background: THEME_BG[resolved], card: THEME_BG[resolved] } };
   return (
-    <>
+    <ThemeProvider value={navTheme}>
       <StatusBar style={resolved === 'light' ? 'dark' : 'light'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: THEME_BG[resolved] }, statusBarStyle: resolved === 'light' ? 'dark' : 'light', animation: Platform.OS === 'ios' ? 'default' : 'ios_from_right', animationDuration: 320 }}>
         <Stack.Screen name="panel" options={{ gestureEnabled: false }} />
         <Stack.Screen name="start" options={{ gestureEnabled: false, animation: 'none' }} />
       </Stack>
       <LaunchLogo go={launch} />
-    </>
+    </ThemeProvider>
   );
 }
 
