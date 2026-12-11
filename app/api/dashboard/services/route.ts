@@ -33,11 +33,16 @@ export async function GET(request: NextRequest) {
   if (result.response) return result.response;
   const { data, error } = await result.context.admin
     .from('services')
-    .select('id, name, description, duration, price, price_on_request, group_name, created_at')
+    .select('id, name, description, duration, price, price_on_request, group_name, employee_id, created_at')
     .eq('business_id', result.context.businessId)
     .order('created_at', { ascending: false });
   if (error) return NextResponse.json({ error: 'Usluge nije moguće učitati.' }, { status: 500 });
-  return NextResponse.json({ services: data || [] });
+  // Usluge koje su uposlenici sami dodali dobiju ime uposlenika (vlasnik ih vidi i može urediti ili obrisati).
+  const list = data || [];
+  if (!list.some((s) => s.employee_id)) return NextResponse.json({ services: list });
+  const staff = await result.context.admin.from('employees').select('id, name').eq('business_id', result.context.businessId);
+  const names = new Map((staff.data || []).map((e) => [String(e.id), String(e.name)]));
+  return NextResponse.json({ services: list.map((s) => ({ ...s, employee_name: s.employee_id ? names.get(String(s.employee_id)) || null : null })) });
 }
 
 export async function POST(request: NextRequest) {

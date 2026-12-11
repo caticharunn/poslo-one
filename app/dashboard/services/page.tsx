@@ -16,7 +16,7 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key',
 );
 
-type Service = { id: string; name: string; description: string | null; duration: string | null; price: number | null; price_on_request?: boolean | null; group_name?: string | null };
+type Service = { id: string; name: string; description: string | null; duration: string | null; price: number | null; price_on_request?: boolean | null; group_name?: string | null; employee_name?: string | null };
 type Draft = { id: string; name: string; description: string; duration: string; price: string; priceOnRequest: boolean; group: string };
 
 const EMPTY: Draft = { id: '', name: '', description: '', duration: '', price: '', priceOnRequest: false, group: '' };
@@ -225,6 +225,7 @@ export default function ServicesPage() {
                 <div className="min-w-0 flex-1 basis-56">
                   <p className="break-words font-semibold text-white">{service.name}</p>
                   {service.group_name && <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{service.group_name}</p>}
+                  {service.employee_name && <p className="mt-0.5 text-[11px] font-semibold text-violet-300">Usluga uposlenika: {service.employee_name} (vidi se samo kod njega)</p>}
                   {service.description && <p className="mt-1 break-words text-xs text-slate-400">{service.description}</p>}
                   <p className="mt-1 text-xs text-blue-300">
                     {formatServicePrice(service)}

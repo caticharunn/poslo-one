@@ -6,11 +6,11 @@ import { employeeColor, employeeInitials, offerFor, type PublicEmployee } from '
 
 // "Kod koga?": krugovi s inicijalima, prvi je "Bilo ko". Prikazuje se samo kad firma ima uposlenike.
 // Prikazuju se samo osobe koje rade izabranu uslugu, s njihovom cijenom ako se razlikuje od osnovne.
-export default function EmployeePicker({ employees: all, value, onChange, t, serviceId, basePrice }: { employees: PublicEmployee[]; value: string; onChange: (id: string) => void; t: any; serviceId: string; basePrice: string }) {
-  const employees = serviceId ? all.filter((e) => offerFor(e, serviceId).ok) : all;
+export default function EmployeePicker({ employees: all, value, onChange, t, serviceId, basePrice, owner }: { employees: PublicEmployee[]; value: string; onChange: (id: string) => void; t: any; serviceId: string; basePrice: string; owner?: string }) {
+  const employees = serviceId ? all.filter((e) => offerFor(e, serviceId, owner).ok) : all;
   if (!employees.length) return null;
   const priceOf = (e: PublicEmployee) => {
-    const o = serviceId ? offerFor(e, serviceId) : null;
+    const o = serviceId ? offerFor(e, serviceId, owner) : null;
     return o?.price != null && basePrice !== 'Na upit' ? `${o.price.toLocaleString('bs-BA')} KM` : basePrice && basePrice !== 'Na upit' ? basePrice : '';
   };
   const item = (id: string, label: string, sub: string | null, circle: React.ReactNode, price?: string) => {
@@ -28,7 +28,7 @@ export default function EmployeePicker({ employees: all, value, onChange, t, ser
     <V cls="space-y-3 rounded-3xl border border-white/10 bg-[#0b0f19] p-5">
       <T cls="text-sm font-bold text-white">{t.whoTitle}</T>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {item('', t.anyone, null, (
+        {owner ? null : item('', t.anyone, null, (
           <V cls="h-12 w-12 items-center justify-center rounded-full bg-white/10"><Icon name="users" size={20} color="#d1d5db" /></V>
         ))}
         {employees.map((e) => item(e.id, e.name.split(' ')[0], e.title, (

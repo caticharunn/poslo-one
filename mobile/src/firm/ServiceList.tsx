@@ -11,7 +11,7 @@ import { splitDesc } from '../shared/serviceDesc';
 // units    = velike kartice sa slikama, cijena po noći (vile i apartmani)
 // inquiry  = dugmad s nazivima usluga, bez termina (građevina, solarni sistemi, sve "na upit")
 export type Layout = 'list' | 'courts' | 'packages' | 'units' | 'inquiry';
-export type Pkg = { id: string; serviceId: string; name: string; price: string; duration: string; durationMinutes: number; badge?: string; desc: string; features: string[]; photos: string[]; group?: string };
+export type Pkg = { id: string; serviceId: string; name: string; price: string; duration: string; durationMinutes: number; badge?: string; desc: string; features: string[]; photos: string[]; group?: string; ownerEmployee?: string };
 
 export function layoutFor(category: string, isStay: boolean, inquiryOnly: boolean): Layout {
   if (isStay) return 'units';

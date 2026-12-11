@@ -8,13 +8,32 @@ export type EmployeeOffer = { service_id: string; price: number | null; duration
 // services: lista usluga koje radi; null ili prazno = radi sve usluge po osnovnoj cijeni.
 export type PublicEmployee = { id: string; name: string; title: string | null; services?: EmployeeOffer[] | null };
 
-export function offerFor(employee: { services?: EmployeeOffer[] | null } | null | undefined, serviceId: string): { ok: boolean; price: number | null; duration: string | null } {
+// owner: ako je usluga uposlenikova (services.employee_id), radi je samo taj uposlenik, po cijeni usluge.
+export function offerFor(employee: { id?: string; services?: EmployeeOffer[] | null } | null | undefined, serviceId: string, owner?: string | null): { ok: boolean; price: number | null; duration: string | null } {
+  if (owner) return { ok: !!employee && employee.id === owner, price: null, duration: null };
   const list = employee?.services;
   if (!list || !list.length) return { ok: true, price: null, duration: null };
   const hit = list.find((o) => o.service_id === serviceId);
   if (!hit) return { ok: false, price: null, duration: null };
   const price = hit.price == null || !Number.isFinite(Number(hit.price)) ? null : Number(hit.price);
   return { ok: true, price, duration: hit.duration ? String(hit.duration) : null };
+}
+
+// Usluga koju je uposlenik sam dodao: naziv, cijena (prazno = na upit), trajanje, opis.
+export function cleanOwnService(raw: unknown): { name: string; price: number | null; duration: string | null; description: string | null } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as Record<string, unknown>;
+  const name = typeof o.name === 'string' ? o.name.replace(/\s+/g, ' ').trim().slice(0, 150) : '';
+  if (!name) return null;
+  let price: number | null = null;
+  if (o.price !== null && o.price !== undefined && o.price !== '') {
+    price = Number(String(o.price).replace(',', '.'));
+    if (!Number.isFinite(price) || price < 0 || price > 100000) return null;
+    price = Math.round(price * 100) / 100;
+  }
+  const duration = typeof o.duration === 'string' && o.duration.trim() ? o.duration.trim().slice(0, 20) : null;
+  const description = typeof o.description === 'string' && o.description.trim() ? o.description.trim().slice(0, 1000) : null;
+  return { name, price, duration, description };
 }
 
 // Ponude iz preglednika: samo usluge te firme, cijena 0–100000, trajanje do 20 znakova, bez duplikata.

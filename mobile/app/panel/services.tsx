@@ -14,7 +14,7 @@ import CoverManager from '../../src/panel/CoverManager';
 
 const MONTHS_GEN = ['januara', 'februara', 'marta', 'aprila', 'maja', 'juna', 'jula', 'augusta', 'septembra', 'oktobra', 'novembra', 'decembra'];
 const fmtDay = (t: number) => { const d = new Date(t); return `${d.getDate()}. ${MONTHS_GEN[d.getMonth()]}`; };
-type Service = { id: string; name: string; description: string | null; duration: string | null; price: number | null; price_on_request?: boolean | null; group_name?: string | null };
+type Service = { id: string; name: string; description: string | null; duration: string | null; price: number | null; price_on_request?: boolean | null; group_name?: string | null; employee_name?: string | null };
 type Draft = { id: string; name: string; description: string; duration: string; price: string; priceOnRequest: boolean; group: string };
 const EMPTY: Draft = { id: '', name: '', description: '', duration: '', price: '', priceOnRequest: false, group: '' };
 const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
@@ -172,6 +172,7 @@ export default function ServicesPage() {
               <V cls="min-w-0">
                 <T cls="font-semibold text-white">{service.name}</T>
                 {service.group_name ? <T cls="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{service.group_name}</T> : null}
+                {service.employee_name ? <T cls="mt-0.5 text-[11px] font-semibold text-violet-300">Usluga uposlenika: {service.employee_name} (vidi se samo kod njega)</T> : null}
                 {service.description ? <T cls="mt-1 text-xs text-slate-400">{service.description}</T> : null}
                 <T cls="mt-1 text-xs text-blue-300">{price}{price && service.duration ? ' · ' : ''}{service.duration || ''}</T>
                 <ServicePhotos serviceId={service.id} photos={photos[service.id] || []} max={photoMax} onChange={(list) => setPhotos((prev) => ({ ...prev, [service.id]: list }))} />
