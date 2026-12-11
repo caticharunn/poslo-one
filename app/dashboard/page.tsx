@@ -1,6 +1,7 @@
 'use client';
 
 import OwnerQuickEntry from './_components/OwnerQuickEntry';
+import InstallAppCard from './_components/InstallAppCard';
 import { Fragment, useState, useEffect, useMemo, type ReactNode } from 'react';
 import { businessLogo } from '../../utils/partnerLogos';
 import { setPref } from './_lib/prefs';
@@ -475,6 +476,7 @@ function TerminiHome() {
         className="theme-dark relative overflow-hidden rounded-[var(--po-radius)] border border-blue-500/20 p-[var(--po-pad)] sm:p-8"
         style={{ background: 'linear-gradient(135deg, color-mix(in srgb, var(--color-blue-500) 24%, var(--color-gray-900)), var(--color-gray-900) 62%)' }}
       >
+        <InstallAppCard />
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.4fr_1fr] lg:items-center">
           <div className="min-w-0">
             <p className="text-sm capitalize text-blue-300/80">{todayLabel}</p>
