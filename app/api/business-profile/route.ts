@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { getCover, listServicePhotos } from '../../../utils/gallery';
 import { retryFetch } from '../../../utils/supabaseRetryFetch';
 import { normalizeSchedule } from '../../../utils/schedule';
@@ -44,6 +44,18 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     business: { ...business, cover_url: cover?.url || '', schedule },
     services: (services || []).map((s) => ({ ...s, photos: (photos[s.id] || []).map((p) => p.url) })),
-    employees: staff.error ? [] : staff.data || [],
+    employees: await attachOffers(admin, staff.error ? [] : staff.data || []),
   });
+}
+// Uz svakog uposlenika: usluge koje radi i njegova cijena/trajanje (prazno = sve usluge po osnovnoj cijeni).
+async function attachOffers(admin: SupabaseClient, staff: { id: string; name: string; title: string | null }[]) {
+  if (!staff.length) return staff;
+  const { data, error } = await admin.from('employee_services').select('employee_id, service_id, price, duration').in('employee_id', staff.map((e) => e.id));
+  if (error || !data) return staff;
+  return staff.map((e) => ({
+    ...e,
+    services: (data as { employee_id: string; service_id: string; price: number | null; duration: string | null }[])
+      .filter((o) => o.employee_id === e.id)
+      .map(({ service_id, price, duration }) => ({ service_id, price: price == null ? null : Number(price), duration })),
+  }));
 }

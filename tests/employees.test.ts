@@ -43,3 +43,29 @@ test('panel dobije ime uposlenika uz uslugu, bez upita kad nema uposlenika', asy
   assert.equal(rows[0].employee_name, 'Amar');
   assert.equal(rows[1].service_name, 'Brada');
 });
+
+import { offerFor, cleanOffers } from '../utils/employees.ts';
+
+test('uposlenik bez ograničenja radi sve po osnovnoj cijeni', () => {
+  assert.deepEqual(offerFor({ services: [] }, 's1'), { ok: true, price: null, duration: null });
+  assert.deepEqual(offerFor({}, 's1'), { ok: true, price: null, duration: null });
+});
+
+test('ograničen uposlenik: samo svoje usluge, svoja cijena i trajanje', () => {
+  const e = { services: [{ service_id: 's1', price: 15, duration: '30 min' }, { service_id: 's2', price: null, duration: null }] };
+  assert.deepEqual(offerFor(e, 's1'), { ok: true, price: 15, duration: '30 min' });
+  assert.deepEqual(offerFor(e, 's2'), { ok: true, price: null, duration: null });
+  assert.equal(offerFor(e, 's3').ok, false);
+});
+
+test('ponude iz preglednika se provjeravaju', () => {
+  const ids = ['a', 'b'];
+  assert.deepEqual(cleanOffers([{ service_id: 'a', price: '12,5', duration: ' 45 min ' }, { service_id: 'b', price: '' }], ids), [
+    { service_id: 'a', price: 12.5, duration: '45 min' }, { service_id: 'b', price: null, duration: null },
+  ]);
+  assert.equal(cleanOffers([{ service_id: 'tuđa' }], ids), null);
+  assert.equal(cleanOffers([{ service_id: 'a' }, { service_id: 'a' }], ids), null);
+  assert.equal(cleanOffers([{ service_id: 'a', price: -1 }], ids), null);
+  assert.equal(cleanOffers([{ service_id: 'a', price: 'abc' }], ids), null);
+  assert.equal(cleanOffers('x', ids), null);
+});

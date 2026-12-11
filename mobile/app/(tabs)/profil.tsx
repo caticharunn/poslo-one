@@ -29,7 +29,7 @@ const TEXT = {
     save: 'Spremi', saving: 'Spremam...', saved: 'Spremljeno.', badName: 'Unesite ime i prezime.', badPhone: 'Unesite ispravan broj telefona.',
     emailSent: 'Poslali smo link na novi e-mail. Promjena važi kad kliknete na njega.',
     short: 'Lozinka mora imati najmanje 6 znakova.', mismatch: 'Lozinke se ne poklapaju.',
-    myBookings: 'Moji termini', panel: 'Moj panel', panelSub: 'Upravljanje firmom',
+    myBookings: 'Moji termini', panel: 'Moj panel', panelSub: 'Upravljanje firmom', schedule: 'Moj raspored', scheduleSub: 'Termini i zarada (uposlenik)',
     language: 'Jezik', terms: 'Uslovi korištenja', privacy: 'Privatnost', contact: 'Pomoć i kontakt',
     delete: 'Brisanje računa', deleteSub: 'Trajno briše vaš račun', deleteTitle: 'Obrisati račun?',
     deleteText: 'Vaš račun se trajno briše i više se nećete moći prijaviti. Termini koje ste zakazali ostaju zabilježeni kod firmi.',
@@ -45,7 +45,7 @@ const TEXT = {
     save: 'Save', saving: 'Saving...', saved: 'Saved.', badName: 'Enter your full name.', badPhone: 'Enter a valid phone number.',
     emailSent: 'We sent a link to the new email. The change applies once you click it.',
     short: 'Password must have at least 6 characters.', mismatch: 'Passwords do not match.',
-    myBookings: 'My bookings', panel: 'My panel', panelSub: 'Manage your business',
+    myBookings: 'My bookings', panel: 'My panel', panelSub: 'Manage your business', schedule: 'My schedule', scheduleSub: 'Bookings and earnings (staff)',
     language: 'Language', terms: 'Terms of use', privacy: 'Privacy', contact: 'Help and contact',
     delete: 'Delete account', deleteSub: 'Permanently deletes your account', deleteTitle: 'Delete your account?',
     deleteText: 'Your account is permanently deleted and you will not be able to sign in again. Bookings you made stay recorded with the businesses.',
@@ -55,7 +55,7 @@ const TEXT = {
   },
 };
 
-type Stats = { total: number; completed: number; cancelled: number; owner: boolean };
+type Stats = { total: number; completed: number; cancelled: number; owner: boolean; employee?: boolean };
 type Panel = '' | 'edit' | 'email' | 'password';
 const field = 'h-12 w-full rounded-xl border border-white/10 bg-[#050913] px-4 text-[15px] text-white';
 
@@ -259,6 +259,17 @@ export default function Profil() {
               </V>
               <T cls="text-lg text-blue-200">›</T>
             </LG>
+          </P>
+        ) : null}
+
+        {stats?.employee ? (
+          <P onPress={() => router.push('/uposlenik')} cls="flex-row items-center gap-3 rounded-3xl border border-violet-500/30 bg-violet-500/10 px-4 py-4">
+            <V cls="h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-600"><Icon name="calendar" size={20} color="#fff" /></V>
+            <V cls="min-w-0 flex-1">
+              <T cls="text-[15px] font-bold text-white">{t.schedule}</T>
+              <T cls="text-xs text-violet-200/80">{t.scheduleSub}</T>
+            </V>
+            <T cls="text-lg text-violet-200">›</T>
           </P>
         ) : null}
 

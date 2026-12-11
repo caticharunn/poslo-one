@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getOwnerContext } from '../../../../utils/ownerAuth';
-import { cleanEmployeeName, cleanEmployeeTitle, MAX_EMPLOYEES } from '../../../../utils/employees';
+import { cleanEmployeeName, cleanEmployeeTitle, cleanOffers, MAX_EMPLOYEES, type EmployeeOffer } from '../../../../utils/employees';
 
 // Uposlenici firme (faza 1): vlasnik ih dodaje, uređuje, sakriva i briše.
 // Klijent na stranici firme bira "Kod koga?". Zaštita termina u bazi ostaje ista (cijela firma).
-const COLUMNS = 'id, name, title, active, sort, created_at';
+const COLUMNS = 'id, name, title, active, sort, created_at, email, user_id';
 
 export async function GET(request: NextRequest) {
   const result = await getOwnerContext(request);
@@ -16,7 +16,15 @@ export async function GET(request: NextRequest) {
     .order('sort', { ascending: true })
     .order('created_at', { ascending: true });
   if (error) return NextResponse.json({ error: 'Uposlenike nije moguće učitati.' }, { status: 500 });
-  return NextResponse.json({ employees: data || [], max: MAX_EMPLOYEES });
+  const list = data || [];
+  const offers = list.length
+    ? await result.context.admin.from('employee_services').select('employee_id, service_id, price, duration').in('employee_id', list.map((e) => e.id))
+    : { data: [], error: null };
+  const rows = (offers.error ? [] : offers.data || []) as { employee_id: string; service_id: string; price: number | null; duration: string | null }[];
+  return NextResponse.json({
+    employees: list.map(({ user_id, ...e }) => ({ ...e, has_login: !!user_id, services: rows.filter((o) => o.employee_id === e.id).map(({ service_id, price, duration }) => ({ service_id, price: price == null ? null : Number(price), duration })) })),
+    max: MAX_EMPLOYEES,
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -107,5 +115,39 @@ export async function DELETE(request: NextRequest) {
   } catch (error) {
     console.error('Uposlenik nije obrisan:', error);
     return NextResponse.json({ error: 'Uposlenika nije moguće obrisati.' }, { status: 500 });
+  }
+}
+
+// Usluge i cijene uposlenika: { employee_id, all: true } = radi sve po osnovnoj cijeni,
+// ili { employee_id, items: [{ service_id, price, duration }] } = samo te usluge (cijena/trajanje prazno = osnovno).
+export async function PUT(request: NextRequest) {
+  const result = await getOwnerContext(request);
+  if (result.response) return result.response;
+  try {
+    const { admin, businessId } = result.context;
+    const body = await request.json().catch(() => ({}));
+    const employeeId = typeof body.employee_id === 'string' ? body.employee_id : '';
+    const staff = await admin.from('employees').select('id').eq('id', employeeId).eq('business_id', businessId).maybeSingle();
+    if (staff.error) throw staff.error;
+    if (!staff.data) return NextResponse.json({ error: 'Uposlenik nije pronađen.' }, { status: 404 });
+    let offers: EmployeeOffer[] = [];
+    if (body.all !== true) {
+      const services = await admin.from('services').select('id').eq('business_id', businessId);
+      if (services.error) throw services.error;
+      const cleaned = cleanOffers(body.items, (services.data || []).map((s) => String(s.id)));
+      if (!cleaned) return NextResponse.json({ error: 'Provjerite cijene i trajanja (cijena je broj, trajanje npr. 30 min).' }, { status: 400 });
+      if (!cleaned.length) return NextResponse.json({ error: 'Označite bar jednu uslugu ili izaberite "Radi sve usluge".' }, { status: 400 });
+      offers = cleaned;
+    }
+    const removed = await admin.from('employee_services').delete().eq('employee_id', employeeId);
+    if (removed.error) throw removed.error;
+    if (offers.length) {
+      const inserted = await admin.from('employee_services').insert(offers.map((o) => ({ ...o, employee_id: employeeId })));
+      if (inserted.error) throw inserted.error;
+    }
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('Usluge uposlenika nisu sačuvane:', error);
+    return NextResponse.json({ error: 'Usluge uposlenika nije moguće sačuvati.' }, { status: 500 });
   }
 }

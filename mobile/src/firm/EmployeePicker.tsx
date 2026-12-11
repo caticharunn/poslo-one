@@ -2,18 +2,25 @@ import React from 'react';
 import { ScrollView } from 'react-native';
 import { P, T, V } from '../ui';
 import Icon from '../Icon';
-import { employeeColor, employeeInitials, type PublicEmployee } from '../shared/employees';
+import { employeeColor, employeeInitials, offerFor, type PublicEmployee } from '../shared/employees';
 
 // "Kod koga?": krugovi s inicijalima, prvi je "Bilo ko". Prikazuje se samo kad firma ima uposlenike.
-export default function EmployeePicker({ employees, value, onChange, t }: { employees: PublicEmployee[]; value: string; onChange: (id: string) => void; t: any }) {
+// Prikazuju se samo osobe koje rade izabranu uslugu, s njihovom cijenom ako se razlikuje od osnovne.
+export default function EmployeePicker({ employees: all, value, onChange, t, serviceId, basePrice }: { employees: PublicEmployee[]; value: string; onChange: (id: string) => void; t: any; serviceId: string; basePrice: string }) {
+  const employees = serviceId ? all.filter((e) => offerFor(e, serviceId).ok) : all;
   if (!employees.length) return null;
-  const item = (id: string, label: string, sub: string | null, circle: React.ReactNode) => {
+  const priceOf = (e: PublicEmployee) => {
+    const o = serviceId ? offerFor(e, serviceId) : null;
+    return o?.price != null && basePrice !== 'Na upit' ? `${o.price.toLocaleString('bs-BA')} KM` : basePrice && basePrice !== 'Na upit' ? basePrice : '';
+  };
+  const item = (id: string, label: string, sub: string | null, circle: React.ReactNode, price?: string) => {
     const on = value === id;
     return (
       <P key={id || 'any'} onPress={() => onChange(id)} cls="w-[76px] items-center" accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={label}>
         <V cls={`h-14 w-14 items-center justify-center rounded-full border-2 ${on ? 'border-blue-500' : 'border-transparent'}`}>{circle}</V>
         <T cls={`mt-1.5 text-center text-xs font-bold ${on ? 'text-white' : 'text-gray-300'}`} numberOfLines={1}>{label}</T>
         {sub ? <T cls="text-center text-[10px] text-gray-500" numberOfLines={1}>{sub}</T> : null}
+        {price ? <T cls="text-center text-[10px] font-bold text-blue-400" numberOfLines={1}>{price}</T> : null}
       </P>
     );
   };
@@ -28,7 +35,7 @@ export default function EmployeePicker({ employees, value, onChange, t }: { empl
           <V cls="h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: employeeColor(e.id) }}>
             <T cls="text-sm font-bold text-white">{employeeInitials(e.name)}</T>
           </V>
-        )))}
+        ), priceOf(e)))}
       </ScrollView>
     </V>
   );

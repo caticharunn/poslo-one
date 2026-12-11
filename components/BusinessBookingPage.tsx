@@ -16,7 +16,7 @@ import { CHECK_OUT_TIME, checkInTime, isStayCategory, nightsBetween, occupiedNig
 import { BOOKING_TEXT, statusText } from '../utils/bookingText';
 import { splitDesc } from '../utils/serviceDesc';
 import { bookingMinutes } from '../utils/duration';
-import { employeeColor, employeeInitials, type PublicEmployee } from '../utils/employees';
+import { employeeColor, employeeInitials, offerFor, type PublicEmployee } from '../utils/employees';
 import { useLang } from './site/LangProvider';
 import { statusKind } from '../utils/reservationFlow';
 import { isValidName, isValidPhone, normalizePhone, profileContact } from '../utils/customerContact';
@@ -350,7 +350,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
     setLoading(true);
 
     const formattedDateTime = isStay ? `${resDate}T${stayCheckInAt}:00` : `${resDate}T${resTime}:00`;
-    const unitPrice = Number(selectedPackage.price.replace(/[^0-9]/g, '')) || 0;
+    const unitPrice = Number((isStay ? selectedPackage.price : shownPrice).replace(/[^0-9]/g, '')) || 0;
     const priceNum = isStay ? unitPrice * Math.max(1, nightsBetween(resDate, checkOut)) : unitPrice;
 
     try {
@@ -475,7 +475,16 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
     }
   };
 
-  const activeDurationMinutes = selectedPackage ? selectedPackage.durationMinutes : 30;
+  // Izabrani uposlenik može imati svoju cijenu i trajanje za ovu uslugu (vlasnik ih postavlja u panelu).
+  const chosenEmployee = employees.find((e) => e.id === employeeId);
+  const employeeOffer = selectedPackage && chosenEmployee ? offerFor(chosenEmployee, selectedPackage.serviceId || selectedPackage.id) : null;
+  const shownPrice = selectedPackage ? (employeeOffer?.price != null && selectedPackage.price !== 'Na upit' ? `${employeeOffer.price.toLocaleString('bs-BA')} KM` : selectedPackage.price) : '';
+  const shownDuration = selectedPackage ? employeeOffer?.duration || selectedPackage.duration : '';
+  const activeDurationMinutes = selectedPackage ? (employeeOffer?.duration ? bookingMinutes(employeeOffer.duration, selectedPackage.durationMinutes) : selectedPackage.durationMinutes) : 30;
+  useEffect(() => {
+    if (selectedPackage && chosenEmployee && !offerFor(chosenEmployee, selectedPackage.serviceId || selectedPackage.id).ok) setEmployeeId('');
+  }, [selectedPackage, chosenEmployee]);
+  const pickableEmployees = selectedPackage ? employees.filter((e) => offerFor(e, selectedPackage.serviceId || selectedPackage.id).ok) : employees;
 
   // Dok podaci iz baze ne stignu, prikazi skeleton umjesto stare/ugradjene verzije
   if (!dataLoaded) {
@@ -754,11 +763,13 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
               />
             ) : (
             <div className="space-y-4">
-            {employees.length > 0 && (
+            {pickableEmployees.length > 0 && (
               <div className="bg-[#0b0f19] border border-white/10 p-5 rounded-3xl space-y-3">
                 <p className="text-sm font-bold text-white">{t.whoTitle}</p>
                 <div role="radiogroup" aria-label={t.whoTitle} className="flex gap-2 overflow-x-auto pb-1">
-                  {[{ id: '', name: t.anyone, title: null as string | null }, ...employees].map((e) => {
+                  {[{ id: '', name: t.anyone, title: null as string | null, services: null }, ...pickableEmployees].map((e) => {
+                    const o = e.id && selectedPackage ? offerFor(e, selectedPackage.serviceId || selectedPackage.id) : null;
+                    const priceLabel = e.id && selectedPackage && selectedPackage.price !== 'Na upit' ? (o?.price != null ? `${o.price.toLocaleString('bs-BA')} KM` : selectedPackage.price) : '';
                     const on = employeeId === e.id;
                     return (
                       <button key={e.id || 'any'} type="button" role="radio" aria-checked={on} onClick={() => setEmployeeId(e.id)} className="w-[76px] shrink-0 text-center">
@@ -773,6 +784,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
                         </span>
                         <span className={`mt-1.5 block truncate text-xs font-bold ${on ? 'text-white' : 'text-gray-300'}`}>{e.id ? e.name.split(' ')[0] : e.name}</span>
                         {e.title && <span className="block truncate text-[10px] text-gray-500">{e.title}</span>}
+                        {priceLabel && <span className="block truncate text-[10px] font-bold text-blue-400">{priceLabel}</span>}
                       </button>
                     );
                   })}
@@ -878,7 +890,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
                 <div className="pt-4 border-t border-white/10">
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
                     {t.freeSlotsFor} <span className="text-blue-400">{formatToBalkanDate(resDate)}</span>
-                    {selectedPackage && <span className="text-gray-500"> ({t.durationLower}: {selectedPackage.duration})</span>}:
+                    {selectedPackage && <span className="text-gray-500"> ({t.durationLower}: {shownDuration})</span>}:
                   </label>
                   {(() => {
                     // Samo slobodni termini (zauzeti se ne prikazuju), grupisani po dijelu dana.
@@ -936,7 +948,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
                   {selectedPackage
                     ? isStay
                       ? `${selectedPackage.name}${resDate && checkOut ? ` — ${t.nights(nightsBetween(resDate, checkOut))}` : ''}`
-                      : `${selectedPackage.name} — ${selectedPackage.price === 'Na upit' ? t.priceOnRequest : selectedPackage.price} (${selectedPackage.duration})`
+                      : `${selectedPackage.name} — ${shownPrice === 'Na upit' ? t.priceOnRequest : shownPrice} (${shownDuration})`
                     : isStay ? t.noUnit : t.noPackage}
                 </p>
                 <p className="text-xs text-gray-400 mt-1">

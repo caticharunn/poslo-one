@@ -21,6 +21,7 @@ import Inquiry from '../../src/firm/Inquiry';
 import StayPicker from '../../src/firm/StayPicker';
 import ServiceList, { layoutFor, type Pkg } from '../../src/firm/ServiceList';
 import { bookingMinutes } from '../../src/shared/duration';
+import { offerFor } from '../../src/shared/employees';
 import EmployeePicker from '../../src/firm/EmployeePicker';
 import type { PublicEmployee } from '../../src/shared/employees';
 import SunSolution, { SUN_SLUG } from '../../src/firm/SunSolution';
@@ -156,7 +157,15 @@ function FirmaPage() {
     .filter((r) => !['otkazano', 'cancelled', 'canceled', 'isteklo', 'expired'].includes(String(r.status || '').toLocaleLowerCase('bs')))
     .map((r) => { const s = new Date(String(r.reservation_date).slice(0, 19)).getTime(); return { start: s, end: s + (Number(r.duration_minutes) || 120) * 60000 }; }), [taken]);
   const activeMine = useMemo(() => mine.filter((r) => isUpcomingActive(r) && (!r.business_id || !biz?.id || r.business_id === biz.id)), [mine, biz]);
-  const dur = selected ? selected.durationMinutes : 30;
+  // Izabrani uposlenik može imati svoju cijenu i trajanje za ovu uslugu (vlasnik ih postavlja u panelu).
+  const chosen = employees.find((e) => e.id === employeeId);
+  const offer = selected && chosen ? offerFor(chosen, selected.serviceId) : null;
+  const shownPrice = selected ? (offer?.price != null && selected.price !== 'Na upit' ? `${offer.price.toLocaleString('bs-BA')} KM` : selected.price) : '';
+  const shownDuration = selected ? offer?.duration || selected.duration : '';
+  useEffect(() => {
+    if (selected && chosen && !offerFor(chosen, selected.serviceId).ok) setEmployeeId('');
+  }, [selected, chosen]);
+  const dur = selected ? (offer?.duration ? bookingMinutes(offer.duration, selected.durationMinutes) : selected.durationMinutes) : 30;
 
   // Termini uživo: dok je ekran otvoren i aplikacija u prvom planu, zauzeti termini se osvježavaju svake 4 sekunde,
   // pa termin koji neko drugi upravo uzme postane siv i ovdje (baza svakako odbije dupli upis).
@@ -369,7 +378,7 @@ function FirmaPage() {
                     />
                   ) : (
                     <V cls="space-y-4">
-                    <EmployeePicker employees={employees} value={employeeId} onChange={setEmployeeId} t={t} />
+                    <EmployeePicker employees={employees} value={employeeId} onChange={setEmployeeId} t={t} serviceId={selected?.serviceId || ''} basePrice={selected?.price || ''} />
                     <V cls="space-y-6 rounded-3xl border border-white/10 bg-[#0b0f19] p-6">
                       <V cls="flex items-center justify-between">
                         <V>
@@ -413,7 +422,7 @@ function FirmaPage() {
                         <V cls="border-t border-white/10 pt-4">
                           <T cls="mb-3 text-xs font-bold uppercase tracking-wider text-gray-400">
                             {t.freeSlotsFor} <T cls="text-blue-400">{balkan(resDate)}</T>
-                            {selected ? <T cls="text-gray-500"> ({t.durationLower}: {selected.duration})</T> : null}:
+                            {selected ? <T cls="text-gray-500"> ({t.durationLower}: {shownDuration})</T> : null}:
                           </T>
                           {(() => {
                             // Samo slobodni termini (zauzeti se ne prikazuju), grupisani po dijelu dana.
@@ -464,7 +473,7 @@ function FirmaPage() {
                           {selected
                             ? isStay
                               ? `${selected.name}${resDate && checkOut ? ` — ${t.nights(nightsBetween(resDate, checkOut))}` : ''}`
-                              : `${selected.name} — ${selected.price === 'Na upit' ? t.priceOnRequest : selected.price} (${selected.duration})`
+                              : `${selected.name} — ${shownPrice === 'Na upit' ? t.priceOnRequest : shownPrice} (${shownDuration})`
                             : isStay ? t.noUnit : t.noPackage}
                         </T>
                         <T cls="mt-1 text-xs text-gray-400">

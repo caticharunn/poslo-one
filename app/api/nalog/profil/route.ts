@@ -25,6 +25,12 @@ async function isOwner(userId: string) {
   return !!data?.business_id;
 }
 
+// Uposlenik neke firme (ima pristup "Moj raspored").
+async function isEmployee(userId: string) {
+  const { data } = await admin.from('employees').select('id').eq('user_id', userId).eq('active', true).limit(1);
+  return !!data?.length;
+}
+
 export async function GET(request: NextRequest) {
   const user = await getUser(request);
   if (!user) return NextResponse.json({ success: false, error: 'Prijavite se.' }, { status: 401 });
@@ -38,6 +44,7 @@ export async function GET(request: NextRequest) {
       completed: kinds.filter((k) => k === 'completed').length,
       cancelled: kinds.filter((k) => k === 'cancelled').length,
       owner: await isOwner(user.id),
+      employee: await isEmployee(user.id),
     },
   });
 }
