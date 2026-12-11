@@ -42,22 +42,35 @@ export async function POST(request: NextRequest) {
     password: input.password,
     options: { emailRedirectTo: `${siteUrl}/prijava` },
   });
-  if (signUp.error) {
+  const EXISTS_MSG = 'Ovaj e-mail već ima nalog, ali lozinka se ne poklapa. Upišite lozinku tog naloga (ili je obnovite preko „Zaboravili ste lozinku?” na stranici Prijava).';
+  const exists = signUp.error
+    ? /already registered|already been registered|already exists/i.test(signUp.error.message || '')
+    : !signUp.data.user || !signUp.data.user.identities || signUp.data.user.identities.length === 0;
+  // Postojeći nalog (npr. klijent koji je ranije zakazivao): s njegovom lozinkom firma se veže na isti nalog (user_id ostaje isti).
+  let existingAccount = false;
+  let user = signUp.data.user;
+  let session = signUp.data.session;
+  if (exists) {
+    const login = await authClient.auth.signInWithPassword({ email: input.email, password: input.password });
+    if (login.error || !login.data.user) {
+      const notConfirmed = /confirm/i.test(login.error?.message || '');
+      return NextResponse.json({ error: notConfirmed ? 'Ovaj e-mail već ima nalog koji još nije potvrđen. Otvorite link iz e-maila za potvrdu, pa pokušajte ponovo.' : EXISTS_MSG }, { status: 409 });
+    }
+    const { data: prof } = await admin.from('profiles').select('business_id').eq('id', login.data.user.id).maybeSingle();
+    if (prof?.business_id) return NextResponse.json({ error: 'Ovaj nalog već ima firmu. Prijavite se na stranici Prijava.' }, { status: 409 });
+    existingAccount = true;
+    user = login.data.user;
+    session = login.data.session;
+  } else if (signUp.error) {
     const m = signUp.error.message || '';
-    const error = /already registered|already been registered|already exists/i.test(m)
-      ? 'Ovaj e-mail već ima nalog. Prijavite se na stranici Prijava (ili obnovite lozinku preko „Zaboravili ste lozinku?”).'
-      : /password/i.test(m)
+    const error = /password/i.test(m)
         ? 'Lozinka mora imati najmanje 6 znakova.'
         : /rate limit|too many|security purposes/i.test(m)
           ? 'Previše pokušaja. Sačekajte minut pa pokušajte ponovo.'
           : 'Nalog nije moguće kreirati. Provjerite podatke ili pokušajte ponovo.';
     return NextResponse.json({ error }, { status: 400 });
   }
-  const user = signUp.data.user;
-  // Prazan identities = email već postoji (Supabase vraća prikriveni korisnik): ne dira se ništa.
-  if (!user || !user.identities || user.identities.length === 0) {
-    return NextResponse.json({ error: 'Nalog s ovom email adresom već postoji. Prijavite se.' }, { status: 409 });
-  }
+  if (!user) return NextResponse.json({ error: 'Nalog nije moguće kreirati. Pokušajte ponovo.' }, { status: 500 });
 
   let businessId: string | null = null;
   try {
@@ -82,13 +95,13 @@ export async function POST(request: NextRequest) {
     }
     if (!businessId) throw new Error('slug');
 
-    const { error: profileError } = await admin.from('profiles').insert({
+    const { error: profileError } = await admin.from('profiles').upsert({
       id: user.id,
       email: input.email,
       name: input.ownerName,
       business_id: businessId,
       must_change_password: false,
-    });
+    }, { onConflict: 'id' });
     if (profileError) throw profileError;
 
     // Obavijest vlasniku platforme (Telegram), ne blokira registraciju.
@@ -104,12 +117,12 @@ export async function POST(request: NextRequest) {
       }).catch(() => undefined);
     }
 
-    return NextResponse.json({ success: true, needsEmailConfirmation: !signUp.data.session });
+    return NextResponse.json({ success: true, needsEmailConfirmation: !session, existingAccount });
   } catch (error) {
     console.error('Registracija biznisa nije uspjela:', error);
     // Čišćenje: bez siročadi (nalog bez profila / biznis bez vlasnika).
     if (businessId) await admin.from('businesses').delete().eq('id', businessId);
-    await admin.auth.admin.deleteUser(user.id);
+    if (!existingAccount) await admin.auth.admin.deleteUser(user.id); // postojeći nalog se nikad ne briše
     return NextResponse.json({ error: 'Registracija nije uspjela. Pokušajte ponovo.' }, { status: 500 });
   }
 }
