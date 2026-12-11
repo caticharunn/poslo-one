@@ -1,5 +1,6 @@
 'use client';
 
+import OwnerQuickEntry from '../_components/OwnerQuickEntry';
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import { setPref } from '../_lib/prefs';
 import { createClient } from '@supabase/supabase-js';
@@ -217,6 +218,8 @@ export default function AdminReservationsPage() {
         <h2 className="text-3xl font-bold tracking-tight text-white">{isStayCategory(categoryOf(business.category)) ? 'Boravci' : 'Rezervacije i kalendar'}</h2>
         <p className="mt-1 text-sm text-slate-400">{isStayCategory(categoryOf(business.category)) ? 'Sve rezervacije smještaja i njihov status. Zauzete noći vidite u "Kalendar zauzetosti".' : 'Automatski pregled svih prijava klijenata, termina i statusa.'}</p>
       </div>
+
+      <OwnerQuickEntry />
 
       <PushToggle />
 

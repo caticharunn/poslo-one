@@ -14,6 +14,7 @@ import { reservationStartMs } from '../../../../utils/reservationRules';
 import { notifyClientStatus, type ClientNotifyKind } from '../../../../utils/clientNotify';
 import { sendReviewRequest } from '../../../../utils/growthEmails';
 import { withEmployeeNames } from '../../../../utils/employees';
+import { createManualEntry } from '../../../../utils/manualEntry';
 
 const reservationFields = 'id, business_id, user_id, customer_name, customer_phone, customer_email, service_name, reservation_date, status, created_at, price, duration_minutes, employee_id';
 
@@ -128,4 +129,14 @@ export async function PATCH(request: NextRequest) {
     console.error('Status rezervacije nije promijenjen:', error);
     return NextResponse.json({ error: 'Status rezervacije nije moguće promijeniti.' }, { status: 500 });
   }
+}
+
+// Brzi unos vlasnika: termin dogovoren telefonom ili zauzetost (npr. gost upao kasno).
+export async function POST(request: NextRequest) {
+  const result = await getOwnerContext(request);
+  if (result.response) return result.response;
+  const body = await request.json().catch(() => ({}));
+  const created = await createManualEntry(result.context.admin, result.context.businessId, body && typeof body === 'object' ? body : {});
+  if (!created.ok) return NextResponse.json({ error: created.error }, { status: created.status });
+  return NextResponse.json({ success: true, id: created.id });
 }

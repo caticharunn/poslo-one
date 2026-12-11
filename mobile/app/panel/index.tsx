@@ -1,3 +1,4 @@
+import OwnerQuickEntry from '../../src/panel/OwnerQuickEntry';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, RefreshControl, ScrollView } from 'react-native';
@@ -284,6 +285,7 @@ function TerminiHome() {
   return (
     <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 12 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void load(); }} />}>
       {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-4"><T cls="text-sm text-red-200">{error}</T></V> : null}
+      <OwnerQuickEntry onDone={() => { void load(); }} />
       {jobsEnabled ? <JobsSummaryCard onRevenue={setJobsRevenue} /> : null}
       {welcome ? (
         <V cls="rounded-[14px] border border-emerald-500/30 bg-emerald-500/10 p-4">

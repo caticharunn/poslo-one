@@ -6,6 +6,7 @@ import { Input, P, T, V, useC } from '../src/ui';
 import { supabase } from '../src/supabase';
 import { SITE } from '../src/theme';
 import { statusKind } from '../src/shared/reservationFlow';
+import QuickEntry, { type QuickService } from '../src/QuickEntry';
 
 // "Moj raspored" za uposlenika: prepisano iz app/uposlenik/page.tsx (isti API /api/uposlenik).
 type Reservation = { id: string; customer_name: string; customer_phone: string | null; service_name: string; reservation_date: string; status: string; price: string | null };
@@ -13,6 +14,7 @@ type Data = {
   business: { name: string } | null;
   employee: { name: string; title: string | null } | null;
   can_edit?: boolean;
+  own_percent?: number | null;
   reservations: Reservation[];
   earnings: { thisMonth: number; lastMonth: number; completedThisMonth: number };
   services: { name: string; price: number | null; duration: string }[];
@@ -99,16 +101,20 @@ export default function Uposlenik() {
 
       <V cls="flex flex-row gap-3">
         <V cls="flex-1 rounded-2xl bg-white/[0.04] p-4">
-          <T cls="text-xs text-slate-400">Zarada ovaj mjesec</T>
+          <T cls="text-xs text-slate-400">Promet ovaj mjesec</T>
           <T cls="mt-1 text-2xl font-extrabold text-emerald-300">{km(data.earnings.thisMonth)}</T>
           <T cls="text-[11px] text-slate-500">{data.earnings.completedThisMonth} završenih termina</T>
+          {data.own_percent != null ? <T cls="mt-1 text-xs font-semibold text-emerald-200">Moj dio ({data.own_percent}%): {km(Math.round(data.earnings.thisMonth * data.own_percent) / 100)}</T> : null}
         </V>
         <V cls="flex-1 rounded-2xl bg-white/[0.04] p-4">
-          <T cls="text-xs text-slate-400">Prošli mjesec</T>
+          <T cls="text-xs text-slate-400">Promet prošli mjesec</T>
           <T cls="mt-1 text-2xl font-extrabold text-white">{km(data.earnings.lastMonth)}</T>
-          <T cls="text-[11px] text-slate-500">Zbir završenih termina</T>
+          <T cls="text-[11px] text-slate-500">Završeni termini</T>
+          {data.own_percent != null ? <T cls="mt-1 text-xs font-semibold text-slate-300">Moj dio: {km(Math.round(data.earnings.lastMonth * data.own_percent) / 100)}</T> : null}
         </V>
       </V>
+      {token ? <PercentField token={token} value={data.own_percent ?? null} onSaved={() => { void load(); }} /> : null}
+      {token ? <EmployeeQuickEntry token={token} onDone={() => { void load(); }} /> : null}
 
       <V cls="gap-3">
         <T cls="text-lg font-bold text-white">Moji termini</T>
@@ -154,6 +160,8 @@ export default function Uposlenik() {
 // Uposlenik s dozvolom: prepisano iz app/uposlenik/page.tsx (MyServicesEditor), isti API /api/uposlenik/usluge.
 type FirmService = { id: string; name: string; price: number | null; price_on_request?: boolean | null; duration: string | null };
 type Row = { on: boolean; price: string; duration: string };
+const allRows = (list: { id: string }[], r: Record<string, { on: boolean; price: string; duration: string }>) => list.every((x) => r[x.id]?.on && !r[x.id].price.trim() && !r[x.id].duration.trim());
+
 const INP = 'flex-1 rounded-md bg-white/[0.05] px-2 py-2 text-sm text-white';
 
 function Check({ on }: { on: boolean }) {
@@ -163,7 +171,6 @@ function Check({ on }: { on: boolean }) {
 function MyServicesEditor({ token, onSaved }: { token: string; onSaved: () => void }) {
   const [firm, setFirm] = useState<FirmService[]>([]);
   const [own, setOwn] = useState<FirmService[]>([]);
-  const [all, setAll] = useState(true);
   const [rows, setRows] = useState<Record<string, Row>>({});
   const [draft, setDraft] = useState({ name: '', price: '', duration: '' });
   const [busy, setBusy] = useState(false);
@@ -176,7 +183,6 @@ function MyServicesEditor({ token, onSaved }: { token: string; onSaved: () => vo
     const offers: { service_id: string; price: number | null; duration: string | null }[] = result.offers || [];
     setFirm(result.services || []);
     setOwn(result.own || []);
-    setAll(offers.length === 0);
     const next: Record<string, Row> = {};
     for (const s of (result.services || []) as FirmService[]) {
       const o = offers.find((x) => x.service_id === s.id);
@@ -208,10 +214,9 @@ function MyServicesEditor({ token, onSaved }: { token: string; onSaved: () => vo
     <V cls="gap-4 rounded-2xl border border-blue-500/25 bg-blue-500/5 p-4">
       <T cls="text-lg font-bold text-white">Uredi moje usluge</T>
       {note ? <V cls={`rounded-lg border p-3 ${note.ok ? 'border-emerald-800 bg-emerald-950/40' : 'border-red-800 bg-red-950/50'}`}><T cls={`text-sm ${note.ok ? 'text-emerald-200' : 'text-red-200'}`}>{note.text}</T></V> : null}
-      <P onPress={() => setAll(!all)} cls="flex-row items-center gap-2" accessibilityRole="checkbox" accessibilityState={{ checked: all }}><Check on={all} /><T cls="flex-1 text-sm text-white">Radim sve usluge firme po osnovnoj cijeni</T></P>
-      {!all ? (
+      {true ? (
         <V cls="gap-2">
-          <T cls="text-[11px] text-slate-500">Označite šta radite. Cijenu i trajanje upišite samo ako su drugačiji od osnovnih.</T>
+          <T cls="text-[11px] text-slate-500">Označite šta radite i upišite svoju cijenu i trajanje. Prazno polje znači osnovna cijena i trajanje firme.</T>
           {firm.map((s) => {
             const row = rows[s.id] || { on: false, price: '', duration: '' };
             const set = (patch: Partial<Row>) => setRows((r) => ({ ...r, [s.id]: { ...row, ...patch } }));
@@ -229,7 +234,7 @@ function MyServicesEditor({ token, onSaved }: { token: string; onSaved: () => vo
           })}
         </V>
       ) : null}
-      <P onPress={() => send('PUT', all ? { all: true } : { items: firm.filter((s) => rows[s.id]?.on).map((s) => ({ service_id: s.id, price: rows[s.id].price.trim() || null, duration: rows[s.id].duration.trim() || null })) }, 'Vaše usluge su sačuvane. Vlasnik je obaviješten.')}
+      <P onPress={() => send('PUT', allRows(firm, rows) ? { all: true } : { items: firm.filter((s) => rows[s.id]?.on).map((s) => ({ service_id: s.id, price: rows[s.id].price.trim() || null, duration: rows[s.id].duration.trim() || null })) }, 'Vaše usluge su sačuvane. Vlasnik je obaviješten.')}
         disabled={busy} cls={`items-center rounded-lg bg-blue-500 py-2.5 ${busy ? 'opacity-60' : ''}`}><T cls="text-sm font-semibold text-white">{busy ? 'Spremanje...' : 'Sačuvaj usluge'}</T></P>
 
       <V cls="gap-2 border-t border-white/10 pt-4">
@@ -251,4 +256,47 @@ function MyServicesEditor({ token, onSaved }: { token: string; onSaved: () => vo
       </V>
     </V>
   );
+}
+
+// "Moj procenat": samo za pregled uposlenika, vlasnik ga ne vidi.
+function PercentField({ token, value, onSaved }: { token: string; value: number | null; onSaved: () => void }) {
+  const [v, setV] = useState(value == null ? '' : String(value));
+  const [msg, setMsg] = useState('');
+  const save = async () => {
+    setMsg('');
+    const response = await fetch(`${SITE}/api/uposlenik`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ own_percent: v.trim() === '' ? null : v }) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) return setMsg(result.error || 'Nije sačuvano.');
+    setMsg('Sačuvano.');
+    onSaved();
+  };
+  return (
+    <V cls="gap-1">
+      <V cls="flex-row items-center gap-2">
+        <T cls="text-sm text-slate-300">Moj procenat:</T>
+        <Input cls="w-20 rounded-md bg-white/[0.05] px-2 py-1.5 text-base text-white" keyboardType="decimal-pad" value={v} onChangeText={(t) => setV(t.replace(/[^0-9.,]/g, '').slice(0, 5))} placeholder="npr. 60" accessibilityLabel="Moj procenat" />
+        <T cls="text-sm text-slate-300">%</T>
+        <P onPress={save} cls="rounded-md border border-white/10 px-3 py-1.5"><T cls="text-xs font-semibold text-white">Sačuvaj</T></P>
+        {msg ? <T cls="text-xs text-slate-400">{msg}</T> : null}
+      </V>
+      <T cls="text-[11px] text-slate-500">Samo za vaš pregled: koliko od prometa pripada vama. Vlasnik ovo ne vidi.</T>
+    </V>
+  );
+}
+
+function EmployeeQuickEntry({ token, onDone }: { token: string; onDone: () => void }) {
+  const [services, setServices] = useState<QuickService[]>([]);
+  useEffect(() => {
+    (async () => {
+      try {
+        const response = await fetch(`${SITE}/api/uposlenik/usluge`, { headers: { Authorization: `Bearer ${token}` } });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) return;
+        const offers: { service_id: string }[] = result.offers || [];
+        const firm: QuickService[] = (result.services || []).filter((s: QuickService) => !offers.length || offers.some((o) => o.service_id === s.id));
+        setServices([...firm, ...(result.own || [])]);
+      } catch { /* unos i dalje radi kao "Zauzeto" */ }
+    })();
+  }, [token]);
+  return <QuickEntry post={(body) => fetch(`${SITE}/api/uposlenik/unos`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) })} services={services} stay={false} onDone={onDone} />;
 }

@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { createClient } from '@supabase/supabase-js';
 import { statusKind } from '../../utils/reservationFlow';
+import QuickEntry, { type QuickService } from '../../components/QuickEntry';
 
 // "Moj raspored" za uposlenika: samo njegovi termini, zarada i usluge. Podaci dolaze s /api/uposlenik.
 const supabase = createClient(
@@ -16,6 +17,7 @@ type Data = {
   business: { name: string; slug: string | null } | null;
   employee: { name: string; title: string | null } | null;
   can_edit?: boolean;
+  own_percent?: number | null;
   reservations: Reservation[];
   earnings: { thisMonth: number; lastMonth: number; completedThisMonth: number };
   services: { name: string; price: number | null; duration: string }[];
@@ -102,16 +104,20 @@ export default function EmployeeSchedulePage() {
 
       <section className="grid grid-cols-2 gap-3">
         <div className="rounded-2xl bg-white/[0.04] p-4">
-          <p className="text-xs text-slate-400">Zarada ovaj mjesec</p>
+          <p className="text-xs text-slate-400">Promet ovaj mjesec</p>
           <p className="mt-1 text-2xl font-extrabold text-emerald-300">{km(data.earnings.thisMonth)}</p>
           <p className="text-[11px] text-slate-500">{data.earnings.completedThisMonth} završenih termina</p>
+          {data.own_percent != null && <p className="mt-1 text-xs font-semibold text-emerald-200">Moj dio ({data.own_percent}%): {km(Math.round(data.earnings.thisMonth * data.own_percent) / 100)}</p>}
         </div>
         <div className="rounded-2xl bg-white/[0.04] p-4">
-          <p className="text-xs text-slate-400">Prošli mjesec</p>
+          <p className="text-xs text-slate-400">Promet prošli mjesec</p>
           <p className="mt-1 text-2xl font-extrabold">{km(data.earnings.lastMonth)}</p>
-          <p className="text-[11px] text-slate-500">Zbir cijena završenih termina</p>
+          <p className="text-[11px] text-slate-500">Ukupno naplaćeno (završeni termini)</p>
+          {data.own_percent != null && <p className="mt-1 text-xs font-semibold text-slate-300">Moj dio: {km(Math.round(data.earnings.lastMonth * data.own_percent) / 100)}</p>}
         </div>
       </section>
+      <PercentField token={token} value={data.own_percent ?? null} onSaved={() => setReload((n) => n + 1)} />
+      {token ? <EmployeeQuickEntry token={token} onDone={() => setReload((n) => n + 1)} /> : null}
 
       <section className="space-y-4">
         <h2 className="text-lg font-bold">Moji termini</h2>
@@ -170,12 +176,13 @@ export default function EmployeeSchedulePage() {
 type FirmService = { id: string; name: string; price: number | null; price_on_request?: boolean | null; duration: string | null };
 type OwnService = FirmService & { description?: string | null };
 type Row = { on: boolean; price: string; duration: string };
+const allRows = (list: { id: string }[], r: Record<string, { on: boolean; price: string; duration: string }>) => list.every((x) => r[x.id]?.on && !r[x.id].price.trim() && !r[x.id].duration.trim());
+
 const inputCls = 'rounded-md border border-transparent bg-white/[0.05] px-2 py-1.5 text-sm text-white outline-none focus:border-blue-500 disabled:opacity-40';
 
 function MyServicesEditor({ token, onSaved }: { token: string; onSaved: () => void }) {
   const [firm, setFirm] = useState<FirmService[]>([]);
   const [own, setOwn] = useState<OwnService[]>([]);
-  const [all, setAll] = useState(true);
   const [rows, setRows] = useState<Record<string, Row>>({});
   const [draft, setDraft] = useState({ name: '', price: '', duration: '' });
   const [busy, setBusy] = useState(false);
@@ -188,7 +195,6 @@ function MyServicesEditor({ token, onSaved }: { token: string; onSaved: () => vo
     const offers: { service_id: string; price: number | null; duration: string | null }[] = result.offers || [];
     setFirm(result.services || []);
     setOwn(result.own || []);
-    setAll(offers.length === 0);
     const next: Record<string, Row> = {};
     for (const s of (result.services || []) as FirmService[]) {
       const o = offers.find((x) => x.service_id === s.id);
@@ -220,10 +226,9 @@ function MyServicesEditor({ token, onSaved }: { token: string; onSaved: () => vo
     <section className="space-y-4 rounded-2xl border border-blue-500/25 bg-blue-500/5 p-4">
       <h2 className="text-lg font-bold">Uredi moje usluge</h2>
       {note && <p role={note.ok ? 'status' : 'alert'} className={`rounded-lg border p-3 text-sm ${note.ok ? 'border-emerald-800 bg-emerald-950/40 text-emerald-200' : 'border-red-800 bg-red-950/50 text-red-200'}`}>{note.text}</p>}
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} className="h-4 w-4 accent-blue-500" />Radim sve usluge firme po osnovnoj cijeni</label>
-      {!all && (
+      {true && (
         <div className="space-y-2">
-          <p className="text-[11px] text-slate-500">Označite šta radite. Cijenu i trajanje upišite samo ako su drugačiji od osnovnih.</p>
+          <p className="text-[11px] text-slate-500">Označite šta radite i upišite svoju cijenu i trajanje. Prazno polje znači osnovna cijena i trajanje firme.</p>
           {firm.map((s) => {
             const row = rows[s.id] || { on: false, price: '', duration: '' };
             const set = (patch: Partial<Row>) => setRows((r) => ({ ...r, [s.id]: { ...row, ...patch } }));
@@ -237,7 +242,7 @@ function MyServicesEditor({ token, onSaved }: { token: string; onSaved: () => vo
           })}
         </div>
       )}
-      <button type="button" disabled={busy} onClick={() => send('PUT', all ? { all: true } : { items: firm.filter((s) => rows[s.id]?.on).map((s) => ({ service_id: s.id, price: rows[s.id].price.trim() || null, duration: rows[s.id].duration.trim() || null })) }, 'Vaše usluge su sačuvane. Vlasnik je obaviješten.')}
+      <button type="button" disabled={busy} onClick={() => send('PUT', allRows(firm, rows) ? { all: true } : { items: firm.filter((s) => rows[s.id]?.on).map((s) => ({ service_id: s.id, price: rows[s.id].price.trim() || null, duration: rows[s.id].duration.trim() || null })) }, 'Vaše usluge su sačuvane. Vlasnik je obaviješten.')}
         className="rounded-lg bg-blue-500 px-4 py-2 text-sm font-semibold disabled:opacity-60">{busy ? 'Spremanje...' : 'Sačuvaj usluge'}</button>
 
       <div className="space-y-2 border-t border-white/10 pt-4">
@@ -258,4 +263,44 @@ function MyServicesEditor({ token, onSaved }: { token: string; onSaved: () => vo
       </div>
     </section>
   );
+}
+
+// "Moj procenat": uposlenik ga upisuje sam, samo za svoj pregled (dogovor s vlasnikom je van aplikacije).
+function PercentField({ token, value, onSaved }: { token: string; value: number | null; onSaved: () => void }) {
+  const [v, setV] = useState(value == null ? '' : String(value));
+  const [msg, setMsg] = useState('');
+  const save = async () => {
+    setMsg('');
+    const response = await fetch('/api/uposlenik', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ own_percent: v.trim() === '' ? null : v }) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) return setMsg(result.error || 'Nije sačuvano.');
+    setMsg('Sačuvano.');
+    onSaved();
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
+      <span>Moj procenat:</span>
+      <input inputMode="decimal" value={v} onChange={(e) => setV(e.target.value.replace(/[^0-9.,]/g, '').slice(0, 5))} placeholder="npr. 60" aria-label="Moj procenat" className="w-20 rounded-md border border-transparent bg-white/[0.05] px-2 py-1.5 text-white outline-none focus:border-blue-500" />
+      <span>%</span>
+      <button type="button" onClick={save} className="rounded-md border border-white/10 px-3 py-1.5 text-xs font-semibold">Sačuvaj</button>
+      {msg && <span className="text-xs text-slate-400">{msg}</span>}
+      <span className="basis-full text-[11px] text-slate-500">Samo za vaš pregled: koliko od prometa pripada vama. Vlasnik ovo ne vidi niti se po tome išta naplaćuje.</span>
+    </div>
+  );
+}
+
+// Brzi unos uposlenika: usluge koje radi (usluge firme po dogovoru + vlastite).
+function EmployeeQuickEntry({ token, onDone }: { token: string; onDone: () => void }) {
+  const [services, setServices] = useState<QuickService[]>([]);
+  useEffect(() => {
+    (async () => {
+      const response = await fetch('/api/uposlenik/usluge', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) return;
+      const offers: { service_id: string }[] = result.offers || [];
+      const firm: QuickService[] = (result.services || []).filter((s: QuickService) => !offers.length || offers.some((o) => o.service_id === s.id));
+      setServices([...firm, ...(result.own || [])]);
+    })();
+  }, [token]);
+  return <QuickEntry endpoint="/api/uposlenik/unos" headers={async () => ({ Authorization: `Bearer ${token}` })} services={services} stay={false} onDone={onDone} />;
 }
