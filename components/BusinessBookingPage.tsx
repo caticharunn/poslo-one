@@ -53,6 +53,7 @@ interface ServicePackage {
   features: string[];
   photos?: string[];
   group?: string;
+  ownerEmployee?: string;
 }
 
 interface Reservation {
@@ -242,7 +243,8 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
         }
         const profile = result.business;
         if (profile.id) setBusinessId(String(profile.id));
-        setEmployees(Array.isArray(result.employees) ? result.employees.filter((e: PublicEmployee) => e && typeof e.id === 'string' && typeof e.name === 'string') : []);
+        const activeStaff: PublicEmployee[] = Array.isArray(result.employees) ? result.employees.filter((e: PublicEmployee) => e && typeof e.id === 'string' && typeof e.name === 'string') : [];
+        setEmployees(activeStaff);
         setBusinessProfile({
           name: profile.name || '',
           category: profile.category || '',
@@ -266,12 +268,14 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
           price: number | null;
           price_on_request?: boolean | null;
           photos?: unknown;
-        }[] = Array.isArray(result.services) ? result.services : [];
+          employee_id?: string | null;
+        }[] = (Array.isArray(result.services) ? result.services : []).filter((s: { employee_id?: string | null }) => !s.employee_id || activeStaff.some((e) => e.id === s.employee_id));
 
         const mapped: ServicePackage[] = services.map((service, index) => {
           const legacy = slug === 'dubinsko-catic' ? LEGACY_PACKAGES.find((item) => item.name === service.name) || LEGACY_PACKAGES[index] : undefined;
           const duration = String(service.duration || legacy?.duration || '');
           const price = Number(service.price);
+          const owner = service.employee_id ? activeStaff.find((e) => e.id === service.employee_id) : undefined;
           return {
             id: service.id,
             serviceId: service.id,
@@ -281,7 +285,8 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
             durationMinutes: bookingMinutes(duration, legacy?.durationMinutes || 120),
             desc: service.description || legacy?.desc || '',
             features: legacy?.features || [],
-            badge: legacy?.badge,
+            badge: owner ? `${t.onlyWith}: ${owner.name.split(' ')[0]}` : legacy?.badge,
+            ownerEmployee: owner?.id,
             photos: Array.isArray(service.photos) ? service.photos.filter((u): u is string => typeof u === 'string' && u.startsWith('https://')) : [],
             group: String((service as { group_name?: string | null }).group_name || '').trim(),
           };
@@ -477,14 +482,16 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
 
   // Izabrani uposlenik može imati svoju cijenu i trajanje za ovu uslugu (vlasnik ih postavlja u panelu).
   const chosenEmployee = employees.find((e) => e.id === employeeId);
-  const employeeOffer = selectedPackage && chosenEmployee ? offerFor(chosenEmployee, selectedPackage.serviceId || selectedPackage.id) : null;
+  const employeeOffer = selectedPackage && chosenEmployee ? offerFor(chosenEmployee, selectedPackage.serviceId || selectedPackage.id, selectedPackage.ownerEmployee) : null;
   const shownPrice = selectedPackage ? (employeeOffer?.price != null && selectedPackage.price !== 'Na upit' ? `${employeeOffer.price.toLocaleString('bs-BA')} KM` : selectedPackage.price) : '';
   const shownDuration = selectedPackage ? employeeOffer?.duration || selectedPackage.duration : '';
   const activeDurationMinutes = selectedPackage ? (employeeOffer?.duration ? bookingMinutes(employeeOffer.duration, selectedPackage.durationMinutes) : selectedPackage.durationMinutes) : 30;
   useEffect(() => {
-    if (selectedPackage && chosenEmployee && !offerFor(chosenEmployee, selectedPackage.serviceId || selectedPackage.id).ok) setEmployeeId('');
-  }, [selectedPackage, chosenEmployee]);
-  const pickableEmployees = selectedPackage ? employees.filter((e) => offerFor(e, selectedPackage.serviceId || selectedPackage.id).ok) : employees;
+    // Uposlenikovu uslugu radi samo on: odmah se izabere; inače se poništi osoba koja ne radi izabranu uslugu.
+    if (selectedPackage?.ownerEmployee) { if (employeeId !== selectedPackage.ownerEmployee) setEmployeeId(selectedPackage.ownerEmployee); }
+    else if (selectedPackage && chosenEmployee && !offerFor(chosenEmployee, selectedPackage.serviceId || selectedPackage.id).ok) setEmployeeId('');
+  }, [selectedPackage, chosenEmployee, employeeId]);
+  const pickableEmployees = selectedPackage ? employees.filter((e) => offerFor(e, selectedPackage.serviceId || selectedPackage.id, selectedPackage.ownerEmployee).ok) : employees;
 
   // Dok podaci iz baze ne stignu, prikazi skeleton umjesto stare/ugradjene verzije
   if (!dataLoaded) {
@@ -767,8 +774,8 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
               <div className="bg-[#0b0f19] border border-white/10 p-5 rounded-3xl space-y-3">
                 <p className="text-sm font-bold text-white">{t.whoTitle}</p>
                 <div role="radiogroup" aria-label={t.whoTitle} className="flex gap-2 overflow-x-auto pb-1">
-                  {[{ id: '', name: t.anyone, title: null as string | null, services: null }, ...pickableEmployees].map((e) => {
-                    const o = e.id && selectedPackage ? offerFor(e, selectedPackage.serviceId || selectedPackage.id) : null;
+                  {[...(selectedPackage?.ownerEmployee ? [] : [{ id: '', name: t.anyone, title: null as string | null, services: null }]), ...pickableEmployees].map((e) => {
+                    const o = e.id && selectedPackage ? offerFor(e, selectedPackage.serviceId || selectedPackage.id, selectedPackage.ownerEmployee) : null;
                     const priceLabel = e.id && selectedPackage && selectedPackage.price !== 'Na upit' ? (o?.price != null ? `${o.price.toLocaleString('bs-BA')} KM` : selectedPackage.price) : '';
                     const on = employeeId === e.id;
                     return (

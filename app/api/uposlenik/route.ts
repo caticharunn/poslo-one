@@ -17,12 +17,12 @@ export async function GET(request: NextRequest) {
     const since = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10);
     const [biz, me, res, svc, offers] = await Promise.all([
       admin.from('businesses').select('name, slug, logo_url').eq('id', businessId).maybeSingle(),
-      admin.from('employees').select('id, name, title').eq('id', employeeId).maybeSingle(),
+      admin.from('employees').select('id, name, title, can_edit_services').eq('id', employeeId).maybeSingle(),
       admin.from('reservations')
         .select('id, customer_name, customer_phone, service_name, reservation_date, status, price, duration_minutes')
         .eq('business_id', businessId).eq('employee_id', employeeId).gte('reservation_date', since)
         .order('reservation_date', { ascending: true }).limit(1000),
-      admin.from('services').select('id, name, price, price_on_request, duration').eq('business_id', businessId),
+      admin.from('services').select('id, name, price, price_on_request, duration, employee_id').eq('business_id', businessId).or(`employee_id.is.null,employee_id.eq.${employeeId}`),
       admin.from('employee_services').select('service_id, price, duration').eq('employee_id', employeeId),
     ]);
     for (const r of [biz, me, res, svc, offers]) if (r.error) throw r.error;
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
     const services = (svc.data || [])
       .map((s) => {
         const o = own.find((x) => x.service_id === s.id);
-        if (own.length && !o) return null;
+        if (!s.employee_id && own.length && !o) return null;
         return {
           name: s.name,
           price: s.price_on_request ? null : o?.price != null ? Number(o.price) : Number(s.price),
@@ -50,6 +50,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       business: biz.data,
       employee: me.data,
+      can_edit: !!me.data?.can_edit_services,
       reservations: res.data || [],
       earnings: {
         thisMonth: Math.round(sum(thisMonth) * 100) / 100,

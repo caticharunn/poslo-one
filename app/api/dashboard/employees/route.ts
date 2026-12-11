@@ -4,7 +4,7 @@ import { cleanEmployeeName, cleanEmployeeTitle, cleanOffers, MAX_EMPLOYEES, type
 
 // Uposlenici firme (faza 1): vlasnik ih dodaje, uređuje, sakriva i briše.
 // Klijent na stranici firme bira "Kod koga?". Zaštita termina u bazi ostaje ista (cijela firma).
-const COLUMNS = 'id, name, title, active, sort, created_at, email, user_id';
+const COLUMNS = 'id, name, title, active, sort, created_at, email, user_id, can_edit_services';
 
 export async function GET(request: NextRequest) {
   const result = await getOwnerContext(request);
@@ -69,6 +69,10 @@ export async function PATCH(request: NextRequest) {
       fields.name = name;
     }
     if ('title' in body) fields.title = cleanEmployeeTitle(body.title);
+    if ('can_edit_services' in body) {
+      if (typeof body.can_edit_services !== 'boolean') return NextResponse.json({ error: 'Neispravna dozvola.' }, { status: 400 });
+      fields.can_edit_services = body.can_edit_services;
+    }
     if ('active' in body) {
       if (typeof body.active !== 'boolean') return NextResponse.json({ error: 'Neispravan status.' }, { status: 400 });
       fields.active = body.active;
@@ -132,7 +136,7 @@ export async function PUT(request: NextRequest) {
     if (!staff.data) return NextResponse.json({ error: 'Uposlenik nije pronađen.' }, { status: 404 });
     let offers: EmployeeOffer[] = [];
     if (body.all !== true) {
-      const services = await admin.from('services').select('id').eq('business_id', businessId);
+      const services = await admin.from('services').select('id').eq('business_id', businessId).is('employee_id', null);
       if (services.error) throw services.error;
       const cleaned = cleanOffers(body.items, (services.data || []).map((s) => String(s.id)));
       if (!cleaned) return NextResponse.json({ error: 'Provjerite cijene i trajanja (cijena je broj, trajanje npr. 30 min).' }, { status: 400 });

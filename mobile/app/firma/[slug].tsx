@@ -115,14 +115,18 @@ function FirmaPage() {
   useEffect(() => {
     getBusiness(slug)
       .then(({ business: p, services, employees: staff }) => {
-        setEmployees(Array.isArray(staff) ? staff.filter((e) => e && typeof e.id === 'string' && typeof e.name === 'string') : []);
+        const activeStaff = Array.isArray(staff) ? staff.filter((e) => e && typeof e.id === 'string' && typeof e.name === 'string') : [];
+        setEmployees(activeStaff);
         setBiz({
           id: String(p.id || ''), name: p.name || '', category: p.category || '', city: p.city || '', address: p.address || '', phone: p.phone || '',
           work_start: String(p.work_start || '').slice(0, 5), work_end: String(p.work_end || '').slice(0, 5),
           work_days: Array.isArray(p.work_days) ? p.work_days : [], closed_dates: Array.isArray(p.closed_dates) ? p.closed_dates : [],
           schedule: normalizeSchedule(p.schedule), logo_url: p.logo_url || '', cover_url: p.cover_url || '',
         });
-        setPackages((services || []).map((s, index) => {
+        // Usluga uposlenika (employee_id) vidi se samo dok je on aktivan, s oznakom "Samo kod: Ime".
+        const visible = (services || []).filter((s) => !s.employee_id || activeStaff.some((e) => e.id === s.employee_id));
+        setPackages(visible.map((s, index) => {
+          const owner = s.employee_id ? activeStaff.find((e) => e.id === s.employee_id) : undefined;
           const legacy = slug === 'dubinsko-catic' ? LEGACY_PACKAGES.find((l) => l.name === s.name) || LEGACY_PACKAGES[index] : undefined;
           const duration = String(s.duration || legacy?.duration || '');
           const price = Number(s.price);
@@ -131,7 +135,8 @@ function FirmaPage() {
             price: s.price_on_request ? 'Na upit' : `${Number.isFinite(price) ? price.toLocaleString('bs-BA') : '0'} KM`,
             duration: duration || '2h',
             durationMinutes: bookingMinutes(duration, legacy?.durationMinutes || 120),
-            desc: s.description || legacy?.desc || '', features: legacy?.features || [], badge: legacy?.badge,
+            desc: s.description || legacy?.desc || '', features: legacy?.features || [], badge: owner ? `${t.onlyWith}: ${owner.name.split(' ')[0]}` : legacy?.badge,
+            ownerEmployee: owner?.id,
             photos: (s.photos || []).filter((u) => typeof u === 'string' && u.startsWith('https://')),
             group: String(s.group_name || '').trim(),
           };
@@ -159,12 +164,14 @@ function FirmaPage() {
   const activeMine = useMemo(() => mine.filter((r) => isUpcomingActive(r) && (!r.business_id || !biz?.id || r.business_id === biz.id)), [mine, biz]);
   // Izabrani uposlenik može imati svoju cijenu i trajanje za ovu uslugu (vlasnik ih postavlja u panelu).
   const chosen = employees.find((e) => e.id === employeeId);
-  const offer = selected && chosen ? offerFor(chosen, selected.serviceId) : null;
+  const offer = selected && chosen ? offerFor(chosen, selected.serviceId, selected.ownerEmployee) : null;
   const shownPrice = selected ? (offer?.price != null && selected.price !== 'Na upit' ? `${offer.price.toLocaleString('bs-BA')} KM` : selected.price) : '';
   const shownDuration = selected ? offer?.duration || selected.duration : '';
   useEffect(() => {
-    if (selected && chosen && !offerFor(chosen, selected.serviceId).ok) setEmployeeId('');
-  }, [selected, chosen]);
+    // Uposlenikovu uslugu radi samo on: odmah se izabere; inače se poništi osoba koja ne radi izabranu uslugu.
+    if (selected?.ownerEmployee) { if (employeeId !== selected.ownerEmployee) setEmployeeId(selected.ownerEmployee); }
+    else if (selected && chosen && !offerFor(chosen, selected.serviceId).ok) setEmployeeId('');
+  }, [selected, chosen, employeeId]);
   const dur = selected ? (offer?.duration ? bookingMinutes(offer.duration, selected.durationMinutes) : selected.durationMinutes) : 30;
 
   // Termini uživo: dok je ekran otvoren i aplikacija u prvom planu, zauzeti termini se osvježavaju svake 4 sekunde,
@@ -378,7 +385,7 @@ function FirmaPage() {
                     />
                   ) : (
                     <V cls="space-y-4">
-                    <EmployeePicker employees={employees} value={employeeId} onChange={setEmployeeId} t={t} serviceId={selected?.serviceId || ''} basePrice={selected?.price || ''} />
+                    <EmployeePicker employees={employees} value={employeeId} onChange={setEmployeeId} t={t} serviceId={selected?.serviceId || ''} basePrice={selected?.price || ''} owner={selected?.ownerEmployee} />
                     <V cls="space-y-6 rounded-3xl border border-white/10 bg-[#0b0f19] p-6">
                       <V cls="flex items-center justify-between">
                         <V>

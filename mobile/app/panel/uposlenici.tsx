@@ -7,8 +7,8 @@ import { employeeColor, employeeInitials } from '../../src/shared/employees';
 
 // Uposlenici: prepisano iz app/dashboard/uposlenici/page.tsx.
 type Offer = { service_id: string; price: number | null; duration: string | null };
-type Employee = { id: string; name: string; title: string | null; active: boolean; sort: number; services?: Offer[]; email?: string | null; has_login?: boolean };
-type Service = { id: string; name: string; price: number | null; duration: string | null; price_on_request?: boolean | null };
+type Employee = { id: string; name: string; title: string | null; active: boolean; sort: number; services?: Offer[]; email?: string | null; has_login?: boolean; can_edit_services?: boolean };
+type Service = { id: string; name: string; price: number | null; duration: string | null; price_on_request?: boolean | null; employee_id?: string | null };
 type OfferRow = { on: boolean; price: string; duration: string };
 type Draft = { id: string; name: string; title: string };
 const EMPTY: Draft = { id: '', name: '', title: '' };
@@ -51,7 +51,7 @@ export default function EmployeesPage() {
       try {
         const response = await dashFetch('/api/dashboard/services');
         const result = await response.json();
-        if (response.ok && Array.isArray(result.services)) setServices(result.services);
+        if (response.ok && Array.isArray(result.services)) setServices(result.services.filter((s: Service) => !s.employee_id));
       } catch { /* usluge trebaju samo za uređivanje ponude */ }
     })();
   }, []);
@@ -195,6 +195,10 @@ export default function EmployeesPage() {
             ) : (
               <P onPress={() => { setInviteFor(e.id); setInviteEmail(e.email || ''); }} cls="self-start rounded-full border border-blue-500/40 px-2.5 py-1"><T cls="text-[11px] font-semibold text-blue-200">Daj pristup (pozivnica na e-mail)</T></P>
             )}
+            <P onPress={() => call('PATCH', { id: e.id, can_edit_services: !e.can_edit_services }, !e.can_edit_services ? `${e.name} sada sam uređuje svoje usluge i cijene. Dobićete obavijest o svakoj izmjeni.` : `${e.name} više ne može sam uređivati usluge.`)} disabled={saving} cls="flex-row items-center gap-2" accessibilityRole="checkbox" accessibilityState={{ checked: !!e.can_edit_services }}>
+              <V cls={`h-5 w-5 items-center justify-center rounded border ${e.can_edit_services ? 'border-blue-500 bg-blue-500' : 'border-white/30'}`}>{e.can_edit_services ? <T cls="text-[11px] font-bold text-white">✓</T> : null}</V>
+              <T cls="flex-1 text-[12px] text-slate-300">Smije sam uređivati svoje usluge i cijene (i dodavati svoje usluge)</T>
+            </P>
             <T cls="text-[11px] text-slate-500">{(e.services || []).length ? `Radi ${(e.services || []).length} od ${services.length || (e.services || []).length} usluga` : 'Radi sve usluge po osnovnoj cijeni'}</T>
             {offerId === e.id ? (
               <V cls="gap-3 rounded-lg border border-white/[0.06] bg-white/[0.03] p-3">

@@ -69,3 +69,19 @@ test('ponude iz preglednika se provjeravaju', () => {
   assert.equal(cleanOffers([{ service_id: 'a', price: 'abc' }], ids), null);
   assert.equal(cleanOffers('x', ids), null);
 });
+
+import { cleanOwnService } from '../utils/employees.ts';
+
+test('uposlenikovu uslugu radi samo on', () => {
+  assert.equal(offerFor({ id: 'k', services: [] }, 's9', 'k').ok, true);
+  assert.equal(offerFor({ id: 'a', services: [] }, 's9', 'k').ok, false);
+  assert.equal(offerFor(null, 's9', 'k').ok, false);
+});
+
+test('nova usluga uposlenika se provjerava', () => {
+  assert.deepEqual(cleanOwnService({ name: '  Poliranje   farova ', price: '30', duration: '45 min' }), { name: 'Poliranje farova', price: 30, duration: '45 min', description: null });
+  assert.deepEqual(cleanOwnService({ name: 'X', price: '' }), { name: 'X', price: null, duration: null, description: null });
+  assert.equal(cleanOwnService({ name: '' }), null);
+  assert.equal(cleanOwnService({ name: 'X', price: 'abc' }), null);
+  assert.equal(cleanOwnService(null), null);
+});

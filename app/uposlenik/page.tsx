@@ -15,6 +15,7 @@ type Reservation = { id: string; customer_name: string; customer_phone: string |
 type Data = {
   business: { name: string; slug: string | null } | null;
   employee: { name: string; title: string | null } | null;
+  can_edit?: boolean;
   reservations: Reservation[];
   earnings: { thisMonth: number; lastMonth: number; completedThisMonth: number };
   services: { name: string; price: number | null; duration: string }[];
@@ -42,11 +43,14 @@ function dayLabel(key: string) {
 export default function EmployeeSchedulePage() {
   const [state, setState] = useState<'loading' | 'login' | 'not-employee' | 'error' | 'ok'>('loading');
   const [data, setData] = useState<Data | null>(null);
+  const [token, setToken] = useState('');
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     (async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return setState('login');
+      setToken(session.access_token);
       try {
         const response = await fetch('/api/uposlenik', { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' });
         const result = await response.json().catch(() => ({}));
@@ -59,7 +63,7 @@ export default function EmployeeSchedulePage() {
         setState('error');
       }
     })();
-  }, []);
+  }, [reload]);
 
   const shell = (children: ReactNode) => (
     <main className="min-h-screen bg-[#030712] px-4 py-10 text-white">
@@ -155,8 +159,103 @@ export default function EmployeeSchedulePage() {
             </div>
           ))}
         </div>
-        <p className="text-[11px] text-slate-500">Cijene i usluge određuje vlasnik firme. Termine potvrđuje i mijenja vlasnik.</p>
+        <p className="text-[11px] text-slate-500">{data.can_edit ? 'Vlasnik vam je dozvolio da sami uređujete usluge i cijene (dobija obavijest o izmjenama). Termine potvrđuje i mijenja vlasnik.' : 'Cijene i usluge određuje vlasnik firme. Termine potvrđuje i mijenja vlasnik.'}</p>
       </section>
+      {data.can_edit && token ? <MyServicesEditor token={token} onSaved={() => setReload((n) => n + 1)} /> : null}
     </>,
+  );
+}
+
+// Uposlenik s dozvolom: usluge firme koje radi (svoja cijena/trajanje) i vlastite usluge (vide se samo kod njega).
+type FirmService = { id: string; name: string; price: number | null; price_on_request?: boolean | null; duration: string | null };
+type OwnService = FirmService & { description?: string | null };
+type Row = { on: boolean; price: string; duration: string };
+const inputCls = 'rounded-md border border-transparent bg-white/[0.05] px-2 py-1.5 text-sm text-white outline-none focus:border-blue-500 disabled:opacity-40';
+
+function MyServicesEditor({ token, onSaved }: { token: string; onSaved: () => void }) {
+  const [firm, setFirm] = useState<FirmService[]>([]);
+  const [own, setOwn] = useState<OwnService[]>([]);
+  const [all, setAll] = useState(true);
+  const [rows, setRows] = useState<Record<string, Row>>({});
+  const [draft, setDraft] = useState({ name: '', price: '', duration: '' });
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const load = async () => {
+    const response = await fetch('/api/uposlenik/usluge', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) return setNote({ ok: false, text: result.error || 'Usluge nije moguće učitati.' });
+    const offers: { service_id: string; price: number | null; duration: string | null }[] = result.offers || [];
+    setFirm(result.services || []);
+    setOwn(result.own || []);
+    setAll(offers.length === 0);
+    const next: Record<string, Row> = {};
+    for (const s of (result.services || []) as FirmService[]) {
+      const o = offers.find((x) => x.service_id === s.id);
+      next[s.id] = { on: offers.length === 0 || !!o, price: o?.price != null ? String(o.price) : '', duration: o?.duration || '' };
+    }
+    setRows(next);
+  };
+  useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const send = async (method: string, body: unknown, done: string) => {
+    setBusy(true); setNote(null);
+    try {
+      const response = await fetch('/api/uposlenik/usluge', { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Izmjenu nije moguće sačuvati.');
+      setNote({ ok: true, text: done });
+      await load();
+      onSaved();
+      return true;
+    } catch (err) {
+      setNote({ ok: false, text: err instanceof Error ? err.message : 'Izmjenu nije moguće sačuvati.' });
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="space-y-4 rounded-2xl border border-blue-500/25 bg-blue-500/5 p-4">
+      <h2 className="text-lg font-bold">Uredi moje usluge</h2>
+      {note && <p role={note.ok ? 'status' : 'alert'} className={`rounded-lg border p-3 text-sm ${note.ok ? 'border-emerald-800 bg-emerald-950/40 text-emerald-200' : 'border-red-800 bg-red-950/50 text-red-200'}`}>{note.text}</p>}
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} className="h-4 w-4 accent-blue-500" />Radim sve usluge firme po osnovnoj cijeni</label>
+      {!all && (
+        <div className="space-y-2">
+          <p className="text-[11px] text-slate-500">Označite šta radite. Cijenu i trajanje upišite samo ako su drugačiji od osnovnih.</p>
+          {firm.map((s) => {
+            const row = rows[s.id] || { on: false, price: '', duration: '' };
+            const set = (patch: Partial<Row>) => setRows((r) => ({ ...r, [s.id]: { ...row, ...patch } }));
+            return (
+              <div key={s.id} className="grid grid-cols-[1fr_80px_80px] items-center gap-2">
+                <label className="flex min-w-0 items-center gap-2 text-sm"><input type="checkbox" checked={row.on} onChange={(e) => set({ on: e.target.checked })} className="h-4 w-4 shrink-0 accent-blue-500" /><span className="truncate">{s.name}</span></label>
+                <input aria-label={`Cijena za ${s.name}`} disabled={!row.on || !!s.price_on_request} inputMode="decimal" value={row.price} onChange={(e) => set({ price: e.target.value })} placeholder={s.price_on_request ? 'na upit' : `${s.price ?? ''} KM`} className={inputCls} />
+                <input aria-label={`Trajanje za ${s.name}`} disabled={!row.on} value={row.duration} onChange={(e) => set({ duration: e.target.value })} placeholder={s.duration || '30 min'} className={inputCls} />
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <button type="button" disabled={busy} onClick={() => send('PUT', all ? { all: true } : { items: firm.filter((s) => rows[s.id]?.on).map((s) => ({ service_id: s.id, price: rows[s.id].price.trim() || null, duration: rows[s.id].duration.trim() || null })) }, 'Vaše usluge su sačuvane. Vlasnik je obaviješten.')}
+        className="rounded-lg bg-blue-500 px-4 py-2 text-sm font-semibold disabled:opacity-60">{busy ? 'Spremanje...' : 'Sačuvaj usluge'}</button>
+
+      <div className="space-y-2 border-t border-white/10 pt-4">
+        <h3 className="font-bold">Moje posebne usluge</h3>
+        <p className="text-[11px] text-slate-500">Usluge koje firma nema, a vi ih radite. Klijenti ih vide samo kad izaberu vas.</p>
+        {own.map((s) => (
+          <div key={s.id} className="flex items-center justify-between gap-2 rounded-lg bg-white/[0.04] px-3 py-2 text-sm">
+            <span className="min-w-0 truncate">{s.name}<span className="text-slate-500"> · {s.duration || '30 min'} · {s.price_on_request ? 'na upit' : `${s.price} KM`}</span></span>
+            <button type="button" disabled={busy} onClick={() => { if (window.confirm(`Obrisati uslugu ${s.name}?`)) void send('DELETE', { id: s.id }, 'Usluga je obrisana.'); }} className="shrink-0 text-xs font-semibold text-red-300">Obriši</button>
+          </div>
+        ))}
+        <form className="grid grid-cols-[1fr_80px_80px] gap-2" onSubmit={async (e) => { e.preventDefault(); if (await send('POST', draft, 'Usluga je dodana. Vlasnik je obaviješten.')) setDraft({ name: '', price: '', duration: '' }); }}>
+          <input required maxLength={150} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Naziv, npr. Poliranje farova" aria-label="Naziv nove usluge" className={inputCls} />
+          <input inputMode="decimal" value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} placeholder="KM" aria-label="Cijena nove usluge" className={inputCls} />
+          <input value={draft.duration} onChange={(e) => setDraft({ ...draft, duration: e.target.value })} placeholder="30 min" aria-label="Trajanje nove usluge" className={inputCls} />
+          <button type="submit" disabled={busy} className="col-span-3 rounded-lg border border-blue-500/40 py-2 text-sm font-semibold text-blue-200 disabled:opacity-60">Dodaj uslugu</button>
+        </form>
+      </div>
+    </section>
   );
 }

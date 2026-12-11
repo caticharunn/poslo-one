@@ -13,8 +13,8 @@ const supabase = createClient(
 );
 
 type Offer = { service_id: string; price: number | null; duration: string | null };
-type Employee = { id: string; name: string; title: string | null; active: boolean; sort: number; services?: Offer[]; email?: string | null; has_login?: boolean };
-type Service = { id: string; name: string; price: number | null; duration: string | null; price_on_request?: boolean | null };
+type Employee = { id: string; name: string; title: string | null; active: boolean; sort: number; services?: Offer[]; email?: string | null; has_login?: boolean; can_edit_services?: boolean };
+type Service = { id: string; name: string; price: number | null; duration: string | null; price_on_request?: boolean | null; employee_id?: string | null };
 type OfferRow = { on: boolean; price: string; duration: string };
 type Draft = { id: string; name: string; title: string };
 const EMPTY: Draft = { id: '', name: '', title: '' };
@@ -63,7 +63,7 @@ export default function EmployeesPage() {
       try {
         const response = await fetch('/api/dashboard/services', { headers: await authHeaders(), cache: 'no-store' });
         const result = await response.json();
-        if (response.ok && Array.isArray(result.services)) setServices(result.services);
+        if (response.ok && Array.isArray(result.services)) setServices(result.services.filter((s: Service) => !s.employee_id));
       } catch { /* usluge se samo prikazuju u uređivanju ponude */ }
     })();
   }, []);
@@ -230,6 +230,10 @@ export default function EmployeesPage() {
                     <button type="button" onClick={() => { setInviteFor(e.id); setInviteEmail(e.email || ''); }} className="rounded-full border border-blue-500/40 px-2.5 py-1 font-semibold text-blue-200">Daj pristup (pozivnica na e-mail)</button>
                   )}
                 </div>
+                <label className="basis-full flex items-center gap-2 text-[12px] text-slate-300">
+                  <input type="checkbox" checked={!!e.can_edit_services} disabled={saving} onChange={(ev) => call('PATCH', { id: e.id, can_edit_services: ev.target.checked }, ev.target.checked ? `${e.name} sada sam uređuje svoje usluge i cijene. Dobićete obavijest o svakoj izmjeni.` : `${e.name} više ne može sam uređivati usluge.`)} className="h-4 w-4 accent-blue-500" />
+                  Smije sam uređivati svoje usluge i cijene (i dodavati svoje usluge)
+                </label>
                 <p className="basis-full text-[11px] text-slate-500">{(e.services || []).length ? `Radi ${(e.services || []).length} od ${services.length || (e.services || []).length} usluga` : 'Radi sve usluge po osnovnoj cijeni'}</p>
                 {offerFor === e.id && (
                   <div className="basis-full space-y-3 rounded-lg border border-white/[0.06] bg-white/[0.03] p-3">

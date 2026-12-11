@@ -106,7 +106,7 @@ export async function POST(request: NextRequest) {
         }
         let serviceQuery = supabase
             .from('services')
-            .select('id, name, price, price_on_request, duration')
+            .select('id, name, price, price_on_request, duration, employee_id')
             .eq('business_id', business.id);
         serviceQuery = typeof body.service_id === 'string' && body.service_id
             ? serviceQuery.eq('id', body.service_id)
@@ -146,10 +146,16 @@ export async function POST(request: NextRequest) {
         // Uposlenik ("Kod koga?"): samo aktivni uposlenik ove firme; prazno = bilo ko. Kod smještaja se ne koristi.
         let employeeId: string | null = null;
         let employeeName = '';
-        if (!stayPlan && body.employee_id) {
+        // Uposlenikovu uslugu radi samo on: ako klijent nije izabrao osobu, dodijeli se on.
+        const serviceOwner = serviceResult.data.employee_id ? String(serviceResult.data.employee_id) : '';
+        const requestedEmployee = body.employee_id || serviceOwner;
+        if (serviceOwner && requestedEmployee !== serviceOwner) {
+            return NextResponse.json({ success: false, error: 'Ovu uslugu radi samo jedan uposlenik. Izaberite njega.' }, { status: 400 });
+        }
+        if (!stayPlan && requestedEmployee) {
             const staff = await supabase.from('employees').select('id, name, active').eq('business_id', business.id);
             if (staff.error) throw staff.error;
-            const picked = pickEmployeeId(body.employee_id, staff.data || []);
+            const picked = pickEmployeeId(requestedEmployee, staff.data || []);
             if (picked === false) {
                 return NextResponse.json({ success: false, error: 'Izabrani uposlenik nije dostupan. Izaberite drugog ili "Bilo ko".' }, { status: 400 });
             }
@@ -159,7 +165,7 @@ export async function POST(request: NextRequest) {
             if (picked) {
                 const offers = await supabase.from('employee_services').select('service_id, price, duration').eq('employee_id', picked);
                 if (offers.error) throw offers.error;
-                const offer = offerFor({ services: (offers.data || []).map((o) => ({ service_id: String(o.service_id), price: o.price == null ? null : Number(o.price), duration: o.duration })) }, String(serviceResult.data.id));
+                const offer = serviceOwner ? { ok: true, price: null, duration: null } : offerFor({ services: (offers.data || []).map((o) => ({ service_id: String(o.service_id), price: o.price == null ? null : Number(o.price), duration: o.duration })) }, String(serviceResult.data.id));
                 if (!offer.ok) {
                     return NextResponse.json({ success: false, error: employeeName + ' ne radi ovu uslugu. Izaberite drugu osobu ili "Bilo ko".' }, { status: 400 });
                 }
