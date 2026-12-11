@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Icon from '../_components/icons';
 import OccupancyGrid from '../_components/OccupancyGrid';
+import CalendarSync from '../_components/CalendarSync';
 import { useBusiness } from '../_lib/business-context';
 import { saveClosedDates, useStayData } from '../_lib/useStayData';
 import { addDays, dayKey } from '../../../utils/stayStats';
@@ -63,6 +64,7 @@ export default function StayCalendarPage() {
         )}
         {msg && <p role="status" className="mt-3 text-sm text-emerald-400">{msg}</p>}
       </section>
+      <CalendarSync onChanged={() => void refresh()} />
     </div>
   );
 }
