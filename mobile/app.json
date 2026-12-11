@@ -4,7 +4,7 @@
     "slug": "poslo-one",
     "owner": "poslo-one",
     "scheme": "posloone",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -18,7 +18,13 @@
         "ITSAppUsesNonExemptEncryption": false,
         "NSPhotoLibraryUsageDescription": "POSLO ONE koristi tvoje slike samo kad sam izabereš sliku za profil, logo, naslovnu ili slike usluga.",
         "NSCameraUsageDescription": "POSLO ONE koristi kameru samo kad sam želiš uslikati sliku za profil ili firmu.",
-        "CADisableMinimumFrameDurationOnPhone": true
+        "CADisableMinimumFrameDurationOnPhone": true,
+        "CFBundleDevelopmentRegion": "hr",
+        "CFBundleLocalizations": [
+          "hr",
+          "bs",
+          "en"
+        ]
       },
       "backgroundColor": "#030712"
     },
@@ -61,6 +67,7 @@
       "eas": {
         "projectId": "dc4427ae-3535-41fb-b568-9d0221d7441b"
       }
-    }
+    },
+    "runtimeVersion": "1.0.0"
   }
 }

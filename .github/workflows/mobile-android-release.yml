@@ -62,7 +62,7 @@ jobs:
           # google-services.json (Firebase, za obavijesti) se koristi ako postoji.
           node -e "
             const fs=require('fs');
-            const a=require('./app.json'); a.expo.runtimeVersion={policy:'appVersion'}; a.expo.android.versionCode=3000;
+            const a=require('./app.json'); if(typeof a.expo.runtimeVersion!=='string')a.expo.runtimeVersion={policy:'appVersion'}; a.expo.android.versionCode=3000;
             if (fs.existsSync('google-services.json')) a.expo.android.googleServicesFile='./google-services.json';
             fs.writeFileSync('app.json', JSON.stringify(a,null,2));
             const e=require('./eas.json'); e.build.production.android={credentialsSource:'local',buildType:'app-bundle'};
