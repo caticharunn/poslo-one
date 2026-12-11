@@ -2,11 +2,12 @@
 
 import { useT } from '../site/LangProvider';
 
-// Dugmad za aplikacije na web stranici (i u pregledniku na mobitelu; u instaliranoj aplikaciji skrivena). Dok aplikacije nisu javno u trgovinama, posivljena su i ne vode nigdje.
+// Dugmad za aplikacije na web stranici (i u pregledniku na mobitelu; u instaliranoj aplikaciji skrivena).
+// App Store je objavljen 11.12.2026 (aktivno dugme s linkom); Google Play je posivljen dok ne izađe.
 // Namjerno nisu službene Google/Apple značke (one se ne smiju mijenjati ni posivljivati); kad aplikacije izađu, stavljamo prave.
 const TEXT = {
-  bs: { soon: 'Uskoro na', aria: 'Aplikacija uskoro stiže' },
-  en: { soon: 'Coming soon on', aria: 'App coming soon' },
+  bs: { soon: 'Uskoro na', get: 'Preuzmi na', aria: 'Aplikacija POSLO ONE' },
+  en: { soon: 'Coming soon on', get: 'Download on the', aria: 'POSLO ONE app' },
 };
 
 const PlayMark = () => (
@@ -23,15 +24,31 @@ const StoreMark = () => (
   </svg>
 );
 
+export const APP_STORE_URL = 'https://apps.apple.com/app/poslo-one/id6845128889';
+
 export default function StoreButtons({ className = '', align = 'start', light = false }: { className?: string; align?: 'start' | 'center'; light?: boolean }) {
   const t = useT(TEXT);
   const stores = [
-    { name: 'Google Play', mark: <PlayMark /> },
-    { name: 'App Store', mark: <StoreMark /> },
+    { name: 'Google Play', mark: <PlayMark />, href: '' },
+    { name: 'App Store', mark: <StoreMark />, href: APP_STORE_URL },
   ];
   return (
     <div role="group" aria-label={t.aria} className={`store-badges flex flex-wrap gap-3 ${align === 'center' ? 'justify-center' : 'justify-center lg:justify-start'} ${className}`}>
-      {stores.map((s) => (
+      {stores.map((s) => s.href ? (
+        <a
+          key={s.name}
+          href={s.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`flex items-center gap-3 rounded-2xl border px-4 py-2.5 transition hover:-translate-y-0.5 ${light ? 'border-white bg-white text-[#0b1020] hover:bg-blue-50' : 'border-white/25 bg-white text-[#0b1020] shadow-lg shadow-blue-500/20 hover:bg-blue-50'}`}
+        >
+          {s.mark}
+          <span className="text-left leading-tight">
+            <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-600">{t.get}</span>
+            <span className="block text-[17px] font-bold">{s.name}</span>
+          </span>
+        </a>
+      ) : (
         <div
           key={s.name}
           aria-disabled="true"
