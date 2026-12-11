@@ -20,12 +20,13 @@ export async function createManualEntry(admin: SupabaseClient, businessId: strin
   if (biz.error || !biz.data) return { ok: false, status: 404, error: 'Firma nije pronađena.' };
   const stay = isStayCategory(categoryOf(biz.data.category));
 
-  let service: { id: string; name: string; price: number | null; price_on_request: boolean | null; duration: string | null; employee_id: string | null } | null = null;
+  type ServiceRow = { id: string; name: string; price: number | null; price_on_request: boolean | null; duration: string | null; employee_id: string | null };
+  let service: ServiceRow | null = null;
   if (typeof body.service_id === 'string' && body.service_id) {
     const s = await admin.from('services').select('id, name, price, price_on_request, duration, employee_id').eq('id', body.service_id).eq('business_id', businessId).maybeSingle();
     if (s.error) return { ok: false, status: 500, error: 'Uslugu nije moguće provjeriti.' };
     if (!s.data) return { ok: false, status: 400, error: 'Usluga nije pronađena.' };
-    service = s.data as typeof service;
+    service = s.data as ServiceRow;
   }
 
   // Uposlenik: uposlenik upisuje sebi; vlasnik može izabrati aktivnog uposlenika ili niko.
