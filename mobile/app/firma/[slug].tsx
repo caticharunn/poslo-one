@@ -11,7 +11,7 @@ import { supabase } from '../../src/supabase';
 import { book, bookStay, cancelAppointment, customerReservations, getBusiness, getTaken, logoOf, type CustomerReservation, type TakenRow } from '../../src/api';
 import { BOOKING_TEXT, statusText } from '../../src/shared/bookingText';
 import { categoryLabel, categoryOf } from '../../src/shared/catalog';
-import { normalizeSchedule, slotAllowed, slotsFor, type Schedule } from '../../src/shared/schedule';
+import { dayPart, normalizeSchedule, slotAllowed, slotStep, slotsFor, type Schedule } from '../../src/shared/schedule';
 import { CHECK_OUT_TIME, checkInTime, isStayCategory, nightsBetween, occupiedNights } from '../../src/shared/stay';
 import { statusKind } from '../../src/shared/reservationFlow';
 import { isValidName, isValidPhone, normalizePhone, profileContact } from '../../src/shared/customerContact';
@@ -177,7 +177,8 @@ function FirmaPage() {
   const workDaySet = useMemo(() => new Set((biz?.work_days || []).map(normalizeDay)), [biz]);
   const isWorkDay = (d: Date) => (workDaySet.size === 0 ? d.getDay() !== 0 : workDaySet.has(normalizeDay(DAY_CODES[d.getDay()])));
   const base = { work_start: biz?.work_start, work_end: biz?.work_end };
-  const slotsOn = (date: string) => slotsFor(date, base, biz?.schedule).filter((time) => slotAllowed(date, time, dur, base, biz?.schedule));
+  // Razmak bira firma u panelu (inače početni za djelatnost); nudi se samo početak u kojem cijela usluga stane.
+  const slotsOn = (date: string) => slotsFor(date, base, biz?.schedule, { step: slotStep(biz?.schedule, category), duration: dur }).filter((time) => slotAllowed(date, time, dur, base, biz?.schedule));
 
   const pickPackage = (pkg: Pkg) => {
     setSelected(pkg);
@@ -416,18 +417,35 @@ function FirmaPage() {
                             {t.freeSlotsFor} <T cls="text-blue-400">{balkan(resDate)}</T>
                             {selected ? <T cls="text-gray-500"> ({t.durationLower}: {selected.duration})</T> : null}:
                           </T>
-                          <V cls="flex flex-row flex-wrap gap-2">
-                            {slotsOn(resDate).filter((tm) => at(resDate, tm) > Date.now()).map((tm) => {
-                              const s = at(resDate, tm);
-                              const isTaken = overlaps(s, s + dur * 60000, busy);
-                              const on = resTime === tm;
-                              return (
-                                <P key={tm} disabled={isTaken} onPress={() => setResTime(tm)} cls={`items-center rounded-xl border py-2 ${isTaken ? 'border-white/5 bg-gray-900/50 opacity-40' : on ? 'border-blue-400 bg-blue-600' : 'border-white/10 bg-[#030712]'}`} style={{ width: '31%', transform: on ? [{ scale: 1.05 }] : undefined }}>
-                                  <T cls={`text-xs font-bold ${isTaken ? 'text-gray-600 line-through' : on ? 'text-white' : 'text-gray-300'}`}>{tm}{isTaken ? ` (${t.taken})` : ''}</T>
-                                </P>
-                              );
-                            })}
-                          </V>
+                          {(() => {
+                            // Samo slobodni termini (zauzeti se ne prikazuju), grupisani po dijelu dana.
+                            const free = slotsOn(resDate).filter((tm) => { const st = at(resDate, tm); return st > Date.now() && !overlaps(st, st + dur * 60000, busy); });
+                            if (!free.length) return <V cls="rounded-xl border border-white/5 bg-[#030712] p-3"><T cls="text-center text-xs text-gray-400">{t.noFreeSlots}</T></V>;
+                            const parts = [['morning', t.partMorning], ['afternoon', t.partAfternoon], ['evening', t.partEvening]] as const;
+                            return (
+                              <V cls="gap-4">
+                                {parts.map(([key, label]) => {
+                                  const times = free.filter((tm) => dayPart(tm) === key);
+                                  if (!times.length) return null;
+                                  return (
+                                    <V key={key}>
+                                      <T cls="mb-2 text-[11px] font-semibold text-gray-500">{label}</T>
+                                      <V cls="flex flex-row flex-wrap gap-2">
+                                        {times.map((tm) => {
+                                          const on = resTime === tm;
+                                          return (
+                                            <P key={tm} onPress={() => setResTime(tm)} cls={`items-center rounded-xl border py-2 ${on ? 'border-blue-400 bg-blue-600' : 'border-white/10 bg-[#030712]'}`} style={{ width: '23%', transform: on ? [{ scale: 1.05 }] : undefined }}>
+                                              <T cls={`text-xs font-bold ${on ? 'text-white' : 'text-gray-300'}`}>{tm}</T>
+                                            </P>
+                                          );
+                                        })}
+                                      </V>
+                                    </V>
+                                  );
+                                })}
+                              </V>
+                            );
+                          })()}
                         </V>
                       ) : (
                         <V cls="rounded-xl border border-white/5 bg-[#030712] p-3"><T cls="text-center text-xs italic text-gray-500">{t.pickDayHint}</T></V>

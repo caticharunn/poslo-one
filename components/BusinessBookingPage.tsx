@@ -38,7 +38,7 @@ const dayLabel = (day: string, en: boolean) => (en ? DAY_EN[day.trim().toLocaleL
 import { PARTNER_LOGOS } from '../utils/partnerLogos';
 import InstallButton from './InstallButton';
 import BusinessReviews from './BusinessReviews';
-import { normalizeSchedule, slotAllowed, slotsFor, type Schedule } from '../utils/schedule';
+import { dayPart, normalizeSchedule, slotAllowed, slotStep, slotsFor, type Schedule } from '../utils/schedule';
 
 interface ServicePackage {
   id: string;
@@ -164,7 +164,8 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
   const [employeeId, setEmployeeId] = useState('');
 
   // Termini za odabrani datum: radno vrijeme tog dana, bez pauza i zaključanih sati.
-  const slotsOn = (date: string) => slotsFor(date, businessProfile, businessProfile.schedule)
+  // Razmak bira firma u panelu (inače početni za djelatnost); nudi se samo početak u kojem cijela usluga stane.
+  const slotsOn = (date: string) => slotsFor(date, businessProfile, businessProfile.schedule, { step: slotStep(businessProfile.schedule, categoryOf(businessProfile.category)), duration: activeDurationMinutes })
     .filter((time) => slotAllowed(date, time, activeDurationMinutes, businessProfile, businessProfile.schedule));
   const workDaySet = useMemo(() => new Set(businessProfile.work_days.map(normalizeDay)), [businessProfile.work_days]);
   // Bez upisanih radnih dana: radi se od ponedjeljka do subote.
@@ -885,31 +886,36 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
                     {t.freeSlotsFor} <span className="text-blue-400">{formatToBalkanDate(resDate)}</span>
                     {selectedPackage && <span className="text-gray-500"> ({t.durationLower}: {selectedPackage.duration})</span>}:
                   </label>
-                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                    {slotsOn(resDate).filter((time) => new Date(`${resDate}T${time}:00`).getTime() > Date.now()).map((time) => {
+                  {(() => {
+                    // Samo slobodni termini (zauzeti se ne prikazuju), grupisani po dijelu dana.
+                    const free = slotsOn(resDate).filter((time) => {
                       const slotStart = new Date(`${resDate}T${time}:00`).getTime();
-                      const slotEnd = slotStart + activeDurationMinutes * 60000;
-                      const isTaken = rangesOverlap(slotStart, slotEnd, busyRanges);
-
-                      return (
-                        <button
-                          key={time}
-                          type="button"
-                          disabled={isTaken}
-                          onClick={() => !isTaken && setResTime(time)}
-                          className={`py-2 rounded-xl text-xs font-bold transition-all border ${
-                            isTaken
-                              ? "bg-gray-900/50 border-white/5 text-gray-600 line-through opacity-40 cursor-not-allowed"
-                              : resTime === time
-                              ? "bg-blue-600 text-white border-blue-400 shadow-md shadow-blue-600/30 scale-105"
-                              : "bg-[#030712] text-gray-300 border-white/10 hover:border-blue-500/40"
-                          }`}
-                        >
-                          {time} {isTaken && `(${t.taken})`}
-                        </button>
-                      );
-                    })}
-                  </div>
+                      return slotStart > Date.now() && !rangesOverlap(slotStart, slotStart + activeDurationMinutes * 60000, busyRanges);
+                    });
+                    if (!free.length) return <p className="rounded-xl border border-white/5 bg-[#030712] p-3 text-center text-xs text-gray-400">{t.noFreeSlots}</p>;
+                    const parts = [['morning', t.partMorning], ['afternoon', t.partAfternoon], ['evening', t.partEvening]] as const;
+                    return (
+                      <div className="space-y-4">
+                        {parts.map(([key, label]) => {
+                          const times = free.filter((time) => dayPart(time) === key);
+                          if (!times.length) return null;
+                          return (
+                            <div key={key}>
+                              <p className="mb-2 text-[11px] font-semibold text-gray-500">{label}</p>
+                              <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                                {times.map((time) => (
+                                  <button key={time} type="button" onClick={() => setResTime(time)}
+                                    className={`py-2 rounded-xl text-xs font-bold transition-all border ${resTime === time ? 'bg-blue-600 text-white border-blue-400 shadow-md shadow-blue-600/30 scale-105' : 'bg-[#030712] text-gray-300 border-white/10 hover:border-blue-500/40'}`}>
+                                    {time}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
                 </div>
               ) : (
                 <div className="p-3 bg-[#030712] rounded-xl border border-white/5 text-center text-xs text-gray-500 italic">

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import Icon from '../Icon';
 import { P, T, V } from '../ui';
 import { DateField, TimeSelect } from './pickers';
-import { DAY_NAMES, DAY_SHORT, WEEK_ORDER, dayKey, toMin, type DayKey, type Schedule } from '../shared/schedule';
+import { DAY_NAMES, DAY_SHORT, SLOT_STEPS, WEEK_ORDER, dayKey, fromMin, slotAllowed, slotStep, slotsFor, toMin, weekdayOf, type DayKey, type Schedule } from '../shared/schedule';
 import { useAccent } from './theme';
 
 // Radno vrijeme, pauze i zaključani sati: prepisano iz app/dashboard/settings/ScheduleEditor.tsx.
@@ -156,4 +156,52 @@ export function PartDayBlocks({ schedule, setSchedule, inputCls, disabled }: { s
       ) : <T cls="text-xs text-slate-500/70">Nema zaključanih sati.</T>}
     </V>
   );
+}
+
+// Razmak između termina + pregled: prepisano iz app/dashboard/settings/ScheduleEditor.tsx (SlotStepPicker).
+export function SlotStepPicker({ schedule, setSchedule, category, workStart, workEnd, workDays, disabled }: {
+  schedule: Schedule; setSchedule: (fn: (s: Schedule) => Schedule) => void; category: string; workStart: string; workEnd: string; workDays: string[]; disabled?: boolean;
+}) {
+  const current = slotStep(schedule, category);
+  const own = typeof schedule.step === 'number';
+  const sample = sampleDate(workDays);
+  const base = { work_start: workStart, work_end: workEnd };
+  const preview = slotsFor(sample, base, schedule, { step: current, duration: current }).filter((t) => slotAllowed(sample, t, current, base, schedule));
+  const first = preview[0] || '08:00';
+  return (
+    <V>
+      <T cls="text-[13px] font-semibold text-slate-200">Razmak između termina</T>
+      <T cls="mt-0.5 text-[11px] text-slate-500">Koliko često klijent može izabrati početak termina. Trajanje se uzima iz usluge, pa se zauzeti dio briše onoliko koliko usluga traje.</T>
+      <V cls="mt-3 flex flex-row flex-wrap gap-2">
+        {SLOT_STEPS.map((m) => (
+          <P key={m} disabled={disabled} onPress={() => setSchedule((s) => ({ ...s, step: m }))} accessibilityRole="radio" accessibilityState={{ selected: current === m }}
+            cls={`min-h-9 justify-center rounded-lg border px-3 ${current === m ? 'border-blue-500 bg-blue-500/15' : 'border-white/10'}`}>
+            <T cls={`text-xs font-semibold ${current === m ? 'text-blue-100' : 'text-slate-300'}`}>{m} min</T>
+          </P>
+        ))}
+      </V>
+      {!own ? <T cls="mt-2 text-[11px] text-slate-500">Sada važi početni razmak za vašu djelatnost ({current} min).</T> : null}
+      <V cls="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.03] p-3">
+        <T cls="text-[11px] font-semibold text-slate-400">Ovako klijent vidi slobodne termine ({DAY_NAMES[weekdayOf(sample) || 'pon']}):</T>
+        <V cls="mt-2 flex flex-row flex-wrap gap-1.5">
+          {preview.slice(0, 24).map((t) => (
+            <V key={t} cls="rounded-md border border-white/10 bg-[#030712] px-2 py-1"><T cls="text-[11px] font-semibold text-slate-200">{t}</T></V>
+          ))}
+          {preview.length > 24 ? <T cls="px-1 py-1 text-[11px] text-slate-500">+{preview.length - 24}</T> : null}
+        </V>
+        <T cls="mt-2 text-[11px] text-slate-500">Primjer: ako neko zakaže uslugu od 45 min u {first}, sljedeći slobodni početak je u {fromMin((toMin(first) || 480) + Math.ceil(45 / current) * current)}.</T>
+      </V>
+    </V>
+  );
+}
+
+function sampleDate(workDays: string[]) {
+  const keys: (DayKey | null)[] = workDays.length ? workDays.map(dayKey).filter(Boolean) : WEEK_ORDER.slice(0, 6);
+  const d = new Date();
+  const iso = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  for (let i = 1; i <= 7; i++) {
+    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i);
+    if (keys.includes(weekdayOf(iso(x)))) return iso(x);
+  }
+  return iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1));
 }

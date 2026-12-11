@@ -8,7 +8,7 @@ import Icon, { type IconName } from '../../src/Icon';
 import { Img, Input, P, T, V } from '../../src/ui';
 import { dashFetch, useBusiness } from '../../src/panel/business';
 import { DateField, Select } from '../../src/panel/pickers';
-import { Breaks, Chip, PartDayBlocks, WorkWeek } from '../../src/panel/ScheduleEditor';
+import { Breaks, Chip, PartDayBlocks, SlotStepPicker, WorkWeek } from '../../src/panel/ScheduleEditor';
 import { CATALOG_CATEGORIES, categoryOf } from '../../src/shared/catalog';
 import { canEditCatalogData, setupEndsAt } from '../../src/shared/plan';
 import { normalizeSchedule, type Schedule } from '../../src/shared/schedule';
@@ -191,6 +191,7 @@ export default function SettingsPage() {
             <WorkWeek disabled={locked} workDays={business.work_days} setWorkDays={(days) => setBusiness((c) => ({ ...c, work_days: days }))} workStart={business.work_start} workEnd={business.work_end}
               setWorkHours={(start, end) => setBusiness((c) => ({ ...c, work_start: start, work_end: end }))} schedule={schedule} setSchedule={setSchedule} />
             {mode === 'termini' ? <Breaks disabled={locked} schedule={schedule} setSchedule={setSchedule} workDays={business.work_days} /> : null}
+            {mode === 'termini' ? <SlotStepPicker disabled={locked} schedule={schedule} setSchedule={setSchedule} category={categoryOf(business.category)} workStart={business.work_start} workEnd={business.work_end} workDays={business.work_days} /> : null}
           </V>
         </V>
       )}
