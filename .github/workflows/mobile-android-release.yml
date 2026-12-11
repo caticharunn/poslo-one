@@ -56,6 +56,8 @@ jobs:
           EAS_NO_VCS: '1'
         run: |
           set -o pipefail
+          # Firebase (projekat poslo-one, paket one.poslo.app) je isti kao kod dosadašnje Android aplikacije.
+          [ -f google-services.json ] || cp ../android-native/app/google-services.json google-services.json
           # Isti runtime kao iPhone (OTA ažuriranja idu na obje). versionCode kreće iznad svih dosadašnjih Android verzija.
           # google-services.json (Firebase, za obavijesti) se koristi ako postoji.
           node -e "
