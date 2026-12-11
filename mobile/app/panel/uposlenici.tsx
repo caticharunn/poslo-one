@@ -6,7 +6,10 @@ import { dashFetch, useBusiness } from '../../src/panel/business';
 import { employeeColor, employeeInitials } from '../../src/shared/employees';
 
 // Uposlenici: prepisano iz app/dashboard/uposlenici/page.tsx.
-type Employee = { id: string; name: string; title: string | null; active: boolean; sort: number };
+type Offer = { service_id: string; price: number | null; duration: string | null };
+type Employee = { id: string; name: string; title: string | null; active: boolean; sort: number; services?: Offer[] };
+type Service = { id: string; name: string; price: number | null; duration: string | null; price_on_request?: boolean | null };
+type OfferRow = { on: boolean; price: string; duration: string };
 type Draft = { id: string; name: string; title: string };
 const EMPTY: Draft = { id: '', name: '', title: '' };
 const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
@@ -21,6 +24,10 @@ export default function EmployeesPage() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [services, setServices] = useState<Service[]>([]);
+  const [offerId, setOfferId] = useState('');
+  const [allServices, setAllServices] = useState(true);
+  const [rows, setRows] = useState<Record<string, OfferRow>>({});
 
   const load = useCallback(async () => {
     try {
@@ -37,6 +44,31 @@ export default function EmployeesPage() {
     }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    (async () => {
+      try {
+        const response = await dashFetch('/api/dashboard/services');
+        const result = await response.json();
+        if (response.ok && Array.isArray(result.services)) setServices(result.services);
+      } catch { /* usluge trebaju samo za uređivanje ponude */ }
+    })();
+  }, []);
+
+  const openOffers = (e: Employee) => {
+    const list = e.services || [];
+    setAllServices(list.length === 0);
+    const next: Record<string, OfferRow> = {};
+    for (const svc of services) {
+      const o = list.find((x) => x.service_id === svc.id);
+      next[svc.id] = { on: list.length === 0 || !!o, price: o?.price != null ? String(o.price) : '', duration: o?.duration || '' };
+    }
+    setRows(next); setError(''); setMessage(''); setOfferId(e.id);
+  };
+  const saveOffers = async () => {
+    const items = services.filter((svc) => rows[svc.id]?.on).map((svc) => ({ service_id: svc.id, price: rows[svc.id].price.trim() || null, duration: rows[svc.id].duration.trim() || null }));
+    const ok = await call('PUT', allServices ? { employee_id: offerId, all: true } : { employee_id: offerId, items }, 'Usluge i cijene su sačuvane.');
+    if (ok) setOfferId('');
+  };
 
   const call = async (method: string, body: Record<string, unknown>, done: string) => {
     setError(''); setMessage(''); setSaving(true);
@@ -127,7 +159,44 @@ export default function EmployeesPage() {
               <P onPress={() => { setError(''); setMessage(''); setDraft({ id: e.id, name: e.name, title: e.title || '' }); }} cls="min-h-9 justify-center rounded-lg border border-white/10 px-3"><T cls="text-xs font-semibold text-slate-200">Uredi</T></P>
               <P onPress={() => call('PATCH', { id: e.id, active: !e.active }, e.active ? 'Uposlenik je skriven.' : 'Uposlenik je ponovo vidljiv.')} disabled={saving} cls="min-h-9 justify-center rounded-lg border border-white/10 px-3"><T cls="text-xs font-semibold text-slate-200">{e.active ? 'Sakrij' : 'Prikaži'}</T></P>
               <P onPress={() => remove(e)} disabled={saving} cls="min-h-9 justify-center rounded-lg border border-red-500/30 px-3"><T cls="text-xs font-semibold text-red-300">Obriši</T></P>
+              <P onPress={() => (offerId === e.id ? setOfferId('') : openOffers(e))} cls="min-h-9 justify-center rounded-lg border border-blue-500/40 px-3"><T cls="text-xs font-semibold text-blue-200">Usluge i cijene</T></P>
             </V>
+            <T cls="text-[11px] text-slate-500">{(e.services || []).length ? `Radi ${(e.services || []).length} od ${services.length || (e.services || []).length} usluga` : 'Radi sve usluge po osnovnoj cijeni'}</T>
+            {offerId === e.id ? (
+              <V cls="gap-3 rounded-lg border border-white/[0.06] bg-white/[0.03] p-3">
+                <P onPress={() => setAllServices(!allServices)} cls="flex-row items-center gap-2" accessibilityRole="checkbox" accessibilityState={{ checked: allServices }}>
+                  <V cls={`h-5 w-5 items-center justify-center rounded border ${allServices ? 'border-blue-500 bg-blue-500' : 'border-white/30'}`}>{allServices ? <T cls="text-[11px] font-bold text-white">✓</T> : null}</V>
+                  <T cls="text-sm text-slate-200">Radi sve usluge po osnovnoj cijeni</T>
+                </P>
+                {!allServices ? (
+                  <V cls="gap-2">
+                    <T cls="text-[11px] text-slate-500">Označite šta radi. Cijenu i trajanje upišite samo ako su drugačiji od osnovnih.</T>
+                    {services.map((svc) => {
+                      const row = rows[svc.id] || { on: false, price: '', duration: '' };
+                      const set = (patch: Partial<OfferRow>) => setRows((r) => ({ ...r, [svc.id]: { ...row, ...patch } }));
+                      return (
+                        <V key={svc.id} cls="gap-1.5 border-t border-white/5 pt-2">
+                          <P onPress={() => set({ on: !row.on })} cls="flex-row items-center gap-2" accessibilityRole="checkbox" accessibilityState={{ checked: row.on }}>
+                            <V cls={`h-5 w-5 items-center justify-center rounded border ${row.on ? 'border-blue-500 bg-blue-500' : 'border-white/30'}`}>{row.on ? <T cls="text-[11px] font-bold text-white">✓</T> : null}</V>
+                            <T cls="flex-1 text-sm text-slate-200" numberOfLines={1}>{svc.name}</T>
+                          </P>
+                          {row.on ? (
+                            <V cls="flex flex-row gap-2 pl-7">
+                              {!svc.price_on_request ? <Input cls="flex-1 rounded-md bg-white/[0.05] px-2 py-1.5 text-sm text-white" keyboardType="decimal-pad" placeholder={`${svc.price ?? ''} KM`} value={row.price} onChangeText={(v) => set({ price: v })} accessibilityLabel={`Cijena za ${svc.name}`} /> : null}
+                              <Input cls="flex-1 rounded-md bg-white/[0.05] px-2 py-1.5 text-sm text-white" placeholder={svc.duration || '30 min'} value={row.duration} onChangeText={(v) => set({ duration: v })} accessibilityLabel={`Trajanje za ${svc.name}`} />
+                            </V>
+                          ) : null}
+                        </V>
+                      );
+                    })}
+                  </V>
+                ) : null}
+                <V cls="flex flex-row gap-2">
+                  <P onPress={saveOffers} disabled={saving} cls={`min-h-9 justify-center rounded-lg bg-blue-500 px-4 ${saving ? 'opacity-60' : ''}`}><T cls="text-xs font-semibold text-white">{saving ? 'Spremanje...' : 'Sačuvaj'}</T></P>
+                  <P onPress={() => setOfferId('')} cls="min-h-9 justify-center rounded-lg border border-white/10 px-4"><T cls="text-xs font-semibold text-slate-200">Odustani</T></P>
+                </V>
+              </V>
+            ) : null}
           </V>
         ))}
       </V>

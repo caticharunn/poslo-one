@@ -3,7 +3,40 @@
 
 export const MAX_EMPLOYEES = 20;
 
-export type PublicEmployee = { id: string; name: string; title: string | null };
+// Usluga koju uposlenik radi; price/duration null = osnovna cijena/trajanje usluge.
+export type EmployeeOffer = { service_id: string; price: number | null; duration: string | null };
+// services: lista usluga koje radi; null ili prazno = radi sve usluge po osnovnoj cijeni.
+export type PublicEmployee = { id: string; name: string; title: string | null; services?: EmployeeOffer[] | null };
+
+export function offerFor(employee: { services?: EmployeeOffer[] | null } | null | undefined, serviceId: string): { ok: boolean; price: number | null; duration: string | null } {
+  const list = employee?.services;
+  if (!list || !list.length) return { ok: true, price: null, duration: null };
+  const hit = list.find((o) => o.service_id === serviceId);
+  if (!hit) return { ok: false, price: null, duration: null };
+  const price = hit.price == null || !Number.isFinite(Number(hit.price)) ? null : Number(hit.price);
+  return { ok: true, price, duration: hit.duration ? String(hit.duration) : null };
+}
+
+// Ponude iz preglednika: samo usluge te firme, cijena 0–100000, trajanje do 20 znakova, bez duplikata.
+export function cleanOffers(raw: unknown, serviceIds: string[]): EmployeeOffer[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: EmployeeOffer[] = [];
+  for (const item of raw.slice(0, 500)) {
+    if (!item || typeof item !== 'object') return null;
+    const o = item as Record<string, unknown>;
+    const id = typeof o.service_id === 'string' ? o.service_id : '';
+    if (!serviceIds.includes(id) || out.some((x) => x.service_id === id)) return null;
+    let price: number | null = null;
+    if (o.price !== null && o.price !== undefined && o.price !== '') {
+      price = Number(String(o.price).replace(',', '.'));
+      if (!Number.isFinite(price) || price < 0 || price > 100000) return null;
+      price = Math.round(price * 100) / 100;
+    }
+    const duration = typeof o.duration === 'string' && o.duration.trim() ? o.duration.trim().slice(0, 20) : null;
+    out.push({ service_id: id, price, duration });
+  }
+  return out;
+}
 
 const clean = (value: unknown, max: number) =>
   typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';

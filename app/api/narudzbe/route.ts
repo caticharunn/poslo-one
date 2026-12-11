@@ -12,7 +12,7 @@ import { isDemoBlocked, DEMO_BLOCK_MESSAGE } from '../../../utils/demoAccount';
 import { sendNativeToUsers } from '../../../utils/fcm';
 import { isValidName, isValidPhone, normalizePhone, profileContact } from '../../../utils/customerContact';
 import { normalizeSchedule, slotAllowed } from '../../../utils/schedule';
-import { pickEmployeeId } from '../../../utils/employees';
+import { offerFor, pickEmployeeId } from '../../../utils/employees';
 import { bookingMinutes } from '../../../utils/duration';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -106,7 +106,7 @@ export async function POST(request: NextRequest) {
         }
         let serviceQuery = supabase
             .from('services')
-            .select('name, price, price_on_request, duration')
+            .select('id, name, price, price_on_request, duration')
             .eq('business_id', business.id);
         serviceQuery = typeof body.service_id === 'string' && body.service_id
             ? serviceQuery.eq('id', body.service_id)
@@ -136,12 +136,37 @@ export async function POST(request: NextRequest) {
         const partnerName = business.name;
         const autoConfirm = (business as { auto_confirm?: boolean | null }).auto_confirm !== false;
         const packageName = serviceResult.data.name;
-        const price = serviceResult.data.price_on_request
+        let price = serviceResult.data.price_on_request
             ? 'Na upit'
             : (stayPlan ? Number(serviceResult.data.price) * stayPlan.nights : Number(serviceResult.data.price)) + ' KM';
         const vehicle = body.vehicle || body.vozilo || body.car || '';
         // Trajanje iz usluge ("45 min", "1h 30min"...); kratke usluge zauzimaju 30 min (ranije greškom 2 sata).
-        const durationMinutes = stayPlan ? stayPlan.durationMinutes : bookingMinutes(serviceResult.data.duration);
+        let durationMinutes = stayPlan ? stayPlan.durationMinutes : bookingMinutes(serviceResult.data.duration);
+
+        // Uposlenik ("Kod koga?"): samo aktivni uposlenik ove firme; prazno = bilo ko. Kod smještaja se ne koristi.
+        let employeeId: string | null = null;
+        let employeeName = '';
+        if (!stayPlan && body.employee_id) {
+            const staff = await supabase.from('employees').select('id, name, active').eq('business_id', business.id);
+            if (staff.error) throw staff.error;
+            const picked = pickEmployeeId(body.employee_id, staff.data || []);
+            if (picked === false) {
+                return NextResponse.json({ success: false, error: 'Izabrani uposlenik nije dostupan. Izaberite drugog ili "Bilo ko".' }, { status: 400 });
+            }
+            employeeId = picked;
+            employeeName = String((staff.data || []).find((e) => e.id === picked)?.name || '');
+            // Usluge i cijene tog uposlenika: ako ih vlasnik ograničio, mora raditi ovu uslugu; njegova cijena/trajanje imaju prednost.
+            if (picked) {
+                const offers = await supabase.from('employee_services').select('service_id, price, duration').eq('employee_id', picked);
+                if (offers.error) throw offers.error;
+                const offer = offerFor({ services: (offers.data || []).map((o) => ({ service_id: String(o.service_id), price: o.price == null ? null : Number(o.price), duration: o.duration })) }, String(serviceResult.data.id));
+                if (!offer.ok) {
+                    return NextResponse.json({ success: false, error: employeeName + ' ne radi ovu uslugu. Izaberite drugu osobu ili "Bilo ko".' }, { status: 400 });
+                }
+                if (offer.price !== null && !serviceResult.data.price_on_request) price = offer.price + ' KM';
+                if (offer.duration) durationMinutes = bookingMinutes(offer.duration, durationMinutes);
+            }
+        }
 
         // Kontakt se uzima ISKLJUČIVO iz profila prijavljenog korisnika (user_id iz tokena), ne iz onoga što pošalje preglednik.
         // Prijelaz: stara otvorena stranica još šalje ime/telefon; ako ih profil nema, prvo se spreme u profil pa koriste.
@@ -197,18 +222,6 @@ export async function POST(request: NextRequest) {
         const displayDate = formatToBalkanDate(datePart) || datePart;
         const checkOutDisplay = stayPlan ? formatToBalkanDate(String(body.stay.check_out)) : '';
         const stayText = stayPlan ? (displayDate + ' (prijava od ' + time + ') - ' + checkOutDisplay + ' (odjava do ' + CHECK_OUT_TIME + '), noćenja: ' + stayPlan.nights) : '';
-        // Uposlenik ("Kod koga?"): samo aktivni uposlenik ove firme; prazno = bilo ko. Kod smještaja se ne koristi.
-        let employeeId: string | null = null;
-        let employeeName = '';
-        if (!stayPlan && body.employee_id) {
-            const staff = await supabase.from('employees').select('id, name, active').eq('business_id', business.id);
-            const picked = pickEmployeeId(body.employee_id, staff.data || []);
-            if (picked === false) {
-                return NextResponse.json({ success: false, error: 'Izabrani uposlenik nije dostupan. Izaberite drugog ili "Bilo ko".' }, { status: 400 });
-            }
-            employeeId = picked;
-            employeeName = String((staff.data || []).find((e) => e.id === picked)?.name || '');
-        }
         const vehicleSuffix = vehicle ? (' - Vozilo: ' + vehicle) : '';
         const vehicleInfo = (vehicle ? (' | Vozilo: ' + h(vehicle)) : '') + (employeeName ? (' | Kod: ' + h(employeeName)) : '');
 
