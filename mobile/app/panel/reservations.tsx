@@ -1,3 +1,4 @@
+import OwnerQuickEntry from '../../src/panel/OwnerQuickEntry';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, FlatList, Linking, RefreshControl, ScrollView, useWindowDimensions } from 'react-native';
 import { usePref } from '../../src/panel/prefs';
@@ -249,6 +250,7 @@ export default function Reservations() {
         <T display cls="text-3xl font-bold tracking-tight text-white">{stay ? 'Boravci' : 'Rezervacije i kalendar'}</T>
         <T cls="mt-1 text-sm text-slate-400">{stay ? 'Sve rezervacije smještaja i njihov status. Zauzete noći vidite u "Kalendar zauzetosti".' : 'Automatski pregled svih prijava klijenata, termina i statusa.'}</T>
       </V>
+      <OwnerQuickEntry onDone={() => { void fetchReservations(true); }} />
 
       <V cls="flex flex-row items-center justify-between gap-3">
         <V cls="flex flex-row rounded-full border border-white/10 bg-gray-900 p-1">

@@ -1,5 +1,6 @@
 'use client';
 
+import OwnerQuickEntry from './_components/OwnerQuickEntry';
 import { Fragment, useState, useEffect, useMemo, type ReactNode } from 'react';
 import { businessLogo } from '../../utils/partnerLogos';
 import { setPref } from './_lib/prefs';
@@ -484,6 +485,7 @@ function TerminiHome() {
               {loading ? '' : business.name}
               {business.city && ` · ${business.city}`}
             </p>
+            <div className="mt-4"><OwnerQuickEntry /></div>
 
             <div className="mt-6 flex flex-wrap items-end gap-x-8 gap-y-4">
               <div>

@@ -16,6 +16,8 @@ type Offer = { service_id: string; price: number | null; duration: string | null
 type Employee = { id: string; name: string; title: string | null; active: boolean; sort: number; services?: Offer[]; email?: string | null; has_login?: boolean; can_edit_services?: boolean };
 type Service = { id: string; name: string; price: number | null; duration: string | null; price_on_request?: boolean | null; employee_id?: string | null };
 type OfferRow = { on: boolean; price: string; duration: string };
+const allRows = (list: { id: string }[], r: Record<string, { on: boolean; price: string; duration: string }>) => list.every((x) => r[x.id]?.on && !r[x.id].price.trim() && !r[x.id].duration.trim());
+
 type Draft = { id: string; name: string; title: string };
 const EMPTY: Draft = { id: '', name: '', title: '' };
 const panel = 'min-w-0 rounded-[var(--po-radius)] border border-white/[0.07] bg-gray-900/70 p-[var(--po-pad)] backdrop-blur';
@@ -39,7 +41,6 @@ export default function EmployeesPage() {
   const [message, setMessage] = useState('');
   const [services, setServices] = useState<Service[]>([]);
   const [offerFor, setOfferFor] = useState<string>('');
-  const [allServices, setAllServices] = useState(true);
   const [rows, setRows] = useState<Record<string, OfferRow>>({});
   const [inviteFor, setInviteFor] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
@@ -71,7 +72,6 @@ export default function EmployeesPage() {
   // Usluge i cijene jednog uposlenika: "Radi sve usluge" ili označene usluge s njegovom cijenom/trajanjem.
   const openOffers = (e: Employee) => {
     const list = e.services || [];
-    setAllServices(list.length === 0);
     const next: Record<string, OfferRow> = {};
     for (const svc of services) {
       const o = list.find((x) => x.service_id === svc.id);
@@ -100,7 +100,7 @@ export default function EmployeesPage() {
 
   const saveOffers = async () => {
     const items = services.filter((svc) => rows[svc.id]?.on).map((svc) => ({ service_id: svc.id, price: rows[svc.id].price.trim() || null, duration: rows[svc.id].duration.trim() || null }));
-    const ok = await call('PUT', allServices ? { employee_id: offerFor, all: true } : { employee_id: offerFor, items }, 'Usluge i cijene su sačuvane.');
+    const ok = await call('PUT', allRows(services, rows) ? { employee_id: offerFor, all: true } : { employee_id: offerFor, items }, 'Usluge i cijene su sačuvane.');
     if (ok) setOfferFor('');
   };
 
@@ -165,7 +165,7 @@ export default function EmployeesPage() {
       </div>
 
       <p className="rounded-lg border border-blue-500/25 bg-blue-500/10 p-3 text-xs leading-relaxed text-blue-100">
-        Uposlenik s pristupom se prijavljuje u aplikaciju ili na poslo.one/uposlenik i vidi samo svoje termine, zaradu i usluge. Termini se za sada ne preklapaju: u jednom terminu radi jedna osoba.
+        Radite i vi? Dodajte i sebe kao uposlenika, pa imate svoje cijene i raspored. Uposlenik s pristupom se prijavljuje u aplikaciju ili na poslo.one/uposlenik i vidi samo svoje termine, promet i usluge. Termini se za sada ne preklapaju: u jednom terminu radi jedna osoba.
       </p>
 
       {error && <p role="alert" className="rounded-lg border border-red-800 bg-red-950/50 p-3 text-sm text-red-200">{error}</p>}
@@ -237,13 +237,9 @@ export default function EmployeesPage() {
                 <p className="basis-full text-[11px] text-slate-500">{(e.services || []).length ? `Radi ${(e.services || []).length} od ${services.length || (e.services || []).length} usluga` : 'Radi sve usluge po osnovnoj cijeni'}</p>
                 {offerFor === e.id && (
                   <div className="basis-full space-y-3 rounded-lg border border-white/[0.06] bg-white/[0.03] p-3">
-                    <label className="flex items-center gap-2 text-sm text-slate-200">
-                      <input type="checkbox" checked={allServices} onChange={(ev) => setAllServices(ev.target.checked)} className="h-4 w-4 accent-blue-500" />
-                      Radi sve usluge po osnovnoj cijeni
-                    </label>
-                    {!allServices && (
+                    {true && (
                       <div className="space-y-2">
-                        <p className="text-[11px] text-slate-500">Označite šta radi. Cijenu i trajanje upišite samo ako su drugačiji od osnovnih.</p>
+                        <p className="text-[11px] text-slate-500">Označite šta radi i upišite njegovu cijenu i trajanje. Prazno polje znači osnovna cijena i trajanje.</p>
                         {services.map((svc) => {
                           const row = rows[svc.id] || { on: false, price: '', duration: '' };
                           const set = (patch: Partial<OfferRow>) => setRows((r) => ({ ...r, [svc.id]: { ...row, ...patch } }));
