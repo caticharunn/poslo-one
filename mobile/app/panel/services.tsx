@@ -100,7 +100,7 @@ export default function ServicesPage() {
   } }]);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <V cls="gap-3">
         <V>
           <T display cls="text-3xl font-bold tracking-tight text-white">Usluge i cijene</T>

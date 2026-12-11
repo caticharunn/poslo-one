@@ -154,6 +154,8 @@ export default function Customers() {
       initialNumToRender={12}
       windowSize={7}
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      keyboardDismissMode="interactive"
       contentContainerStyle={{ padding: 12, paddingBottom: 48 }}
       ListHeaderComponent={
         <V cls="mb-5 gap-5">
@@ -218,7 +220,7 @@ export default function Customers() {
                 </V>
                 <P onPress={() => setSelectedKey('')} accessibilityLabel="Zatvori" cls="rounded-lg p-2"><Icon name="close" size={20} color="#9ca3af" /></P>
               </V>
-              <ScrollView contentContainerStyle={{ padding: 20, gap: 24, paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
+              <ScrollView contentContainerStyle={{ padding: 20, gap: 24, paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
                 <V cls="flex flex-row gap-2">
                   {selected.phone ? <P onPress={() => Linking.openURL(`tel:${selected.phone.replace(/\s/g, '')}`)} cls="min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-lg border border-white/10"><Icon name="phone" size={16} color={A.b400} /><T cls="text-sm font-medium text-slate-200">Nazovi</T></P> : null}
                   {waNumber(selected.phone) ? <P onPress={() => Linking.openURL(`https://wa.me/${waNumber(selected.phone)}`)} cls="min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-lg border border-white/10"><Icon name="message" size={16} color="#34d399" /><T cls="text-sm font-medium text-slate-200">WhatsApp</T></P> : null}

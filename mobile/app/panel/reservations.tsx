@@ -240,6 +240,8 @@ export default function Reservations() {
       ItemSeparatorComponent={() => <V cls="h-3" />}
       contentContainerStyle={{ padding: 12, paddingBottom: 48 }}
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      keyboardDismissMode="interactive"
       refreshControl={<RefreshControl refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void fetchReservations(true); }} />}
       ListHeaderComponent={
         <V cls="gap-6 pb-3">

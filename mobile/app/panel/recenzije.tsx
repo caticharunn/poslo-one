@@ -66,7 +66,7 @@ export default function ReviewsPage() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">Recenzije</T>
         <T cls="mt-1 text-sm text-slate-400">

@@ -89,7 +89,7 @@ export default function QrPosterPage() {
 
   const fg = dark ? '#f4f5f8' : '#0b0f1a';
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">QR poster</T>
         <T cls="mt-1 text-sm text-slate-400">Odštampajte i zalijepite na vrata, pult ili ogledalo. Klijent skenira kamerom i odmah zakaže.</T>
