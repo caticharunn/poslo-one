@@ -1,0 +1,74 @@
+name: Aplikacija za Google Play (Android)
+
+# Ručno pokretanje: Expo napravi Android paket (.aab) potpisan ISTIM ključem kao dosadašnja Android aplikacija (one.poslo.app),
+# pa ga vlasnik preuzme s expo.dev i ubaci u Google Play (zatvoreno testiranje). Ključ se otključa tajnom ANDROID_SIGNING_PASSPHRASE
+# i nikad ne ide u repozitorij ni u paket projekta.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Paketi
+        run: |
+          set -o pipefail
+          run() { "$@" 2>&1 | tee -a ../expo.log; }
+          run npm install --no-audit --no-fund expo@latest
+          run npx expo install react react-native react-dom react-native-web expo-router expo-status-bar expo-constants expo-linking \
+            expo-splash-screen expo-updates expo-font @expo/vector-icons react-native-safe-area-context react-native-screens \
+            @react-native-async-storage/async-storage react-native-url-polyfill @supabase/supabase-js \
+            react-native-svg expo-linear-gradient expo-location expo-image-picker expo-image-manipulator expo-web-browser expo-video expo-clipboard expo-print expo-sharing expo-notifications expo-image expo-apple-authentication expo-crypto expo-system-ui @react-native-google-signin/google-signin qrcode-generator @expo-google-fonts/manrope @expo-google-fonts/bricolage-grotesque
+          run npx expo install typescript @types/react -- --save-dev
+          echo "SDK=$(node -p "require('expo/package.json').version.split('.')[0]")" >> "$GITHUB_ENV"
+
+      - name: Ključ za potpis (isti kao dosad)
+        env:
+          PASSPHRASE: ${{ secrets.ANDROID_SIGNING_PASSPHRASE }}
+        run: |
+          if [ -z "$PASSPHRASE" ]; then echo "::error::Nedostaje tajna ANDROID_SIGNING_PASSPHRASE"; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/sig"
+          printf '%s' "$PASSPHRASE" > "$RUNNER_TEMP/sig/pass"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in ../android/signing/android-signing.enc -pass file:"$RUNNER_TEMP/sig/pass" | tar xz -C "$RUNNER_TEMP/sig"
+          echo "::add-mask::$(cat "$RUNNER_TEMP/sig/pw.txt")"
+          cp "$RUNNER_TEMP/sig/poslo-upload.jks" upload.jks
+          PW="$(cat "$RUNNER_TEMP/sig/pw.txt")" node -e "require('fs').writeFileSync('credentials.json', JSON.stringify({android:{keystore:{keystorePath:'upload.jks',keystorePassword:process.env.PW,keyAlias:'poslo-upload',keyPassword:process.env.PW}}}))"
+          rm -rf "$RUNNER_TEMP/sig"
+          # Ključ i lozinka se ne pakuju s projektom (EAS ih čita lokalno i šalje odvojeno, šifrovano).
+          printf 'node_modules/\n.expo/\ndist/\ncredentials.json\nupload.jks\n' > .easignore
+
+      - name: Gradnja na Expo serverima
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_NO_VCS: '1'
+        run: |
+          set -o pipefail
+          # Isti runtime kao iPhone (OTA ažuriranja idu na obje). versionCode kreće iznad svih dosadašnjih Android verzija.
+          # google-services.json (Firebase, za obavijesti) se koristi ako postoji.
+          node -e "
+            const fs=require('fs');
+            const a=require('./app.json'); a.expo.runtimeVersion={policy:'appVersion'}; a.expo.android.versionCode=3000;
+            if (fs.existsSync('google-services.json')) a.expo.android.googleServicesFile='./google-services.json';
+            fs.writeFileSync('app.json', JSON.stringify(a,null,2));
+            const e=require('./eas.json'); e.build.production.android={credentialsSource:'local',buildType:'app-bundle'};
+            fs.writeFileSync('eas.json', JSON.stringify(e,null,2));
+          "
+          [ -f google-services.json ] && echo "Firebase: da" || echo "::warning::Nema google-services.json: obavijesti na Androidu neće raditi dok se ne doda."
+          npx eas-cli@latest build --platform android --profile production --non-interactive --no-wait --json 2>&1 | tee ../build.log
+
+      - name: Obriši ključ
+        if: always()
+        run: rm -f upload.jks credentials.json
