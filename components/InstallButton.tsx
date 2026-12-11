@@ -1,6 +1,7 @@
 "use client";
 import { useLang } from "./site/LangProvider";
 import Icon from "./Icon";
+import { APP_STORE_URL } from "./home/StoreButtons";
 
 import { useState, useEffect } from "react";
 
@@ -10,10 +11,10 @@ type InstallPromptEvent = Event & {
 };
 
 // Dugme "Instaliraj aplikaciju". Chrome/Android/desktop: pravi install dijalog.
-// iPhone: uputa (Safari nema install dijalog). Sakriveno kad je aplikacija već otvorena kao instalirana.
+// iPhone: vodi pravo na App Store (aplikacija je objavljena 11.12.2026). Sakriveno kad je aplikacija već otvorena kao instalirana.
 const TEXT = {
-  bs: { install: "Instaliraj aplikaciju", iphone: "Instalacija na iPhone", app: "Instalacija aplikacije", ok: "Razumijem" },
-  en: { install: "Install the app", iphone: "Install on iPhone", app: "Install the app", ok: "Got it" },
+  bs: { install: "Instaliraj aplikaciju", store: "Preuzmi na App Storeu", iphone: "Instalacija na iPhone", app: "Instalacija aplikacije", ok: "Razumijem" },
+  en: { install: "Install the app", store: "Download on the App Store", iphone: "Install on iPhone", app: "Install the app", ok: "Got it" },
 };
 
 // U dashboardu je uvijek bosanski (alwaysBs).
@@ -56,6 +57,10 @@ export default function InstallButton({ mobileOnly = true, alwaysBs = false, hin
   if (installed) return null;
 
   const handleClick = async () => {
+    if (isIOS) {
+      window.location.href = APP_STORE_URL;
+      return;
+    }
     if (!isIOS && deferredPrompt) {
       await deferredPrompt.prompt();
       const { outcome } = await deferredPrompt.userChoice;
@@ -74,7 +79,7 @@ export default function InstallButton({ mobileOnly = true, alwaysBs = false, hin
           onClick={handleClick}
           className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-blue-500/30 bg-transparent px-4 text-sm font-semibold text-blue-300 transition-all hover:bg-blue-500/10 active:scale-95"
         >
-          <Icon name="download" className="h-4 w-4" /> {t.install}
+          <Icon name="download" className="h-4 w-4" /> {isIOS ? t.store : t.install}
         </button>
       </div>
 
