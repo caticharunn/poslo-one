@@ -477,14 +477,14 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
 
   // Izabrani uposlenik može imati svoju cijenu i trajanje za ovu uslugu (vlasnik ih postavlja u panelu).
   const chosenEmployee = employees.find((e) => e.id === employeeId);
-  const employeeOffer = selectedPackage && chosenEmployee ? offerFor(chosenEmployee, selectedPackage.serviceId) : null;
+  const employeeOffer = selectedPackage && chosenEmployee ? offerFor(chosenEmployee, selectedPackage.serviceId || selectedPackage.id) : null;
   const shownPrice = selectedPackage ? (employeeOffer?.price != null && selectedPackage.price !== 'Na upit' ? `${employeeOffer.price.toLocaleString('bs-BA')} KM` : selectedPackage.price) : '';
   const shownDuration = selectedPackage ? employeeOffer?.duration || selectedPackage.duration : '';
   const activeDurationMinutes = selectedPackage ? (employeeOffer?.duration ? bookingMinutes(employeeOffer.duration, selectedPackage.durationMinutes) : selectedPackage.durationMinutes) : 30;
   useEffect(() => {
-    if (selectedPackage && chosenEmployee && !offerFor(chosenEmployee, selectedPackage.serviceId).ok) setEmployeeId('');
+    if (selectedPackage && chosenEmployee && !offerFor(chosenEmployee, selectedPackage.serviceId || selectedPackage.id).ok) setEmployeeId('');
   }, [selectedPackage, chosenEmployee]);
-  const pickableEmployees = selectedPackage ? employees.filter((e) => offerFor(e, selectedPackage.serviceId).ok) : employees;
+  const pickableEmployees = selectedPackage ? employees.filter((e) => offerFor(e, selectedPackage.serviceId || selectedPackage.id).ok) : employees;
 
   // Dok podaci iz baze ne stignu, prikazi skeleton umjesto stare/ugradjene verzije
   if (!dataLoaded) {
@@ -768,7 +768,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
                 <p className="text-sm font-bold text-white">{t.whoTitle}</p>
                 <div role="radiogroup" aria-label={t.whoTitle} className="flex gap-2 overflow-x-auto pb-1">
                   {[{ id: '', name: t.anyone, title: null as string | null, services: null }, ...pickableEmployees].map((e) => {
-                    const o = e.id && selectedPackage ? offerFor(e, selectedPackage.serviceId) : null;
+                    const o = e.id && selectedPackage ? offerFor(e, selectedPackage.serviceId || selectedPackage.id) : null;
                     const priceLabel = e.id && selectedPackage && selectedPackage.price !== 'Na upit' ? (o?.price != null ? `${o.price.toLocaleString('bs-BA')} KM` : selectedPackage.price) : '';
                     const on = employeeId === e.id;
                     return (
