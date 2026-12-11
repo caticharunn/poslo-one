@@ -84,7 +84,7 @@ export default function Inquiries() {
 
   if (business.jobs_enabled) {
     return (
-      <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" refreshControl={refreshControl}>
+      <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" refreshControl={refreshControl}>
         {loading ? <V cls={PANEL}><T cls="text-sm text-gray-400">Učitavanje poslova…</T></V> : (
           <JobsBoard items={items} setItems={(fn) => setItems((cur) => fn(cur))} api={api} highlight={highlight} hasReviewLink={Boolean(business.google_review_url)} />
         )}

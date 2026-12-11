@@ -109,7 +109,7 @@ function Shell() {
   if (status === 'unauthenticated') {
     return (
       <View style={{ flex: 1, backgroundColor: col('#050a18'), paddingTop: insets.top }}>
-        <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 32 }} keyboardShouldPersistTaps="handled"><AuthForm onDone={refresh} /></ScrollView>
+        <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 32 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive"><AuthForm onDone={refresh} /></ScrollView>
       </View>
     );
   }
@@ -191,7 +191,7 @@ function Shell() {
               <T display cls="mt-2.5 text-lg font-bold text-white" numberOfLines={1}>{business.name || 'Moj Biznis'}</T>
               <T cls="text-xs text-slate-500" numberOfLines={1}>{business.city || 'Panel'} · Paket <T cls="font-semibold text-blue-400">{business.plan === 'starter' ? 'Starter' : 'Pro'}</T></T>
             </V>
-            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 8 }} keyboardShouldPersistTaps="handled">
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 8 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
               <V cls="mx-3 mb-1 flex h-10 flex-row items-center gap-2 rounded-xl bg-white/[0.04] px-3">
                 <Icon name="search" size={16} color="#64748b" />
                 <Input value={query} onChangeText={setQuery} placeholder="Pretraži meni" cls="flex-1 text-[13px] text-white" />
