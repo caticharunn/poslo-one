@@ -83,13 +83,7 @@ export async function PATCH(request: NextRequest) {
       .maybeSingle();
     if (error) throw error;
     if (!data) return NextResponse.json({ error: 'Usluga nije pronađena.' }, { status: 404 });
-    // Slike obrisane usluge se uklanjaju iz storagea (greška ovdje ne vraća uslugu).
-    const photos = (await listServicePhotos(result.context.admin, result.context.businessId))[data.id] || [];
-    if (photos.length) {
-      await result.context.admin.storage.from(MEDIA_BUCKET)
-        .remove(photos.map((p) => `${servicesFolder(result.context.businessId)}/${p.name}`))
-        .catch(() => null);
-    }
+    // Uređivanje ne dira slike usluge (brišu se samo kad se obriše usluga, u DELETE ispod).
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Usluga nije ažurirana:', error);
