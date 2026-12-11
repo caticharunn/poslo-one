@@ -4,7 +4,7 @@ import { cleanEmployeeName, cleanEmployeeTitle, cleanOffers, MAX_EMPLOYEES, type
 
 // Uposlenici firme (faza 1): vlasnik ih dodaje, uređuje, sakriva i briše.
 // Klijent na stranici firme bira "Kod koga?". Zaštita termina u bazi ostaje ista (cijela firma).
-const COLUMNS = 'id, name, title, active, sort, created_at';
+const COLUMNS = 'id, name, title, active, sort, created_at, email, user_id';
 
 export async function GET(request: NextRequest) {
   const result = await getOwnerContext(request);
@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
     : { data: [], error: null };
   const rows = (offers.error ? [] : offers.data || []) as { employee_id: string; service_id: string; price: number | null; duration: string | null }[];
   return NextResponse.json({
-    employees: list.map((e) => ({ ...e, services: rows.filter((o) => o.employee_id === e.id).map(({ service_id, price, duration }) => ({ service_id, price: price == null ? null : Number(price), duration })) })),
+    employees: list.map(({ user_id, ...e }) => ({ ...e, has_login: !!user_id, services: rows.filter((o) => o.employee_id === e.id).map(({ service_id, price, duration }) => ({ service_id, price: price == null ? null : Number(price), duration })) })),
     max: MAX_EMPLOYEES,
   });
 }

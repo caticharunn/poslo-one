@@ -7,7 +7,7 @@ import { employeeColor, employeeInitials } from '../../src/shared/employees';
 
 // Uposlenici: prepisano iz app/dashboard/uposlenici/page.tsx.
 type Offer = { service_id: string; price: number | null; duration: string | null };
-type Employee = { id: string; name: string; title: string | null; active: boolean; sort: number; services?: Offer[] };
+type Employee = { id: string; name: string; title: string | null; active: boolean; sort: number; services?: Offer[]; email?: string | null; has_login?: boolean };
 type Service = { id: string; name: string; price: number | null; duration: string | null; price_on_request?: boolean | null };
 type OfferRow = { on: boolean; price: string; duration: string };
 type Draft = { id: string; name: string; title: string };
@@ -28,6 +28,8 @@ export default function EmployeesPage() {
   const [offerId, setOfferId] = useState('');
   const [allServices, setAllServices] = useState(true);
   const [rows, setRows] = useState<Record<string, OfferRow>>({});
+  const [inviteFor, setInviteFor] = useState('');
+  const [inviteEmail, setInviteEmail] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -64,6 +66,22 @@ export default function EmployeesPage() {
     }
     setRows(next); setError(''); setMessage(''); setOfferId(e.id);
   };
+  const access = async (method: 'POST' | 'DELETE', body: Record<string, unknown>) => {
+    setError(''); setMessage(''); setSaving(true);
+    try {
+      const response = await dashFetch('/api/dashboard/employees/invite', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Izmjenu nije moguće sačuvati.');
+      setMessage(method === 'DELETE' ? 'Pristup je ukinut.' : result.invited ? 'Pozivnica je poslana na e-mail. Uposlenik postavi lozinku i odmah vidi svoj raspored.' : 'Nalog je povezan. Uposlenik se prijavi kao i inače i vidi svoj raspored.');
+      setInviteFor('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Izmjenu nije moguće sačuvati.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const saveOffers = async () => {
     const items = services.filter((svc) => rows[svc.id]?.on).map((svc) => ({ service_id: svc.id, price: rows[svc.id].price.trim() || null, duration: rows[svc.id].duration.trim() || null }));
     const ok = await call('PUT', allServices ? { employee_id: offerId, all: true } : { employee_id: offerId, items }, 'Usluge i cijene su sačuvane.');
@@ -123,7 +141,7 @@ export default function EmployeesPage() {
       </V>
 
       <V cls="rounded-lg border border-blue-500/25 bg-blue-500/10 p-3">
-        <T cls="text-xs leading-relaxed text-blue-100">Za sada se termini i dalje ne preklapaju: u jednom terminu radi jedna osoba. Uskoro i istovremeni termini po uposleniku te prijava uposlenika sa svojim rasporedom.</T>
+        <T cls="text-xs leading-relaxed text-blue-100">Uposlenik s pristupom se prijavljuje u aplikaciju (Profil, pa Moj raspored) i vidi samo svoje termine, zaradu i usluge. Termini se za sada ne preklapaju: u jednom terminu radi jedna osoba.</T>
       </V>
       {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-3"><T cls="text-sm text-red-200">{error}</T></V> : null}
       {message ? <V cls="rounded-lg border border-emerald-800 bg-emerald-950/40 p-3"><T cls="text-sm text-emerald-200">{message}</T></V> : null}
@@ -161,6 +179,22 @@ export default function EmployeesPage() {
               <P onPress={() => remove(e)} disabled={saving} cls="min-h-9 justify-center rounded-lg border border-red-500/30 px-3"><T cls="text-xs font-semibold text-red-300">Obriši</T></P>
               <P onPress={() => (offerId === e.id ? setOfferId('') : openOffers(e))} cls="min-h-9 justify-center rounded-lg border border-blue-500/40 px-3"><T cls="text-xs font-semibold text-blue-200">Usluge i cijene</T></P>
             </V>
+            {e.has_login ? (
+              <V cls="flex-row flex-wrap items-center gap-2">
+                <V cls="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1"><T cls="text-[11px] font-semibold text-emerald-200">Ima pristup: {e.email}</T></V>
+                <P onPress={() => Alert.alert(`Ukinuti pristup za ${e.name}?`, 'Više neće vidjeti svoj raspored.', [{ text: 'Ne', style: 'cancel' }, { text: 'Ukini', style: 'destructive', onPress: () => { void access('DELETE', { id: e.id }); } }])}><T cls="text-[11px] font-semibold text-red-300">Ukini pristup</T></P>
+              </V>
+            ) : inviteFor === e.id ? (
+              <V cls="gap-2">
+                <Input cls="rounded-md bg-white/[0.05] px-3 py-2 text-sm text-white" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} placeholder="e-mail uposlenika" value={inviteEmail} onChangeText={setInviteEmail} accessibilityLabel={`E-mail za ${e.name}`} />
+                <V cls="flex-row gap-2">
+                  <P onPress={() => access('POST', { id: e.id, email: inviteEmail })} disabled={saving} cls={`min-h-9 justify-center rounded-lg bg-blue-500 px-3 ${saving ? 'opacity-60' : ''}`}><T cls="text-xs font-semibold text-white">Pošalji pozivnicu</T></P>
+                  <P onPress={() => setInviteFor('')} cls="min-h-9 justify-center rounded-lg border border-white/10 px-3"><T cls="text-xs font-semibold text-slate-200">Odustani</T></P>
+                </V>
+              </V>
+            ) : (
+              <P onPress={() => { setInviteFor(e.id); setInviteEmail(e.email || ''); }} cls="self-start rounded-full border border-blue-500/40 px-2.5 py-1"><T cls="text-[11px] font-semibold text-blue-200">Daj pristup (pozivnica na e-mail)</T></P>
+            )}
             <T cls="text-[11px] text-slate-500">{(e.services || []).length ? `Radi ${(e.services || []).length} od ${services.length || (e.services || []).length} usluga` : 'Radi sve usluge po osnovnoj cijeni'}</T>
             {offerId === e.id ? (
               <V cls="gap-3 rounded-lg border border-white/[0.06] bg-white/[0.03] p-3">

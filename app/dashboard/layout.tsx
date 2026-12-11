@@ -324,8 +324,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (accessStatus === "no-business") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-950 px-4 text-center text-sm text-slate-300">
-        Ovaj račun nije povezan s poslovnim dashboardom.
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-950 px-4 text-center text-sm text-slate-300">
+        <p>Ovaj račun nije povezan s poslovnim dashboardom.</p>
+        <a href="/uposlenik" className="rounded-xl border border-blue-500/40 px-4 py-2.5 text-sm font-semibold text-blue-200 hover:bg-blue-500/10">Uposlenik ste? Otvorite Moj raspored</a>
       </div>
     );
   }

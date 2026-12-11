@@ -13,7 +13,7 @@ const supabase = createClient(
 );
 
 type Offer = { service_id: string; price: number | null; duration: string | null };
-type Employee = { id: string; name: string; title: string | null; active: boolean; sort: number; services?: Offer[] };
+type Employee = { id: string; name: string; title: string | null; active: boolean; sort: number; services?: Offer[]; email?: string | null; has_login?: boolean };
 type Service = { id: string; name: string; price: number | null; duration: string | null; price_on_request?: boolean | null };
 type OfferRow = { on: boolean; price: string; duration: string };
 type Draft = { id: string; name: string; title: string };
@@ -41,6 +41,8 @@ export default function EmployeesPage() {
   const [offerFor, setOfferFor] = useState<string>('');
   const [allServices, setAllServices] = useState(true);
   const [rows, setRows] = useState<Record<string, OfferRow>>({});
+  const [inviteFor, setInviteFor] = useState('');
+  const [inviteEmail, setInviteEmail] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -79,6 +81,23 @@ export default function EmployeesPage() {
     setError(''); setMessage('');
     setOfferFor(e.id);
   };
+  // Pristup uposlenika: pozivnica na e-mail (ili povezivanje postojećeg naloga) i ukidanje pristupa.
+  const access = async (method: 'POST' | 'DELETE', body: Record<string, unknown>) => {
+    setError(''); setMessage(''); setSaving(true);
+    try {
+      const response = await fetch('/api/dashboard/employees/invite', { method, headers: await authHeaders(), body: JSON.stringify(body) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Izmjenu nije moguće sačuvati.');
+      setMessage(method === 'DELETE' ? 'Pristup je ukinut.' : result.invited ? 'Pozivnica je poslana na e-mail. Uposlenik postavi lozinku i odmah vidi svoj raspored.' : 'Nalog je povezan. Uposlenik se prijavi kao i inače i vidi svoj raspored.');
+      setInviteFor('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Izmjenu nije moguće sačuvati.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const saveOffers = async () => {
     const items = services.filter((svc) => rows[svc.id]?.on).map((svc) => ({ service_id: svc.id, price: rows[svc.id].price.trim() || null, duration: rows[svc.id].duration.trim() || null }));
     const ok = await call('PUT', allServices ? { employee_id: offerFor, all: true } : { employee_id: offerFor, items }, 'Usluge i cijene su sačuvane.');
@@ -146,7 +165,7 @@ export default function EmployeesPage() {
       </div>
 
       <p className="rounded-lg border border-blue-500/25 bg-blue-500/10 p-3 text-xs leading-relaxed text-blue-100">
-        Za sada se termini i dalje ne preklapaju: u jednom terminu radi jedna osoba. Uskoro i istovremeni termini po uposleniku te prijava uposlenika sa svojim rasporedom.
+        Uposlenik s pristupom se prijavljuje u aplikaciju ili na poslo.one/uposlenik i vidi samo svoje termine, zaradu i usluge. Termini se za sada ne preklapaju: u jednom terminu radi jedna osoba.
       </p>
 
       {error && <p role="alert" className="rounded-lg border border-red-800 bg-red-950/50 p-3 text-sm text-red-200">{error}</p>}
@@ -194,6 +213,22 @@ export default function EmployeesPage() {
                   <button type="button" onClick={() => (offerFor === e.id ? setOfferFor('') : openOffers(e))} className="min-h-9 rounded-lg border border-blue-500/40 px-3 text-xs font-semibold text-blue-200">Usluge i cijene</button>
                   <button type="button" disabled={saving} onClick={() => call('PATCH', { id: e.id, active: !e.active }, e.active ? 'Uposlenik je skriven.' : 'Uposlenik je ponovo vidljiv.')} className="min-h-9 rounded-lg border border-white/10 px-3 text-xs font-semibold text-slate-200">{e.active ? 'Sakrij' : 'Prikaži'}</button>
                   <button type="button" disabled={saving} onClick={() => remove(e)} className="min-h-9 rounded-lg border border-red-500/30 px-3 text-xs font-semibold text-red-300">Obriši</button>
+                </div>
+                <div className="basis-full flex flex-wrap items-center gap-2 text-[11px]">
+                  {e.has_login ? (
+                    <>
+                      <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-semibold text-emerald-200">Ima pristup: {e.email}</span>
+                      <button type="button" disabled={saving} onClick={() => { if (window.confirm(`Ukinuti pristup za ${e.name}? Više neće vidjeti svoj raspored.`)) void access('DELETE', { id: e.id }); }} className="font-semibold text-red-300 hover:underline">Ukini pristup</button>
+                    </>
+                  ) : inviteFor === e.id ? (
+                    <form className="flex flex-wrap items-center gap-2" onSubmit={(ev) => { ev.preventDefault(); void access('POST', { id: e.id, email: inviteEmail }); }}>
+                      <input type="email" required autoFocus value={inviteEmail} onChange={(ev) => setInviteEmail(ev.target.value)} placeholder="e-mail uposlenika" aria-label={`E-mail za ${e.name}`} className="min-w-48 rounded-md border border-transparent bg-white/[0.05] px-2 py-1.5 text-sm text-white outline-none focus:border-blue-500" />
+                      <button type="submit" disabled={saving} className="rounded-md bg-blue-500 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">Pošalji pozivnicu</button>
+                      <button type="button" onClick={() => setInviteFor('')} className="text-xs text-slate-400">Odustani</button>
+                    </form>
+                  ) : (
+                    <button type="button" onClick={() => { setInviteFor(e.id); setInviteEmail(e.email || ''); }} className="rounded-full border border-blue-500/40 px-2.5 py-1 font-semibold text-blue-200">Daj pristup (pozivnica na e-mail)</button>
+                  )}
                 </div>
                 <p className="basis-full text-[11px] text-slate-500">{(e.services || []).length ? `Radi ${(e.services || []).length} od ${services.length || (e.services || []).length} usluga` : 'Radi sve usluge po osnovnoj cijeni'}</p>
                 {offerFor === e.id && (
