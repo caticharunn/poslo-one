@@ -20,6 +20,8 @@ import Reviews from '../../src/firm/Reviews';
 import Inquiry from '../../src/firm/Inquiry';
 import StayPicker from '../../src/firm/StayPicker';
 import ServiceList, { layoutFor, type Pkg } from '../../src/firm/ServiceList';
+import EmployeePicker from '../../src/firm/EmployeePicker';
+import type { PublicEmployee } from '../../src/shared/employees';
 import SunSolution, { SUN_SLUG } from '../../src/firm/SunSolution';
 
 // Stranica firme i zakazivanje: prepisano iz components/BusinessBookingPage.tsx (isti koraci, tekstovi i pravila).
@@ -77,6 +79,8 @@ function FirmaPage() {
   const [loaded, setLoaded] = useState(false);
   const [biz, setBiz] = useState<Profile | null>(null);
   const [packages, setPackages] = useState<Pkg[]>([]);
+  const [employees, setEmployees] = useState<PublicEmployee[]>([]);
+  const [employeeId, setEmployeeId] = useState('');
   const [taken, setTaken] = useState<TakenRow[]>([]);
   const [mine, setMine] = useState<CustomerReservation[]>([]);
   const [selected, setSelected] = useState<Pkg | null>(null);
@@ -108,7 +112,8 @@ function FirmaPage() {
 
   useEffect(() => {
     getBusiness(slug)
-      .then(({ business: p, services }) => {
+      .then(({ business: p, services, employees: staff }) => {
+        setEmployees(Array.isArray(staff) ? staff.filter((e) => e && typeof e.id === 'string' && typeof e.name === 'string') : []);
         setBiz({
           id: String(p.id || ''), name: p.name || '', category: p.category || '', city: p.city || '', address: p.address || '', phone: p.phone || '',
           work_start: String(p.work_start || '').slice(0, 5), work_end: String(p.work_end || '').slice(0, 5),
@@ -204,7 +209,7 @@ function FirmaPage() {
       const unit = Number(selected.price.replace(/[^0-9]/g, '')) || 0;
       const row = isStay
         ? await bookStay({ slug, serviceId: selected.serviceId, serviceName: selected.name, checkIn: resDate, checkOut, checkInAt: stayCheckInAt })
-        : await book({ slug, service: { id: selected.serviceId, name: selected.name } as any, date: resDate, time: resTime, durationMinutes: selected.durationMinutes });
+        : await book({ slug, service: { id: selected.serviceId, name: selected.name } as any, date: resDate, time: resTime, durationMinutes: selected.durationMinutes, employeeId: employees.some((e) => e.id === employeeId) ? employeeId : undefined });
       setSuccess({
         service: selected.name,
         price: String(isStay ? unit * Math.max(1, nightsBetween(resDate, checkOut)) : unit),
@@ -364,6 +369,8 @@ function FirmaPage() {
                       priceOnRequest={selected?.price === 'Na upit'}
                     />
                   ) : (
+                    <V cls="space-y-4">
+                    <EmployeePicker employees={employees} value={employeeId} onChange={setEmployeeId} t={t} />
                     <V cls="space-y-6 rounded-3xl border border-white/10 bg-[#0b0f19] p-6">
                       <V cls="flex items-center justify-between">
                         <V>
@@ -426,6 +433,7 @@ function FirmaPage() {
                         <V cls="rounded-xl border border-white/5 bg-[#030712] p-3"><T cls="text-center text-xs italic text-gray-500">{t.pickDayHint}</T></V>
                       )}
                     </V>
+                    </V>
                   )}
                 </V>
 
@@ -448,6 +456,9 @@ function FirmaPage() {
                             ? resDate && checkOut ? `${t.checkIn}: ${balkan(resDate)} (${t.checkInFrom} ${stayCheckInAt}) · ${t.checkOut}: ${balkan(checkOut)} (${t.checkOutUntil} ${CHECK_OUT_TIME})` : t.pickDates
                             : resDate && resTime ? `${t.appointment}: ${balkan(resDate)} ${t.at} ${resTime}h` : t.pickDateTime}
                         </T>
+                        {!isStay && employeeId && employees.some((e) => e.id === employeeId) ? (
+                          <T cls="mt-1 text-xs font-semibold text-blue-300">{t.withEmployee}: {employees.find((e) => e.id === employeeId)?.name}</T>
+                        ) : null}
                       </V>
                       <V cls="border-t border-white/10 pt-5">
                         {!account ? (

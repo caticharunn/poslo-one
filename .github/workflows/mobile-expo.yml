@@ -33,7 +33,7 @@ jobs:
       # Zajednička pravila (djelatnosti, raspored, statusi) moraju biti ista kao na webu.
       - name: Isti kod kao web (utils)
         run: |
-          for f in catalog bihCities partnerLogos schedule reservationFlow stay bookingText customerContact authErrors panelMode jobs servicePrice plan stayStats serviceDesc; do
+          for f in catalog bihCities partnerLogos schedule reservationFlow stay bookingText customerContact authErrors panelMode jobs servicePrice plan stayStats serviceDesc employees; do
             diff -q "../utils/$f.ts" "src/shared/$f.ts" || { echo "::error::mobile/src/shared/$f.ts nije isti kao utils/$f.ts"; exit 1; }
           done
           diff -q ../app/dashboard/_lib/dates.ts src/panel/dates.ts || { echo "::error::mobile/src/panel/dates.ts nije isti kao app/dashboard/_lib/dates.ts"; exit 1; }

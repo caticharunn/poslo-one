@@ -33,14 +33,17 @@ export async function GET(request: NextRequest) {
 
   // Slike usluga i naslovna slika: dva poziva storageu, paralelno.
   // Raspored (pauze, sati po danima) se čita posebno: ako kolona još ne postoji, stranica radi kao prije.
-  const [photos, cover, sched] = await Promise.all([
+  const [photos, cover, sched, staff] = await Promise.all([
     listServicePhotos(admin, business.id),
     getCover(admin, business.id),
     admin.from('businesses').select('schedule').eq('id', business.id).maybeSingle(),
+    // Uposlenici (samo aktivni, samo ime i zvanje); ako tabela nije dostupna, stranica radi bez izbora uposlenika.
+    admin.from('employees').select('id, name, title').eq('business_id', business.id).eq('active', true).order('sort', { ascending: true }).order('created_at', { ascending: true }),
   ]);
   const schedule = sched.error ? null : normalizeSchedule((sched.data as { schedule?: unknown } | null)?.schedule);
   return NextResponse.json({
     business: { ...business, cover_url: cover?.url || '', schedule },
     services: (services || []).map((s) => ({ ...s, photos: (photos[s.id] || []).map((p) => p.url) })),
+    employees: staff.error ? [] : staff.data || [],
   });
 }

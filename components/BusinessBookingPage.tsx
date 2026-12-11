@@ -15,6 +15,7 @@ import StayPicker from './StayPicker';
 import { CHECK_OUT_TIME, checkInTime, isStayCategory, nightsBetween, occupiedNights } from '../utils/stay';
 import { BOOKING_TEXT, statusText } from '../utils/bookingText';
 import { splitDesc } from '../utils/serviceDesc';
+import { employeeColor, employeeInitials, type PublicEmployee } from '../utils/employees';
 import { useLang } from './site/LangProvider';
 import { statusKind } from '../utils/reservationFlow';
 import { isValidName, isValidPhone, normalizePhone, profileContact } from '../utils/customerContact';
@@ -159,6 +160,8 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
   const [businessProfile, setBusinessProfile] = useState<BusinessProfile>(EMPTY_PROFILE);
   const [packages, setPackages] = useState<ServicePackage[]>([]);
   const [serviceGroup, setServiceGroup] = useState('');
+  const [employees, setEmployees] = useState<PublicEmployee[]>([]);
+  const [employeeId, setEmployeeId] = useState('');
 
   // Termini za odabrani datum: radno vrijeme tog dana, bez pauza i zaključanih sati.
   const slotsOn = (date: string) => slotsFor(date, businessProfile, businessProfile.schedule)
@@ -237,6 +240,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
         }
         const profile = result.business;
         if (profile.id) setBusinessId(String(profile.id));
+        setEmployees(Array.isArray(result.employees) ? result.employees.filter((e: PublicEmployee) => e && typeof e.id === 'string' && typeof e.name === 'string') : []);
         setBusinessProfile({
           name: profile.name || '',
           category: profile.category || '',
@@ -400,6 +404,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
           reservation_date: formattedDateTime,
           duration_minutes: selectedPackage.durationMinutes,
           ...(isStay ? { stay: { check_in: resDate, check_out: checkOut } } : {}),
+          ...(!isStay && employees.some((e) => e.id === employeeId) ? { employee_id: employeeId } : {}),
           lang,
           status: 'Na čekanju',
         }),
@@ -753,6 +758,32 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
                 priceOnRequest={selectedPackage?.price === 'Na upit'}
               />
             ) : (
+            <div className="space-y-4">
+            {employees.length > 0 && (
+              <div className="bg-[#0b0f19] border border-white/10 p-5 rounded-3xl space-y-3">
+                <p className="text-sm font-bold text-white">{t.whoTitle}</p>
+                <div role="radiogroup" aria-label={t.whoTitle} className="flex gap-2 overflow-x-auto pb-1">
+                  {[{ id: '', name: t.anyone, title: null as string | null }, ...employees].map((e) => {
+                    const on = employeeId === e.id;
+                    return (
+                      <button key={e.id || 'any'} type="button" role="radio" aria-checked={on} onClick={() => setEmployeeId(e.id)} className="w-[76px] shrink-0 text-center">
+                        <span className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full border-2 ${on ? 'border-blue-500' : 'border-transparent'}`}>
+                          {e.id ? (
+                            <span className="flex h-12 w-12 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: employeeColor(e.id) }}>{employeeInitials(e.name)}</span>
+                          ) : (
+                            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-gray-300" aria-hidden="true">
+                              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6" /></svg>
+                            </span>
+                          )}
+                        </span>
+                        <span className={`mt-1.5 block truncate text-xs font-bold ${on ? 'text-white' : 'text-gray-300'}`}>{e.id ? e.name.split(' ')[0] : e.name}</span>
+                        {e.title && <span className="block truncate text-[10px] text-gray-500">{e.title}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <div className="bg-[#0b0f19] border border-white/10 p-6 rounded-3xl space-y-6">
 
               <div className="flex items-center justify-between">
@@ -887,6 +918,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
               )}
 
             </div>
+            </div>
             )}
           </div>
 
@@ -914,6 +946,9 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
                       : t.pickDates
                     : resDate && resTime ? `${t.appointment}: ${formatToBalkanDate(resDate)} ${t.at} ${resTime}h` : t.pickDateTime}
                 </p>
+                {!isStay && employees.some((e) => e.id === employeeId) && (
+                  <p className="mt-1 text-xs font-semibold text-blue-300">{t.withEmployee}: {employees.find((e) => e.id === employeeId)?.name}</p>
+                )}
               </div>
 
               <div className="border-t border-white/10 pt-5">

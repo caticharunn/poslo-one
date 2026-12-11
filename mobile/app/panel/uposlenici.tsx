@@ -1,0 +1,137 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Alert, ScrollView } from 'react-native';
+import Icon from '../../src/Icon';
+import { Input, P, T, V } from '../../src/ui';
+import { dashFetch, useBusiness } from '../../src/panel/business';
+import { employeeColor, employeeInitials } from '../../src/shared/employees';
+
+// Uposlenici: prepisano iz app/dashboard/uposlenici/page.tsx.
+type Employee = { id: string; name: string; title: string | null; active: boolean; sort: number };
+type Draft = { id: string; name: string; title: string };
+const EMPTY: Draft = { id: '', name: '', title: '' };
+const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
+const INPUT = 'mt-2 w-full rounded-[8px] bg-white/[0.05] px-3 py-2.5 text-base text-white';
+
+export default function EmployeesPage() {
+  const { business } = useBusiness();
+  const [list, setList] = useState<Employee[]>([]);
+  const [max, setMax] = useState(20);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const response = await dashFetch('/api/dashboard/employees');
+      const result = await response.json();
+      if (response.status === 401) throw new Error('Prijavite se ponovo.');
+      if (!response.ok) throw new Error(result.error || 'Uposlenike nije moguće učitati.');
+      setList(Array.isArray(result.employees) ? result.employees : []);
+      if (result.max) setMax(result.max);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Uposlenike nije moguće učitati.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  const call = async (method: string, body: Record<string, unknown>, done: string) => {
+    setError(''); setMessage(''); setSaving(true);
+    try {
+      const response = await dashFetch('/api/dashboard/employees', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Izmjenu nije moguće sačuvati.');
+      setMessage(done);
+      await load();
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Izmjenu nije moguće sačuvati.');
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const save = async () => {
+    if (!draft || saving) return;
+    if (!draft.name.trim()) return setError('Unesite ime uposlenika.');
+    const ok = await call(draft.id ? 'PATCH' : 'POST', { ...(draft.id ? { id: draft.id } : {}), name: draft.name, title: draft.title }, 'Uposlenik je sačuvan.');
+    if (ok) setDraft(null);
+  };
+  const remove = (e: Employee) => Alert.alert(`Obrisati uposlenika ${e.name}?`, 'Njegovi stari termini ostaju, samo bez imena uposlenika.', [
+    { text: 'Ne', style: 'cancel' },
+    { text: 'Obriši', style: 'destructive', onPress: () => { void call('DELETE', { id: e.id }, 'Uposlenik je obrisan.'); } },
+  ]);
+  const move = async (index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    if (target < 0 || target >= list.length) return;
+    const next = [...list];
+    [next[index], next[target]] = [next[target], next[index]];
+    setList(next);
+    for (let i = 0; i < next.length; i++) {
+      if (next[i].sort !== i && !(await call('PATCH', { id: next[i].id, sort: i }, 'Redoslijed je sačuvan.'))) break;
+    }
+  };
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled">
+      <V cls="gap-3">
+        <V>
+          <T display cls="text-3xl font-bold tracking-tight text-white">Uposlenici</T>
+          <T cls="mt-1 text-sm text-slate-400">Dodajte osobe koje rade u firmi. Kod rezervacije klijent bira "Kod koga?" ili "Bilo ko", a vi u terminu vidite kod koga je.</T>
+        </V>
+        {!draft && list.length < max ? (
+          <P onPress={() => { setError(''); setMessage(''); setDraft(EMPTY); }} cls="min-h-10 flex-row items-center gap-2 self-start rounded-[10px] bg-blue-500 px-4">
+            <Icon name="plus" size={16} color="#fff" /><T cls="text-sm font-semibold text-white">Dodaj uposlenika</T>
+          </P>
+        ) : null}
+      </V>
+
+      <V cls="rounded-lg border border-blue-500/25 bg-blue-500/10 p-3">
+        <T cls="text-xs leading-relaxed text-blue-100">Za sada se termini i dalje ne preklapaju: u jednom terminu radi jedna osoba. Uskoro i istovremeni termini po uposleniku te prijava uposlenika sa svojim rasporedom.</T>
+      </V>
+      {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-3"><T cls="text-sm text-red-200">{error}</T></V> : null}
+      {message ? <V cls="rounded-lg border border-emerald-800 bg-emerald-950/40 p-3"><T cls="text-sm text-emerald-200">{message}</T></V> : null}
+
+      {draft ? (
+        <V cls={`${PANEL} gap-4`}>
+          <V><T cls="text-xs font-medium text-slate-300">Ime i prezime</T><Input cls={INPUT} maxLength={60} placeholder="npr. Amar Hodžić" value={draft.name} onChangeText={(v) => setDraft({ ...draft, name: v })} /></V>
+          <V><T cls="text-xs font-medium text-slate-300">Zvanje (neobavezno)</T><Input cls={INPUT} maxLength={60} placeholder="npr. Frizer, Fizioterapeut" value={draft.title} onChangeText={(v) => setDraft({ ...draft, title: v })} /></V>
+          <V cls="flex flex-row gap-2">
+            <P onPress={save} disabled={saving} cls={`min-h-10 justify-center rounded-[10px] bg-blue-500 px-4 ${saving ? 'opacity-60' : ''}`}><T cls="text-sm font-semibold text-white">{saving ? 'Spremanje...' : 'Sačuvaj'}</T></P>
+            <P onPress={() => setDraft(null)} cls="min-h-10 justify-center rounded-[10px] border border-white/10 px-4"><T cls="text-sm font-semibold text-slate-200">Odustani</T></P>
+          </V>
+        </V>
+      ) : null}
+
+      <V cls={PANEL}>
+        {loading ? <V cls="h-24 rounded-xl bg-white/5" /> : list.length === 0 ? (
+          <T cls="text-sm text-slate-400">Još nema uposlenika. Ako radite sami, ne morate ništa dodavati: rezervacije rade kao i do sada.</T>
+        ) : list.map((e, i) => (
+          <V key={e.id} cls={`gap-3 ${i > 0 ? 'border-t border-white/5 pt-4' : ''} ${i < list.length - 1 ? 'pb-4' : ''}`}>
+            <V cls="flex flex-row items-center gap-3">
+              <V cls="h-11 w-11 items-center justify-center rounded-full" style={{ backgroundColor: employeeColor(e.id), opacity: e.active ? 1 : 0.4 }}>
+                <T cls="text-sm font-bold text-white">{employeeInitials(e.name)}</T>
+              </V>
+              <V cls="min-w-0 flex-1">
+                <T cls="font-semibold text-white">{e.name}{!e.active ? <T cls="text-xs font-medium text-amber-300">  skriven</T> : null}</T>
+                {e.title ? <T cls="text-xs text-slate-400">{e.title}</T> : null}
+              </V>
+            </V>
+            <V cls="flex flex-row flex-wrap gap-2">
+              <P onPress={() => move(i, -1)} disabled={i === 0 || saving} cls={`min-h-9 justify-center rounded-lg border border-white/10 px-3 ${i === 0 ? 'opacity-30' : ''}`} accessibilityLabel="Pomjeri gore"><T cls="text-xs text-slate-300">Gore</T></P>
+              <P onPress={() => move(i, 1)} disabled={i === list.length - 1 || saving} cls={`min-h-9 justify-center rounded-lg border border-white/10 px-3 ${i === list.length - 1 ? 'opacity-30' : ''}`} accessibilityLabel="Pomjeri dole"><T cls="text-xs text-slate-300">Dole</T></P>
+              <P onPress={() => { setError(''); setMessage(''); setDraft({ id: e.id, name: e.name, title: e.title || '' }); }} cls="min-h-9 justify-center rounded-lg border border-white/10 px-3"><T cls="text-xs font-semibold text-slate-200">Uredi</T></P>
+              <P onPress={() => call('PATCH', { id: e.id, active: !e.active }, e.active ? 'Uposlenik je skriven.' : 'Uposlenik je ponovo vidljiv.')} disabled={saving} cls="min-h-9 justify-center rounded-lg border border-white/10 px-3"><T cls="text-xs font-semibold text-slate-200">{e.active ? 'Sakrij' : 'Prikaži'}</T></P>
+              <P onPress={() => remove(e)} disabled={saving} cls="min-h-9 justify-center rounded-lg border border-red-500/30 px-3"><T cls="text-xs font-semibold text-red-300">Obriši</T></P>
+            </V>
+          </V>
+        ))}
+      </V>
+      {business.slug ? <T cls="text-xs text-slate-500">Klijenti biraju uposlenika na stranici /katalog/{business.slug}.</T> : null}
+    </ScrollView>
+  );
+}

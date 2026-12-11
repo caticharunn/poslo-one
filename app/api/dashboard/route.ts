@@ -6,8 +6,9 @@ import { jobsEnabled } from '../../../utils/jobs';
 import { categoryOf } from '../../../utils/catalog';
 import { canEditCatalogData, PLAN_LOCK_MESSAGE, PRO_ONLY_BUSINESS_FIELDS } from '../../../utils/plan';
 import { normalizeSchedule } from '../../../utils/schedule';
+import { withEmployeeNames } from '../../../utils/employees';
 
-const RESERVATION_FIELDS = 'id, business_id, user_id, customer_name, customer_phone, customer_email, service_name, reservation_date, status, created_at, price, duration_minutes';
+const RESERVATION_FIELDS = 'id, business_id, user_id, customer_name, customer_phone, customer_email, service_name, reservation_date, status, created_at, price, duration_minutes, employee_id';
 
 async function loadReservations(admin: SupabaseClient, businessId: string) {
   const reservations: Record<string, unknown>[] = [];
@@ -23,7 +24,7 @@ async function loadReservations(admin: SupabaseClient, businessId: string) {
     reservations.push(...(data || []));
     if (!data || data.length < pageSize) break;
   }
-  return reservations;
+  return withEmployeeNames(admin, businessId, reservations as { employee_id?: string | null; service_name?: string | null }[]);
 }
 
 export async function GET(request: NextRequest) {
