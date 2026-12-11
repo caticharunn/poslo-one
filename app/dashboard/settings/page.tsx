@@ -9,7 +9,7 @@ import PartnerLogo from '../../../components/PartnerLogo';
 import { CATALOG_CATEGORIES, categoryOf } from '../../../utils/catalog';
 import { canEditCatalogData, setupEndsAt } from '../../../utils/plan';
 import { normalizeSchedule, type Schedule } from '../../../utils/schedule';
-import { Breaks, PartDayBlocks, WorkWeek } from './ScheduleEditor';
+import { Breaks, PartDayBlocks, SlotStepPicker, WorkWeek } from './ScheduleEditor';
 import { panelModeOf } from '../../../utils/panelMode';
 import { CHECK_OUT_TIME, checkInTime } from '../../../utils/stay';
 const MONTHS_GEN = ['januara', 'februara', 'marta', 'aprila', 'maja', 'juna', 'jula', 'augusta', 'septembra', 'oktobra', 'novembra', 'decembra'];
@@ -328,6 +328,7 @@ export default function SettingsPage() {
                 setSchedule={setSchedule}
               />
               {mode === 'termini' && <Breaks schedule={schedule} setSchedule={setSchedule} workDays={business.work_days} />}
+              {mode === 'termini' && <SlotStepPicker schedule={schedule} setSchedule={setSchedule} category={categoryOf(business.category)} workStart={business.work_start} workEnd={business.work_end} workDays={business.work_days} />}
             </fieldset>
           </section>
           )}

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import Icon from '../_components/icons';
-import { DAY_NAMES, DAY_SHORT, WEEK_ORDER, dayKey, toMin, type DayKey, type Schedule } from '../../../utils/schedule';
+import { DAY_NAMES, DAY_SHORT, SLOT_STEPS, WEEK_ORDER, dayKey, fromMin, slotAllowed, slotStep, slotsFor, toMin, weekdayOf, type DayKey, type Schedule } from '../../../utils/schedule';
 
 const chip = 'inline-flex items-center gap-1.5 rounded-full border py-1 pl-3 pr-1 text-xs font-medium';
 const addBtn = 'min-h-11 rounded-[calc(var(--po-radius)*0.6)] border border-blue-500/40 px-4 text-sm font-semibold text-blue-300 transition hover:bg-blue-500/10 disabled:opacity-40';
@@ -254,4 +254,53 @@ export function PartDayBlocks({
       )}
     </div>
   );
+}
+
+// Razmak između termina + pregled kako klijent vidi termine (prvi radni dan, s pauzama).
+// Primjer s uslugom od 45 min pokazuje da se zauzeti dio briše koliko usluga traje.
+export function SlotStepPicker({ schedule, setSchedule, category, workStart, workEnd, workDays }: {
+  schedule: Schedule; setSchedule: (fn: (s: Schedule) => Schedule) => void; category: string; workStart: string; workEnd: string; workDays: string[];
+}) {
+  const current = slotStep(schedule, category);
+  const own = typeof schedule.step === 'number';
+  const sample = sampleDate(workDays);
+  const base = { work_start: workStart, work_end: workEnd };
+  const preview = slotsFor(sample, base, schedule, { step: current, duration: current }).filter((t) => slotAllowed(sample, t, current, base, schedule));
+  return (
+    <div>
+      <p className="text-[13px] font-semibold text-slate-200">Razmak između termina</p>
+      <p className="mt-0.5 text-[11px] text-slate-500">Koliko često klijent može izabrati početak termina. Trajanje se uzima iz usluge, pa se zauzeti dio briše onoliko koliko usluga traje.</p>
+      <div role="radiogroup" aria-label="Razmak između termina" className="mt-3 flex flex-wrap gap-2">
+        {SLOT_STEPS.map((m) => (
+          <button key={m} type="button" role="radio" aria-checked={current === m}
+            onClick={() => setSchedule((s) => ({ ...s, step: m }))}
+            className={`min-h-9 rounded-lg border px-3 text-xs font-semibold ${current === m ? 'border-blue-500 bg-blue-500/15 text-blue-100' : 'border-white/10 text-slate-300 hover:border-white/20'}`}>
+            {m} min
+          </button>
+        ))}
+      </div>
+      {!own && <p className="mt-2 text-[11px] text-slate-500">Sada važi početni razmak za vašu djelatnost ({current} min).</p>}
+      <div className="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.03] p-3">
+        <p className="text-[11px] font-semibold text-slate-400">Ovako klijent vidi slobodne termine ({DAY_NAMES[weekdayOf(sample) || 'pon']}):</p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {preview.slice(0, 24).map((t) => <span key={t} className="rounded-md border border-white/10 bg-[#030712] px-2 py-1 text-[11px] font-semibold text-slate-200">{t}</span>)}
+          {preview.length > 24 && <span className="px-1 py-1 text-[11px] text-slate-500">+{preview.length - 24}</span>}
+        </div>
+        <p className="mt-2 text-[11px] text-slate-500">Primjer: ako neko zakaže uslugu od 45 min u {preview[0] || '08:00'}, sljedeći slobodni početak je u {fromMin((toMin(preview[0] || '08:00') || 480) + Math.ceil(45 / current) * current)}.</p>
+      </div>
+    </div>
+  );
+}
+
+// Prvi sljedeći radni dan (za pregled termina).
+function sampleDate(workDays: string[]) {
+  const keys: (DayKey | null)[] = workDays.length ? workDays.map(dayKey).filter(Boolean) : WEEK_ORDER.slice(0, 6);
+  const d = new Date();
+  for (let i = 1; i <= 7; i++) {
+    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i);
+    const iso = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    if (keys.includes(weekdayOf(iso))) return iso;
+  }
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
 }

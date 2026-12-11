@@ -11,7 +11,7 @@ import { supabase } from '../../src/supabase';
 import { book, bookStay, cancelAppointment, customerReservations, getBusiness, getTaken, logoOf, type CustomerReservation, type TakenRow } from '../../src/api';
 import { BOOKING_TEXT, statusText } from '../../src/shared/bookingText';
 import { categoryLabel, categoryOf } from '../../src/shared/catalog';
-import { normalizeSchedule, slotAllowed, slotsFor, type Schedule } from '../../src/shared/schedule';
+import { dayPart, normalizeSchedule, slotAllowed, slotStep, slotsFor, type Schedule } from '../../src/shared/schedule';
 import { CHECK_OUT_TIME, checkInTime, isStayCategory, nightsBetween, occupiedNights } from '../../src/shared/stay';
 import { statusKind } from '../../src/shared/reservationFlow';
 import { isValidName, isValidPhone, normalizePhone, profileContact } from '../../src/shared/customerContact';
@@ -20,6 +20,8 @@ import Reviews from '../../src/firm/Reviews';
 import Inquiry from '../../src/firm/Inquiry';
 import StayPicker from '../../src/firm/StayPicker';
 import ServiceList, { layoutFor, type Pkg } from '../../src/firm/ServiceList';
+import EmployeePicker from '../../src/firm/EmployeePicker';
+import type { PublicEmployee } from '../../src/shared/employees';
 import SunSolution, { SUN_SLUG } from '../../src/firm/SunSolution';
 
 // Stranica firme i zakazivanje: prepisano iz components/BusinessBookingPage.tsx (isti koraci, tekstovi i pravila).
@@ -77,6 +79,8 @@ function FirmaPage() {
   const [loaded, setLoaded] = useState(false);
   const [biz, setBiz] = useState<Profile | null>(null);
   const [packages, setPackages] = useState<Pkg[]>([]);
+  const [employees, setEmployees] = useState<PublicEmployee[]>([]);
+  const [employeeId, setEmployeeId] = useState('');
   const [taken, setTaken] = useState<TakenRow[]>([]);
   const [mine, setMine] = useState<CustomerReservation[]>([]);
   const [selected, setSelected] = useState<Pkg | null>(null);
@@ -108,7 +112,8 @@ function FirmaPage() {
 
   useEffect(() => {
     getBusiness(slug)
-      .then(({ business: p, services }) => {
+      .then(({ business: p, services, employees: staff }) => {
+        setEmployees(Array.isArray(staff) ? staff.filter((e) => e && typeof e.id === 'string' && typeof e.name === 'string') : []);
         setBiz({
           id: String(p.id || ''), name: p.name || '', category: p.category || '', city: p.city || '', address: p.address || '', phone: p.phone || '',
           work_start: String(p.work_start || '').slice(0, 5), work_end: String(p.work_end || '').slice(0, 5),
@@ -172,7 +177,8 @@ function FirmaPage() {
   const workDaySet = useMemo(() => new Set((biz?.work_days || []).map(normalizeDay)), [biz]);
   const isWorkDay = (d: Date) => (workDaySet.size === 0 ? d.getDay() !== 0 : workDaySet.has(normalizeDay(DAY_CODES[d.getDay()])));
   const base = { work_start: biz?.work_start, work_end: biz?.work_end };
-  const slotsOn = (date: string) => slotsFor(date, base, biz?.schedule).filter((time) => slotAllowed(date, time, dur, base, biz?.schedule));
+  // Razmak bira firma u panelu (inače početni za djelatnost); nudi se samo početak u kojem cijela usluga stane.
+  const slotsOn = (date: string) => slotsFor(date, base, biz?.schedule, { step: slotStep(biz?.schedule, category), duration: dur }).filter((time) => slotAllowed(date, time, dur, base, biz?.schedule));
 
   const pickPackage = (pkg: Pkg) => {
     setSelected(pkg);
@@ -204,7 +210,7 @@ function FirmaPage() {
       const unit = Number(selected.price.replace(/[^0-9]/g, '')) || 0;
       const row = isStay
         ? await bookStay({ slug, serviceId: selected.serviceId, serviceName: selected.name, checkIn: resDate, checkOut, checkInAt: stayCheckInAt })
-        : await book({ slug, service: { id: selected.serviceId, name: selected.name } as any, date: resDate, time: resTime, durationMinutes: selected.durationMinutes });
+        : await book({ slug, service: { id: selected.serviceId, name: selected.name } as any, date: resDate, time: resTime, durationMinutes: selected.durationMinutes, employeeId: employees.some((e) => e.id === employeeId) ? employeeId : undefined });
       setSuccess({
         service: selected.name,
         price: String(isStay ? unit * Math.max(1, nightsBetween(resDate, checkOut)) : unit),
@@ -364,6 +370,8 @@ function FirmaPage() {
                       priceOnRequest={selected?.price === 'Na upit'}
                     />
                   ) : (
+                    <V cls="space-y-4">
+                    <EmployeePicker employees={employees} value={employeeId} onChange={setEmployeeId} t={t} />
                     <V cls="space-y-6 rounded-3xl border border-white/10 bg-[#0b0f19] p-6">
                       <V cls="flex items-center justify-between">
                         <V>
@@ -409,22 +417,40 @@ function FirmaPage() {
                             {t.freeSlotsFor} <T cls="text-blue-400">{balkan(resDate)}</T>
                             {selected ? <T cls="text-gray-500"> ({t.durationLower}: {selected.duration})</T> : null}:
                           </T>
-                          <V cls="flex flex-row flex-wrap gap-2">
-                            {slotsOn(resDate).filter((tm) => at(resDate, tm) > Date.now()).map((tm) => {
-                              const s = at(resDate, tm);
-                              const isTaken = overlaps(s, s + dur * 60000, busy);
-                              const on = resTime === tm;
-                              return (
-                                <P key={tm} disabled={isTaken} onPress={() => setResTime(tm)} cls={`items-center rounded-xl border py-2 ${isTaken ? 'border-white/5 bg-gray-900/50 opacity-40' : on ? 'border-blue-400 bg-blue-600' : 'border-white/10 bg-[#030712]'}`} style={{ width: '31%', transform: on ? [{ scale: 1.05 }] : undefined }}>
-                                  <T cls={`text-xs font-bold ${isTaken ? 'text-gray-600 line-through' : on ? 'text-white' : 'text-gray-300'}`}>{tm}{isTaken ? ` (${t.taken})` : ''}</T>
-                                </P>
-                              );
-                            })}
-                          </V>
+                          {(() => {
+                            // Samo slobodni termini (zauzeti se ne prikazuju), grupisani po dijelu dana.
+                            const free = slotsOn(resDate).filter((tm) => { const st = at(resDate, tm); return st > Date.now() && !overlaps(st, st + dur * 60000, busy); });
+                            if (!free.length) return <V cls="rounded-xl border border-white/5 bg-[#030712] p-3"><T cls="text-center text-xs text-gray-400">{t.noFreeSlots}</T></V>;
+                            const parts = [['morning', t.partMorning], ['afternoon', t.partAfternoon], ['evening', t.partEvening]] as const;
+                            return (
+                              <V cls="gap-4">
+                                {parts.map(([key, label]) => {
+                                  const times = free.filter((tm) => dayPart(tm) === key);
+                                  if (!times.length) return null;
+                                  return (
+                                    <V key={key}>
+                                      <T cls="mb-2 text-[11px] font-semibold text-gray-500">{label}</T>
+                                      <V cls="flex flex-row flex-wrap gap-2">
+                                        {times.map((tm) => {
+                                          const on = resTime === tm;
+                                          return (
+                                            <P key={tm} onPress={() => setResTime(tm)} cls={`items-center rounded-xl border py-2 ${on ? 'border-blue-400 bg-blue-600' : 'border-white/10 bg-[#030712]'}`} style={{ width: '23%', transform: on ? [{ scale: 1.05 }] : undefined }}>
+                                              <T cls={`text-xs font-bold ${on ? 'text-white' : 'text-gray-300'}`}>{tm}</T>
+                                            </P>
+                                          );
+                                        })}
+                                      </V>
+                                    </V>
+                                  );
+                                })}
+                              </V>
+                            );
+                          })()}
                         </V>
                       ) : (
                         <V cls="rounded-xl border border-white/5 bg-[#030712] p-3"><T cls="text-center text-xs italic text-gray-500">{t.pickDayHint}</T></V>
                       )}
+                    </V>
                     </V>
                   )}
                 </V>
@@ -448,6 +474,9 @@ function FirmaPage() {
                             ? resDate && checkOut ? `${t.checkIn}: ${balkan(resDate)} (${t.checkInFrom} ${stayCheckInAt}) · ${t.checkOut}: ${balkan(checkOut)} (${t.checkOutUntil} ${CHECK_OUT_TIME})` : t.pickDates
                             : resDate && resTime ? `${t.appointment}: ${balkan(resDate)} ${t.at} ${resTime}h` : t.pickDateTime}
                         </T>
+                        {!isStay && employeeId && employees.some((e) => e.id === employeeId) ? (
+                          <T cls="mt-1 text-xs font-semibold text-blue-300">{t.withEmployee}: {employees.find((e) => e.id === employeeId)?.name}</T>
+                        ) : null}
                       </V>
                       <V cls="border-t border-white/10 pt-5">
                         {!account ? (

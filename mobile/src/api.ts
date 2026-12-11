@@ -1,3 +1,4 @@
+import type { PublicEmployee } from './shared/employees';
 import { SITE } from './theme';
 import { supabase } from './supabase';
 
@@ -66,7 +67,7 @@ export async function getCatalog() {
 }
 
 export async function getBusiness(slug: string) {
-  return json<{ business: BusinessProfile; services: Service[] }>(await fetch(`${SITE}/api/business-profile?slug=${encodeURIComponent(slug)}`));
+  return json<{ business: BusinessProfile; services: Service[]; employees?: PublicEmployee[] }>(await fetch(`${SITE}/api/business-profile?slug=${encodeURIComponent(slug)}`));
 }
 
 export type TakenRow = { reservation_date?: string; duration_minutes?: number; status?: string; service_name?: string };
@@ -76,7 +77,7 @@ export async function getTaken(slug: string) {
   return r.data || [];
 }
 
-export async function book(input: { slug: string; service: Service; date: string; time: string; durationMinutes: number }) {
+export async function book(input: { slug: string; service: Service; date: string; time: string; durationMinutes: number; employeeId?: string }) {
   const r = await json<{ data?: { id: string; status?: string }[] }>(
     await fetch(`${SITE}/api/narudzbe`, {
       method: 'POST',
@@ -87,6 +88,7 @@ export async function book(input: { slug: string; service: Service; date: string
         service_name: input.service.name,
         reservation_date: `${input.date}T${input.time}:00`,
         duration_minutes: input.durationMinutes,
+        ...(input.employeeId ? { employee_id: input.employeeId } : {}),
         lang: 'bs',
         status: 'Na čekanju',
       }),

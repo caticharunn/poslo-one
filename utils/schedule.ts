@@ -15,7 +15,23 @@ export type Schedule = {
   hours?: Partial<Record<DayKey, Span>>;
   breaks?: BreakRule[];
   blocks?: DayBlock[];
+  // Razmak između početaka termina u minutama (firma bira u panelu). Bez njega vrijedi početni razmak djelatnosti.
+  step?: number;
 };
+
+export const SLOT_STEPS = [5, 10, 15, 20, 30, 60] as const;
+const isStep = (v: unknown): v is number => (SLOT_STEPS as readonly number[]).includes(Number(v));
+
+// Početni razmak po djelatnosti, dok firma sama ne izabere: kratke usluge gušće, tereni i agencije na sat.
+export function defaultStep(category: string | null | undefined): number {
+  if (category === 'beauty-saloni' || category === 'zdravlje-i-terapije') return 15;
+  if (category === 'sport-i-rekreacija' || category === 'agencije-za-ciscenje') return 60;
+  return 30;
+}
+
+export function slotStep(schedule: Schedule | null | undefined, category?: string | null): number {
+  return isStep(schedule?.step) ? Number(schedule?.step) : defaultStep(category);
+}
 
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -75,6 +91,8 @@ export function normalizeSchedule(raw: unknown): Schedule | null {
     if (blocks.length) out.blocks = blocks;
   }
 
+  if (isStep(r.step)) out.step = Number(r.step);
+
   return Object.keys(out).length ? out : null;
 }
 
@@ -116,15 +134,25 @@ export function slotAllowed(date: string, time: string, duration: number, base: 
   const start = toMin(time);
   if (start === null) return false;
   const { from, to } = hoursFor(date, base, schedule);
-  if (start < from || start + 30 > to) return false;
+  if (start < from || start + Math.min(30, isStep(schedule?.step) ? Number(schedule?.step) : 30) > to) return false;
   const end = start + Math.max(30, duration || 30);
   return !blockedFor(date, schedule).some(([a, b]) => start < b && end > a);
 }
 
-// Svi početni termini (svakih 30 min) za taj datum, prije provjere zauzetosti.
-export function slotsFor(date: string, base: BaseHours, schedule: Schedule | null | undefined): string[] {
+// Svi početni termini za taj datum, prije provjere zauzetosti.
+// Bez opcija: svakih 30 min, kao ranije. Sa opcijama: zadani razmak, a uz trajanje usluge
+// nudi se samo početak u kojem cijela usluga stane do kraja radnog vremena.
+export function slotsFor(date: string, base: BaseHours, schedule: Schedule | null | undefined, opts?: { step?: number; duration?: number }): string[] {
   const { from, to } = hoursFor(date, base, schedule);
+  const step = opts?.step && opts.step > 0 ? opts.step : 30;
+  const need = opts?.duration && opts.duration > 0 ? opts.duration : opts?.step ? step : 30;
   const slots: string[] = [];
-  for (let t = from; t + 30 <= to; t += 30) slots.push(fromMin(t));
+  for (let t = from; t + need <= to; t += step) slots.push(fromMin(t));
   return slots;
+}
+
+// Dio dana za grupisanje slobodnih termina: prije podne, poslije podne, uveče.
+export function dayPart(time: string): 'morning' | 'afternoon' | 'evening' {
+  const m = toMin(time) ?? 0;
+  return m < 12 * 60 ? 'morning' : m < 17 * 60 ? 'afternoon' : 'evening';
 }

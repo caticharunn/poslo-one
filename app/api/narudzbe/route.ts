@@ -12,6 +12,7 @@ import { isDemoBlocked, DEMO_BLOCK_MESSAGE } from '../../../utils/demoAccount';
 import { sendNativeToUsers } from '../../../utils/fcm';
 import { isValidName, isValidPhone, normalizePhone, profileContact } from '../../../utils/customerContact';
 import { normalizeSchedule, slotAllowed } from '../../../utils/schedule';
+import { pickEmployeeId } from '../../../utils/employees';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || 'missing-service-role-key';
@@ -203,8 +204,20 @@ export async function POST(request: NextRequest) {
         const displayDate = formatToBalkanDate(datePart) || datePart;
         const checkOutDisplay = stayPlan ? formatToBalkanDate(String(body.stay.check_out)) : '';
         const stayText = stayPlan ? (displayDate + ' (prijava od ' + time + ') - ' + checkOutDisplay + ' (odjava do ' + CHECK_OUT_TIME + '), noćenja: ' + stayPlan.nights) : '';
+        // Uposlenik ("Kod koga?"): samo aktivni uposlenik ove firme; prazno = bilo ko. Kod smještaja se ne koristi.
+        let employeeId: string | null = null;
+        let employeeName = '';
+        if (!stayPlan && body.employee_id) {
+            const staff = await supabase.from('employees').select('id, name, active').eq('business_id', business.id);
+            const picked = pickEmployeeId(body.employee_id, staff.data || []);
+            if (picked === false) {
+                return NextResponse.json({ success: false, error: 'Izabrani uposlenik nije dostupan. Izaberite drugog ili "Bilo ko".' }, { status: 400 });
+            }
+            employeeId = picked;
+            employeeName = String((staff.data || []).find((e) => e.id === picked)?.name || '');
+        }
         const vehicleSuffix = vehicle ? (' - Vozilo: ' + vehicle) : '';
-        const vehicleInfo = vehicle ? (' | Vozilo: ' + h(vehicle)) : '';
+        const vehicleInfo = (vehicle ? (' | Vozilo: ' + h(vehicle)) : '') + (employeeName ? (' | Kod: ' + h(employeeName)) : '');
 
         // Server provjerava preklapanje (ne samo javna stranica): otkazani termini se ne računaju.
         const startTime = startMs(reservationDate);
@@ -239,6 +252,7 @@ export async function POST(request: NextRequest) {
                 price: price,
                 reservation_date: reservationDate,
                 duration_minutes: durationMinutes,
+                ...(employeeId ? { employee_id: employeeId } : {}),
                 // Automatska potvrda (zadano): termin je odmah potvrđen. Ručna potvrda: čeka vlasnika.
                 status: autoConfirm ? STATUS_LABEL.confirmed : 'Na cekanju'
             }
@@ -273,7 +287,7 @@ export async function POST(request: NextRequest) {
             await notifyBusinessPush(supabase, business.id, buildReservationPayload({
                 reservationId: String(created.id),
                 kind: 'new-reservation',
-                service: packageName,
+                service: packageName + (employeeName ? ' (' + employeeName + ')' : ''),
                 when: displayDate + ' ' + time,
             }));
         }
@@ -281,7 +295,7 @@ export async function POST(request: NextRequest) {
         // Prava obavijest klijentu u aplikaciji (uz e-mail).
         await sendNativeToUsers(supabase, [authData.user.id], {
             title: autoConfirm ? 'Termin je zakazan' : 'Zahtjev za termin je poslan',
-            body: packageName + ' kod ' + partnerName + ', ' + displayDate + (time ? ' u ' + time : ''),
+            body: packageName + (employeeName ? ' (' + employeeName + ')' : '') + ' kod ' + partnerName + ', ' + displayDate + (time ? ' u ' + time : ''),
             url: 'https://poslo.one/termini',
         });
 

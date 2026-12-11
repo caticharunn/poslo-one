@@ -13,8 +13,9 @@ import {
 import { reservationStartMs } from '../../../../utils/reservationRules';
 import { notifyClientStatus, type ClientNotifyKind } from '../../../../utils/clientNotify';
 import { sendReviewRequest } from '../../../../utils/growthEmails';
+import { withEmployeeNames } from '../../../../utils/employees';
 
-const reservationFields = 'id, business_id, user_id, customer_name, customer_phone, customer_email, service_name, reservation_date, status, created_at, price, duration_minutes';
+const reservationFields = 'id, business_id, user_id, customer_name, customer_phone, customer_email, service_name, reservation_date, status, created_at, price, duration_minutes, employee_id';
 
 export async function GET(request: NextRequest) {
   const result = await getOwnerContext(request);
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
       reservations.push(...(data || []));
       if (!data || data.length < pageSize) break;
     }
-    return NextResponse.json({ reservations });
+    return NextResponse.json({ reservations: await withEmployeeNames(result.context.admin, result.context.businessId, reservations as { employee_id?: string | null; service_name?: string | null }[]) });
   } catch (error) {
     console.error('Rezervacije biznisa nisu učitane:', error);
     return NextResponse.json({ error: 'Rezervacije nije moguće učitati.' }, { status: 500 });
