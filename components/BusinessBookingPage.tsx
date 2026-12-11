@@ -15,6 +15,7 @@ import StayPicker from './StayPicker';
 import { CHECK_OUT_TIME, checkInTime, isStayCategory, nightsBetween, occupiedNights } from '../utils/stay';
 import { BOOKING_TEXT, statusText } from '../utils/bookingText';
 import { splitDesc } from '../utils/serviceDesc';
+import { bookingMinutes } from '../utils/duration';
 import { employeeColor, employeeInitials, type PublicEmployee } from '../utils/employees';
 import { useLang } from './site/LangProvider';
 import { statusKind } from '../utils/reservationFlow';
@@ -270,11 +271,6 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
         const mapped: ServicePackage[] = services.map((service, index) => {
           const legacy = slug === 'dubinsko-catic' ? LEGACY_PACKAGES.find((item) => item.name === service.name) || LEGACY_PACKAGES[index] : undefined;
           const duration = String(service.duration || legacy?.duration || '');
-          const hours = duration.match(/(\d+(?:[.,]\d+)?)\s*h/i);
-          const minutes = duration.match(/(\d+(?:[.,]\d+)?)\s*(?:min|m)\b/i);
-          const numericDuration = hours
-            ? Number(hours[1].replace(',', '.')) * 60
-            : minutes ? Number(minutes[1].replace(',', '.')) : Number(duration);
           const price = Number(service.price);
           return {
             id: service.id,
@@ -282,9 +278,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
             name: service.name,
             price: service.price_on_request ? 'Na upit' : `${Number.isFinite(price) ? price.toLocaleString('bs-BA') : '0'} KM`,
             duration: duration || '2h',
-            durationMinutes: Number.isFinite(numericDuration) && numericDuration >= 30 && numericDuration <= 720
-              ? numericDuration
-              : legacy?.durationMinutes || 120,
+            durationMinutes: bookingMinutes(duration, legacy?.durationMinutes || 120),
             desc: service.description || legacy?.desc || '',
             features: legacy?.features || [],
             badge: legacy?.badge,

@@ -13,6 +13,7 @@ import { sendNativeToUsers } from '../../../utils/fcm';
 import { isValidName, isValidPhone, normalizePhone, profileContact } from '../../../utils/customerContact';
 import { normalizeSchedule, slotAllowed } from '../../../utils/schedule';
 import { pickEmployeeId } from '../../../utils/employees';
+import { bookingMinutes } from '../../../utils/duration';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || 'missing-service-role-key';
@@ -139,16 +140,8 @@ export async function POST(request: NextRequest) {
             ? 'Na upit'
             : (stayPlan ? Number(serviceResult.data.price) * stayPlan.nights : Number(serviceResult.data.price)) + ' KM';
         const vehicle = body.vehicle || body.vozilo || body.car || '';
-        const savedDuration = String(serviceResult.data.duration || '');
-        const durationHours = savedDuration.match(/(\d+(?:[.,]\d+)?)\s*h/i);
-        const durationValue = durationHours
-            ? Number(durationHours[1].replace(',', '.')) * 60
-            : Number.parseInt(savedDuration, 10);
-        const durationMinutes = stayPlan
-            ? stayPlan.durationMinutes
-            : Number.isFinite(durationValue) && durationValue >= 30 && durationValue <= 720
-                ? durationValue
-                : 120;
+        // Trajanje iz usluge ("45 min", "1h 30min"...); kratke usluge zauzimaju 30 min (ranije greškom 2 sata).
+        const durationMinutes = stayPlan ? stayPlan.durationMinutes : bookingMinutes(serviceResult.data.duration);
 
         // Kontakt se uzima ISKLJUČIVO iz profila prijavljenog korisnika (user_id iz tokena), ne iz onoga što pošalje preglednik.
         // Prijelaz: stara otvorena stranica još šalje ime/telefon; ako ih profil nema, prvo se spreme u profil pa koriste.

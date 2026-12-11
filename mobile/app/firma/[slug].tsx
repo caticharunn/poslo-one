@@ -20,6 +20,7 @@ import Reviews from '../../src/firm/Reviews';
 import Inquiry from '../../src/firm/Inquiry';
 import StayPicker from '../../src/firm/StayPicker';
 import ServiceList, { layoutFor, type Pkg } from '../../src/firm/ServiceList';
+import { bookingMinutes } from '../../src/shared/duration';
 import EmployeePicker from '../../src/firm/EmployeePicker';
 import type { PublicEmployee } from '../../src/shared/employees';
 import SunSolution, { SUN_SLUG } from '../../src/firm/SunSolution';
@@ -123,15 +124,12 @@ function FirmaPage() {
         setPackages((services || []).map((s, index) => {
           const legacy = slug === 'dubinsko-catic' ? LEGACY_PACKAGES.find((l) => l.name === s.name) || LEGACY_PACKAGES[index] : undefined;
           const duration = String(s.duration || legacy?.duration || '');
-          const hours = duration.match(/(\d+(?:[.,]\d+)?)\s*h/i);
-          const minutes = duration.match(/(\d+(?:[.,]\d+)?)\s*(?:min|m)\b/i);
-          const n = hours ? Number(hours[1].replace(',', '.')) * 60 : minutes ? Number(minutes[1].replace(',', '.')) : Number(duration);
           const price = Number(s.price);
           return {
             id: s.id, serviceId: s.id, name: s.name,
             price: s.price_on_request ? 'Na upit' : `${Number.isFinite(price) ? price.toLocaleString('bs-BA') : '0'} KM`,
             duration: duration || '2h',
-            durationMinutes: Number.isFinite(n) && n >= 30 && n <= 720 ? n : legacy?.durationMinutes || 120,
+            durationMinutes: bookingMinutes(duration, legacy?.durationMinutes || 120),
             desc: s.description || legacy?.desc || '', features: legacy?.features || [], badge: legacy?.badge,
             photos: (s.photos || []).filter((u) => typeof u === 'string' && u.startsWith('https://')),
             group: String(s.group_name || '').trim(),
