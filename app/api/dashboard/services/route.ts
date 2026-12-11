@@ -17,11 +17,14 @@ function serviceFields(body: Record<string, unknown>) {
   if (!priceFields) return null;
   if (body.duration != null && typeof body.duration !== 'string' && typeof body.duration !== 'number') return null;
   if (body.description != null && typeof body.description !== 'string') return null;
+  if (body.group_name != null && typeof body.group_name !== 'string') return null;
   return {
     name: body.name.trim(),
     description: typeof body.description === 'string' ? body.description.trim() || null : null,
     duration: body.duration == null ? null : String(body.duration),
     ...priceFields,
+    // Grupa (npr. "Šišanje") se mijenja samo ako je poslana, da stariji klijenti ne obrišu grupu.
+    ...('group_name' in body ? { group_name: typeof body.group_name === 'string' ? body.group_name.trim().replace(/\s+/g, ' ').slice(0, 40) || null : null } : {}),
   };
 }
 
@@ -30,7 +33,7 @@ export async function GET(request: NextRequest) {
   if (result.response) return result.response;
   const { data, error } = await result.context.admin
     .from('services')
-    .select('id, name, description, duration, price, price_on_request, created_at')
+    .select('id, name, description, duration, price, price_on_request, group_name, created_at')
     .eq('business_id', result.context.businessId)
     .order('created_at', { ascending: false });
   if (error) return NextResponse.json({ error: 'Usluge nije moguće učitati.' }, { status: 500 });

@@ -50,6 +50,7 @@ interface ServicePackage {
   desc: string;
   features: string[];
   photos?: string[];
+  group?: string;
 }
 
 interface Reservation {
@@ -157,6 +158,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
   const [dataLoaded, setDataLoaded] = useState(false);
   const [businessProfile, setBusinessProfile] = useState<BusinessProfile>(EMPTY_PROFILE);
   const [packages, setPackages] = useState<ServicePackage[]>([]);
+  const [serviceGroup, setServiceGroup] = useState('');
 
   // Termini za odabrani datum: radno vrijeme tog dana, bez pauza i zaključanih sati.
   const slotsOn = (date: string) => slotsFor(date, businessProfile, businessProfile.schedule)
@@ -282,6 +284,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
             features: legacy?.features || [],
             badge: legacy?.badge,
             photos: Array.isArray(service.photos) ? service.photos.filter((u): u is string => typeof u === 'string' && u.startsWith('https://')) : [],
+            group: String((service as { group_name?: string | null }).group_name || '').trim(),
           };
         });
         setPackages(mapped);
@@ -598,8 +601,34 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
             </div>
           )}
 
+          {(() => {
+            // Grupe usluga (npr. Šišanje, Brada): s bar dvije grupe prikazuju se dugmad grupa, kao u aplikaciji.
+            const names: string[] = [];
+            for (const p of packages) { const g = p.group || t.otherGroup; if (!names.includes(g)) names.push(g); }
+            if (names.length < 2) return null;
+            const other = names.indexOf(t.otherGroup);
+            if (other >= 0 && other < names.length - 1) { names.splice(other, 1); names.push(t.otherGroup); }
+            const active = names.includes(serviceGroup) ? serviceGroup : names[0];
+            return (
+              <div role="tablist" className="flex flex-wrap gap-2">
+                {names.map((g) => (
+                  <button key={g} type="button" role="tab" aria-selected={g === active} onClick={() => setServiceGroup(g)}
+                    className={`rounded-xl border px-3.5 py-2 text-sm font-bold ${g === active ? 'border-blue-500 bg-blue-500/15 text-blue-200' : 'border-white/10 bg-[#0b0f19] text-gray-300 hover:border-white/20'}`}>
+                    {g} <span className="text-xs font-semibold text-gray-500">{packages.filter((p) => (p.group || t.otherGroup) === g).length}</span>
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {packages.map((pkg) => {
+            {packages.filter((pkg) => {
+              const names = Array.from(new Set(packages.map((p) => p.group || t.otherGroup)));
+              if (names.length < 2) return true;
+              const ordered = [...names.filter((n) => n !== t.otherGroup), ...names.filter((n) => n === t.otherGroup)];
+              const active = ordered.includes(serviceGroup) ? serviceGroup : ordered[0];
+              return (pkg.group || t.otherGroup) === active;
+            }).map((pkg) => {
               const isSelected = selectedPackage?.id === pkg.id;
               return (
                 <div

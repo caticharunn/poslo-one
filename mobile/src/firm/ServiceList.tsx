@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import Icon from '../Icon';
 import { P, T, V, LG } from '../ui';
 import Photos from './Photos';
@@ -11,7 +11,7 @@ import { splitDesc } from '../shared/serviceDesc';
 // units    = velike kartice sa slikama, cijena po noći (vile i apartmani)
 // inquiry  = dugmad s nazivima usluga, bez termina (građevina, solarni sistemi, sve "na upit")
 export type Layout = 'list' | 'courts' | 'packages' | 'units' | 'inquiry';
-export type Pkg = { id: string; serviceId: string; name: string; price: string; duration: string; durationMinutes: number; badge?: string; desc: string; features: string[]; photos: string[] };
+export type Pkg = { id: string; serviceId: string; name: string; price: string; duration: string; durationMinutes: number; badge?: string; desc: string; features: string[]; photos: string[]; group?: string };
 
 export function layoutFor(category: string, isStay: boolean, inquiryOnly: boolean): Layout {
   if (isStay) return 'units';
@@ -60,11 +60,38 @@ function Items({ items, t, small }: { items: string[]; t: any; small?: boolean }
 }
 
 // Kompaktni redovi: naziv, trajanje i cijena u jednom redu. Odabrani red se raširi i pokaže opis, stavke i slike.
+// Grupe (npr. Šišanje, Brada): kad postoje bar dvije, gore su dugmad grupa i prikazuju se samo usluge izabrane grupe.
+// Usluge bez grupe idu u "Ostalo". Sa jednom ili bez grupa lista je ista kao prije.
 function CompactList({ packages, selected, onPick, t, width }: { packages: Pkg[]; selected: Pkg | null; onPick: (p: Pkg) => void; t: any; width: number }) {
   const thumb = 56;
+  const groups = useMemo(() => {
+    const names: string[] = [];
+    for (const p of packages) { const g = p.group || t.otherGroup; if (!names.includes(g)) names.push(g); }
+    const other = names.indexOf(t.otherGroup);
+    if (other >= 0 && other < names.length - 1) { names.splice(other, 1); names.push(t.otherGroup); }
+    return names;
+  }, [packages, t.otherGroup]);
+  const grouped = groups.length >= 2;
+  const [group, setGroup] = useState('');
+  const active = grouped ? (groups.includes(group) ? group : groups[0]) : '';
+  const shown = grouped ? packages.filter((p) => (p.group || t.otherGroup) === active) : packages;
   return (
+    <V cls="gap-3">
+    {grouped ? (
+      <V cls="flex flex-row flex-wrap gap-2">
+        {groups.map((g) => {
+          const on = g === active;
+          const count = packages.filter((p) => (p.group || t.otherGroup) === g).length;
+          return (
+            <P key={g} onPress={() => setGroup(g)} cls={`rounded-xl border px-3.5 py-2 ${on ? 'border-blue-500 bg-blue-500/15' : 'border-white/10 bg-[#0b0f19]'}`} accessibilityRole="tab" accessibilityState={{ selected: on }}>
+              <T cls={`text-sm font-bold ${on ? 'text-blue-200' : 'text-gray-300'}`}>{g} <T cls="text-xs font-semibold text-gray-500">{count}</T></T>
+            </P>
+          );
+        })}
+      </V>
+    ) : null}
     <V cls="overflow-hidden rounded-3xl border border-white/10 bg-[#0b0f19]">
-      {packages.map((pkg, i) => {
+      {shown.map((pkg, i) => {
         const on = selected?.id === pkg.id;
         const { intro, items } = splitDesc(pkg.desc, pkg.features);
         const hasMore = !!intro || items.length > 0;
@@ -95,6 +122,7 @@ function CompactList({ packages, selected, onPick, t, width }: { packages: Pkg[]
           </P>
         );
       })}
+    </V>
     </V>
   );
 }

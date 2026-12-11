@@ -16,10 +16,10 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key',
 );
 
-type Service = { id: string; name: string; description: string | null; duration: string | null; price: number | null; price_on_request?: boolean | null };
-type Draft = { id: string; name: string; description: string; duration: string; price: string; priceOnRequest: boolean };
+type Service = { id: string; name: string; description: string | null; duration: string | null; price: number | null; price_on_request?: boolean | null; group_name?: string | null };
+type Draft = { id: string; name: string; description: string; duration: string; price: string; priceOnRequest: boolean; group: string };
 
-const EMPTY: Draft = { id: '', name: '', description: '', duration: '', price: '', priceOnRequest: false };
+const EMPTY: Draft = { id: '', name: '', description: '', duration: '', price: '', priceOnRequest: false, group: '' };
 const panel = 'min-w-0 rounded-[var(--po-radius)] border border-white/[0.07] bg-gray-900/70 p-[var(--po-pad)] backdrop-blur';
 const input =
   'mt-2 w-full rounded-[calc(var(--po-radius)*0.6)] border border-transparent bg-white/[0.05] px-3 py-2.5 text-base text-white outline-none transition sm:text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20';
@@ -41,6 +41,7 @@ export default function ServicesPage() {
   const locked = !canEditCatalogData(business.plan, business.created_at);
   const setupUntil = business.plan === 'starter' && !locked ? setupEndsAt(business.created_at) : 0;
   const [services, setServices] = useState<Service[]>([]);
+  const groups = Array.from(new Set(services.map((x) => (x.group_name || '').trim()).filter(Boolean)));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -88,6 +89,7 @@ export default function ServicesPage() {
           name: draft.name.trim(),
           description: draft.description.trim(),
           duration: draft.duration.trim() || null,
+          group_name: draft.group.trim() || null,
           ...(draft.priceOnRequest ? { price_on_request: true } : { price, price_on_request: false }),
         }),
       });
@@ -170,6 +172,12 @@ export default function ServicesPage() {
             <input className={input} maxLength={150} required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
           </label>
           <label className="block text-xs font-medium text-slate-300 sm:col-span-2">
+            Grupa (neobavezno)
+            <input className={input} maxLength={40} list="service-groups" placeholder="npr. Šišanje, Brada, Bojanje" value={draft.group} onChange={(e) => setDraft({ ...draft, group: e.target.value })} />
+            <datalist id="service-groups">{groups.map((g) => <option key={g} value={g} />)}</datalist>
+            <span className="mt-1 block font-normal text-slate-500">Kad usluge imaju bar dvije grupe, kupci ih vide razvrstane, bez dugog listanja.</span>
+          </label>
+          <label className="block text-xs font-medium text-slate-300 sm:col-span-2">
             Opis
             <textarea className={input} rows={4} maxLength={1000} placeholder={"Kratak opis usluge\n- Prva stavka\n- Druga stavka"} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
             <span className="mt-1 block font-normal text-slate-500">Svaku stavku napišite u novom redu (npr. „- Usisavanje”). Kupci je vide kao listu s kvačicama.</span>
@@ -216,6 +224,7 @@ export default function ServicesPage() {
               <li key={service.id} className="flex flex-wrap items-start justify-between gap-3 py-4 first:pt-0 last:pb-0">
                 <div className="min-w-0 flex-1 basis-56">
                   <p className="break-words font-semibold text-white">{service.name}</p>
+                  {service.group_name && <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{service.group_name}</p>}
                   {service.description && <p className="mt-1 break-words text-xs text-slate-400">{service.description}</p>}
                   <p className="mt-1 text-xs text-blue-300">
                     {formatServicePrice(service)}
@@ -243,6 +252,7 @@ export default function ServicesPage() {
                         duration: service.duration || '',
                         price: service.price != null ? String(service.price) : '',
                         priceOnRequest: !!service.price_on_request,
+                        group: service.group_name || '',
                       });
                     }}
                     className="min-h-10 rounded-lg border border-white/10 px-3 text-xs font-semibold text-slate-200 hover:bg-white/5"
