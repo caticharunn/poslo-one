@@ -57,3 +57,18 @@ jobs:
           echo "HTTP $status"
           cat billing.txt; echo
           [ "$status" = "200" ]
+      - name: Pozovi /api/cron/ical (Booking/Airbnb kalendari; greška ovdje ne ruši ostalo)
+        if: always()
+        continue-on-error: true
+        env:
+          CRON_URL: ${{ secrets.CRON_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_URL" ] || [ -z "$CRON_SECRET" ]; then echo "CRON_URL/CRON_SECRET nisu postavljeni; preskačem."; exit 0; fi
+          case "$CRON_URL" in http://*|https://*) ;; *) CRON_URL="https://$CRON_URL" ;; esac
+          CRON_URL="${CRON_URL/#http:\/\//https://}"
+          CRON_URL="${CRON_URL%/}"
+          status=$(curl --silent --show-error --max-time 70 --output ical.txt --write-out '%{http_code}' \
+            -H "Authorization: Bearer $CRON_SECRET" "$CRON_URL/api/cron/ical") || { echo "curl nije uspio"; exit 1; }
+          echo "HTTP $status"; cat ical.txt; echo
+          [ "$status" = "200" ]
