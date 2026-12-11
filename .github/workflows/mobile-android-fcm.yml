@@ -1,0 +1,63 @@
+name: Android obavijesti (FCM ključ na Expo)
+
+# Ručno pokretanje, jednom: ključ servisnog naloga iz Firebasea (tajna FCM_SERVICE_ACCOUNT_JSON, unosi je vlasnik)
+# upisuje se na expo.dev za one.poslo.app, da Expo može slati obavijesti na Android. Ključ se nigdje ne ispisuje.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Upis ključa na Expo
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          FCM_JSON: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON }}
+          PROJECT_ID: dc4427ae-3535-41fb-b568-9d0221d7441b
+          PACKAGE: one.poslo.app
+        run: |
+          if [ -z "$FCM_JSON" ]; then echo "::error::Nedostaje tajna FCM_SERVICE_ACCOUNT_JSON"; exit 1; fi
+          cat > fcm.mjs <<'JS'
+          const gql = async (query, variables) => {
+            const r = await fetch('https://api.expo.dev/graphql', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.EXPO_TOKEN}` },
+              body: JSON.stringify({ query, variables }),
+            });
+            const j = await r.json();
+            if (j.errors) throw new Error(j.errors.map((e) => e.message).join('; '));
+            return j.data;
+          };
+          let key;
+          try { key = JSON.parse(process.env.FCM_JSON); } catch { throw new Error('Tajna nije ispravan JSON (zalijepi cijeli sadržaj datoteke).'); }
+          if (key.type !== 'service_account' || !key.private_key) throw new Error('Ovo nije ključ servisnog naloga iz Firebasea.');
+          console.log('Firebase projekat:', key.project_id);
+          const appId = process.env.PROJECT_ID, pkg = process.env.PACKAGE;
+          const info = await gql(`query($appId: String!, $pkg: String!) { app { byId(appId: $appId) { id ownerAccount { id }
+            androidAppCredentials(filter: { applicationIdentifier: $pkg }) { id googleServiceAccountKeyForFcmV1 { id } } } } }`, { appId, pkg });
+          const app = info.app.byId;
+          const created = await gql(`mutation($input: GoogleServiceAccountKeyInput!, $accountId: ID!) { googleServiceAccountKey {
+            createGoogleServiceAccountKey(googleServiceAccountKeyInput: $input, accountId: $accountId) { id } } }`,
+            { input: { jsonKey: key }, accountId: app.ownerAccount.id });
+          const keyId = created.googleServiceAccountKey.createGoogleServiceAccountKey.id;
+          const existing = app.androidAppCredentials[0];
+          if (existing) {
+            await gql(`mutation($id: ID!, $keyId: ID!) { androidAppCredentials { setGoogleServiceAccountKeyForFcmV1(id: $id, googleServiceAccountKeyId: $keyId) { id } } }`,
+              { id: existing.id, keyId });
+            console.log('Ključ postavljen na postojeće Android podatke za', pkg);
+          } else {
+            await gql(`mutation($input: AndroidAppCredentialsInput!, $appId: ID!, $pkg: String!) { androidAppCredentials {
+              createAndroidAppCredentials(androidAppCredentialsInput: $input, appId: $appId, applicationIdentifier: $pkg) { id } } }`,
+              { input: { googleServiceAccountKeyForFcmV1Id: keyId }, appId: app.id, pkg });
+            console.log('Napravljen', pkg, 'na Expu i postavljen FCM ključ');
+          }
+          JS
+          node fcm.mjs
+          rm -f fcm.mjs
