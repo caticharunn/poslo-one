@@ -10,7 +10,7 @@ export type CatalogBusiness = { slug: string; name: string; city: string; catego
 // Firme koje rade, ali se ne prikazuju u katalogu, pretrazi ni sitemapu (npr. probna firma za Googleov pregled aplikacije).
 export const HIDDEN_SLUGS = new Set(['demo-google-pregled', 'autosjaj-mostar-demo']);
 // Demo firme koje se privremeno vide u katalogu (npr. dok Apple pregleda aplikaciju), ali ne idu u pretragu ni sitemapu.
-export const CATALOG_VISIBLE_DEMO = new Set(['autosjaj-mostar-demo']);
+export const CATALOG_VISIBLE_DEMO = new Set<string>([]); // Apple je odobrio aplikaciju 11.12.2026: AutoSjaj više nije u katalogu (prijava za demo ostaje).
 
 export async function getCatalogBusinesses(): Promise<CatalogBusiness[] | null> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
