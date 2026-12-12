@@ -23,7 +23,7 @@ as $$
 $$;
 
 -- 2) Zaštita od preklapanja: isto kao do sada, plus istekli zahtjevi više ne blokiraju termin.
---    Jedina promjena u odnosu na postojeću funkciju je red označen s "FAZA 1".
+--    Jedine promjene u odnosu na postojeću funkciju su dva reda označena s "FAZA 1".
 create or replace function public.poslo_reservation_guard()
 returns trigger
 language plpgsql
@@ -46,8 +46,10 @@ begin
      and old.business_id is not distinct from new.business_id
      and old.reservation_date is not distinct from new.reservation_date
      and old.duration_minutes is not distinct from new.duration_minutes
-     and old.service_name is not distinct from new.service_name then
+     and old.service_name is not distinct from new.service_name
+     and not public.poslo_pending_expired(old.status, old.created_at, old.reservation_date) then -- FAZA 1
     return new; -- red je već zauzimao isti termin; mijenja se npr. samo status ili datum slanja podsjetnika
+                -- (FAZA 1: istekli zahtjev više ne drži termin, pa njegova potvrda ponovo prolazi provjeru zauzetosti)
   end if;
   v_start := public.poslo_parse_start(new.reservation_date);
   if v_start is null then
@@ -161,36 +163,59 @@ grant execute on function public.poslo_cron_unlock(text, boolean, text) to servi
 
 commit;
 
--- 5) Planer (izvršava se poslije commita; extensions se ne mogu uvijek praviti u transakciji).
+-- 5) Planer: ekstenzije, podešavanje po projektu i dnevnik poziva. Poslovi se NE zakazuju ovdje,
+--    nego posebnom skriptom za svaki projekat (aktivacija_produkcija.sql ili aktivacija_test.sql).
 create extension if not exists pg_net with schema extensions;
 create extension if not exists pg_cron with schema pg_catalog;
 
--- Poziv rute s jednokratnim tokenom. Adresa je fiksna (produkcija) da se ništa ne može preusmjeriti.
+-- Adresa aplikacije koju planer zove. Prazno = "suhi rad": poziv se samo upiše u dnevnik, bez HTTP-a.
+create table if not exists public.poslo_cron_config (
+  id boolean primary key default true check (id),
+  base_url text check (base_url is null or base_url in ('https://poslo.one')),
+  environment text not null check (environment in ('produkcija', 'test'))
+);
+alter table public.poslo_cron_config enable row level security;
+revoke all on public.poslo_cron_config from anon, authenticated;
+
+-- Dnevnik svakog poziva planera (provjera intervala i da ništa ne ide dvaput).
+create table if not exists public.poslo_cron_calls (
+  id bigserial primary key,
+  path text not null,
+  called_at timestamptz not null default now(),
+  mode text not null,          -- 'http' ili 'suho'
+  request_id bigint            -- pg_net id zahtjeva (odgovor je u net._http_response)
+);
+alter table public.poslo_cron_calls enable row level security;
+revoke all on public.poslo_cron_calls from anon, authenticated;
+
 create or replace function public.poslo_cron_call(p_path text)
 returns bigint
 language plpgsql
 security definer
 set search_path to ''
 as $$
-declare v_token text := encode(extensions.gen_random_bytes(24), 'hex');
+declare
+  v_token text := encode(extensions.gen_random_bytes(24), 'hex');
+  v_base text;
+  v_req bigint;
 begin
   if p_path not in ('/api/cron/reservations', '/api/cron/ical', '/api/cron/billing', '/api/cron/marketing') then
     raise exception 'nedozvoljena ruta';
   end if;
+  select base_url into v_base from public.poslo_cron_config where id;
   delete from public.poslo_cron_tokens where created_at < now() - interval '10 minutes';
+  if v_base is null then
+    insert into public.poslo_cron_calls (path, mode) values (p_path, 'suho');
+    return null;
+  end if;
   insert into public.poslo_cron_tokens (token, path) values (v_token, p_path);
-  return net.http_get(
-    url := 'https://poslo.one' || p_path,
+  v_req := net.http_get(
+    url := v_base || p_path,
     headers := jsonb_build_object('x-poslo-cron-token', v_token, 'user-agent', 'POSLO ONE pg_cron'),
     timeout_milliseconds := 65000
   );
+  insert into public.poslo_cron_calls (path, mode, request_id) values (p_path, 'http', v_req);
+  return v_req;
 end;
 $$;
 revoke all on function public.poslo_cron_call(text) from public, anon, authenticated;
-
-select cron.schedule('poslo-reservations', '* * * * *', $$select public.poslo_cron_call('/api/cron/reservations')$$);
-select cron.schedule('poslo-ical', '*/2 * * * *', $$select public.poslo_cron_call('/api/cron/ical')$$);
-select cron.schedule('poslo-billing', '*/15 * * * *', $$select public.poslo_cron_call('/api/cron/billing')$$);
--- Marketing namjerno ostaje samo na GitHub planeru dok ga posebno ne odobriš (ne mijenjamo ritam slanja).
--- Čišćenje dnevnika planera i pg_net odgovora (da baza ne raste).
-select cron.schedule('poslo-cron-cleanup', '17 3 * * *', $$delete from cron.job_run_details where end_time < now() - interval '7 days'$$);

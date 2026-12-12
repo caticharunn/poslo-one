@@ -17,6 +17,8 @@ drop function if exists public.poslo_cron_try_lock(text, integer);
 drop function if exists public.poslo_cron_unlock(text, boolean, text);
 drop function if exists public.poslo_pending_expired(text, timestamptz, text);
 drop table if exists public.poslo_cron_tokens;
+drop table if exists public.poslo_cron_calls;
+drop table if exists public.poslo_cron_config;
 drop table if exists public.poslo_cron_state;
 commit;
 -- pg_cron i pg_net ostaju instalirani (bez poslova ne rade ništa); po želji:

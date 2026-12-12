@@ -4,6 +4,7 @@ import {
   TARGET_STATUS,
   actionFromLegacyStatus,
   canApply,
+  isExpiredPending,
   durationOf,
   findConflict,
   parseAction,
@@ -71,6 +72,14 @@ export async function PATCH(request: NextRequest) {
     if (!canApply(current.status, action)) {
       return NextResponse.json(
         { error: 'Ova promjena nije moguća: rezervacija je već ' + String(current.status || 'obrađena').toLowerCase() + '.', reservation: current },
+        { status: 409 }
+      );
+    }
+
+    // Istekli zahtjev (24 h bez odgovora ili je termin počeo) se ne može potvrditi: termin je možda već dat drugome.
+    if (action === 'confirm' && isExpiredPending(current)) {
+      return NextResponse.json(
+        { error: 'Ovaj zahtjev je istekao (24 sata bez odgovora ili je termin već počeo). Termin je slobodan za druge; dogovorite novi termin s klijentom.', reservation: current },
         { status: 409 }
       );
     }
