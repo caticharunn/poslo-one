@@ -56,6 +56,26 @@ async function accessToken(mode: PaypalMode): Promise<string> {
   return json.access_token;
 }
 
+// Greška PayPal API-ja sa statusom i PayPal oznakom (npr. 404 RESOURCE_NOT_FOUND / INVALID_RESOURCE_ID).
+export class PaypalApiError extends Error {
+  status: number;
+  paypalName: string;
+  issues: string[];
+  constructor(status: number, paypalName: string, issues: string[]) {
+    super(`PayPal zahtjev nije uspio (${status}).`);
+    this.name = 'PaypalApiError';
+    this.status = status;
+    this.paypalName = paypalName;
+    this.issues = issues;
+  }
+}
+
+// Narudžba ne postoji na PayPalu: samo 404 s PayPal oznakom RESOURCE_NOT_FOUND i razlogom INVALID_RESOURCE_ID.
+// Prijava, mreža, 5xx ili druge 404 greške se NE računaju (ne smiju zatvoriti stvarnu uplatu).
+export function isMissingPaypalOrder(e: unknown) {
+  return e instanceof PaypalApiError && e.status === 404 && e.paypalName === 'RESOURCE_NOT_FOUND' && e.issues.includes('INVALID_RESOURCE_ID');
+}
+
 export async function paypalApi<T = Record<string, unknown>>(path: string, init: { method?: string; body?: unknown; requestId?: string } = {}): Promise<T> {
   const mode = paypalMode();
   const token = await accessToken(mode);
@@ -75,7 +95,7 @@ export async function paypalApi<T = Record<string, unknown>>(path: string, init:
   const json = text ? JSON.parse(text) : {};
   if (!response.ok) {
     console.error('PayPal greška', path, response.status, text.slice(0, 500));
-    throw new Error(`PayPal zahtjev nije uspio (${response.status}).`);
+    throw new PaypalApiError(response.status, String((json as { name?: unknown }).name || ''), (json as { details?: { issue?: unknown }[] }).details?.map((d) => String(d.issue || '')) || []);
   }
   return json as T;
 }

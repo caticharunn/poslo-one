@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { paypalApi, paypalMode, cancelPaypalSubscription } from './paypal';
+import { paypalApi, paypalMode, cancelPaypalSubscription, isMissingPaypalOrder } from './paypal';
 import { PRICES, PLAN_NAMES, type BillingPeriod, type PaidPlan } from './billingPrices';
 
 // Jednokratna uplata za 1 ili 12 mjeseci (PayPal Orders API).
@@ -66,6 +66,15 @@ export async function createPaypalOrder(admin: SupabaseClient, businessId: strin
   return { orderId: order.id, url };
 }
 
+export class PaypalOrderMissing extends Error {
+  orderId: string;
+  constructor(orderId: string) {
+    super('PayPal narudžba ne postoji.');
+    this.name = 'PaypalOrderMissing';
+    this.orderId = orderId;
+  }
+}
+
 export type SettleResult =
   | { state: 'paid'; plan: string; periodEnd: string; applied: boolean }
   | { state: 'pending' | 'not_approved' | 'failed'; message: string };
@@ -82,7 +91,14 @@ export async function settlePaypalOrder(admin: SupabaseClient, payment: PaymentR
     return { state: 'paid', plan: String(data?.plan || payment.plan), periodEnd: String(data?.period_end || ''), applied: false };
   }
 
-  let order = await paypalApi<Order>(`/v2/checkout/orders/${payment.order_id}`);
+  let order: Order;
+  try {
+    order = await paypalApi<Order>(`/v2/checkout/orders/${payment.order_id}`);
+  } catch (e) {
+    // Samo čitanje narudžbe može reći "ne postoji"; greška kod naplate (capture) se nikad ne tumači tako.
+    if (isMissingPaypalOrder(e)) throw new PaypalOrderMissing(payment.order_id);
+    throw e;
+  }
   if (order.status === 'APPROVED') {
     order = await paypalApi<Order>(`/v2/checkout/orders/${payment.order_id}/capture`, {
       method: 'POST',
@@ -148,6 +164,14 @@ export async function settlePendingPayments(admin: SupabaseClient, onPaid?: (p: 
         closed++;
       }
     } catch (e) {
+      // Narudžba ne postoji na PayPalu (npr. stara test-narudžba): zatvara se odmah i više se ne provjerava.
+      // Samo kad je PayPal izričito rekao "ne postoji" za tu narudžbu, a uplata je i dalje "na čekanju" i starija od 1 h.
+      if (e instanceof PaypalOrderMissing && Date.parse(p.created_at) < now - 3600000) {
+        await admin.from('billing_payments').update({ status: 'failed' }).eq('order_id', p.order_id).eq('status', 'pending').eq('mode', p.mode);
+        console.warn('PayPal narudžba ne postoji, uplata zatvorena:', p.order_id);
+        closed++;
+        continue;
+      }
       console.error('Provjera uplate nije uspjela', p.order_id, e);
       // Narudžba koju PayPal više ne prepoznaje (istekla, napuštena) zatvara se nakon 3 dana.
       if (Date.parse(p.created_at) < now - 3 * 86400000) {
