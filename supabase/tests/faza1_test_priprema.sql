@@ -1,10 +1,14 @@
 -- PRIPREMA TEST PROJEKTA (woixwqpnpqteguntgmcq) ZA FAZU 1. NE IZVRŠAVATI NA PRODUKCIJI.
 -- Samo struktura s produkcije (kolone, funkcije, trigger), bez ijednog stvarnog podatka.
+-- Korak 0 (jednom, ručno, SAMO na TEST projektu woixwqpnpqteguntgmcq):
+--   create table if not exists public.poslo_environment (name text primary key check (name = 'test'));
+--   insert into public.poslo_environment values ('test') on conflict do nothing;
+-- Produkcija tu tabelu nema, pa se skripta ispod na produkciji odbije pokrenuti.
 do $$
 begin
-  -- Zaštita: na TEST-u su sve adrese izmišljene (@example.invalid). Ako postoji ijedna stvarna, ovo je produkcija.
-  if exists (select 1 from auth.users where email is not null and email !~* '\.invalid$') then
-    raise exception 'Ovo nije TEST baza (postoje stvarni korisnici). Prekid.';
+  if to_regclass('public.poslo_environment') is null
+     or not exists (select 1 from public.poslo_environment where name = 'test') then
+    raise exception 'Ovo nije TEST baza (nema oznake poslo_environment = test). Prekid.';
   end if;
 end $$;
 
