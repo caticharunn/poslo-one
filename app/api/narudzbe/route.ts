@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit, clientIp } from '../../../utils/rateLimit';
 import { createClient } from '@supabase/supabase-js';
-import { buildReservationPayload, durationOf, findConflict, startMs, STATUS_LABEL } from '../../../utils/reservationFlow';
+import { buildReservationPayload, durationOf, effectiveStatus, findConflict, startMs, STATUS_LABEL } from '../../../utils/reservationFlow';
 import { escapeHtml } from '../../../utils/marketingEmail';
 import { notifyBusinessPush } from '../../../utils/pushSender';
 import { reservationStartMs } from '../../../utils/reservationRules';
@@ -54,10 +54,13 @@ export async function GET(request: NextRequest) {
         }
 
         const result = await supabase.from('reservations')
-            .select('reservation_date, duration_minutes, status, service_name')
+            .select('reservation_date, duration_minutes, status, service_name, created_at')
             .eq('business_id', businessResult.data.id);
         if (result.error) throw result.error;
-        return NextResponse.json({ success: true, data: result.data });
+        // Istekli zahtjevi se odmah prikazuju kao 'Isteklo' (slobodan termin), bez čekanja planera.
+        const now = Date.now();
+        const data = (result.data || []).map((r) => ({ reservation_date: r.reservation_date, duration_minutes: r.duration_minutes, service_name: r.service_name, status: effectiveStatus(r, now) }));
+        return NextResponse.json({ success: true, data });
     } catch (error: unknown) {
         return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
     }

@@ -90,7 +90,7 @@ export async function PATCH(request: NextRequest) {
       if (start !== null) {
         const { data: others, error: othersError } = await admin
           .from('reservations')
-          .select('id, reservation_date, duration_minutes, status')
+          .select('id, reservation_date, duration_minutes, status, created_at')
           .eq('business_id', businessId)
           .neq('id', id);
         if (othersError) throw othersError;
