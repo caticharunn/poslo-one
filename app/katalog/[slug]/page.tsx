@@ -11,6 +11,7 @@ import { knownIsFirm, loadBusinessProfile } from "../../../utils/profileCache";
 import { readQuick, writeQuick } from "../../../utils/quickCache";
 import { CATALOG_CATEGORIES, categoryBySlug, categoryOf, categoryText } from "../../../utils/catalog";
 import { useLang, useT } from "../../../components/site/LangProvider";
+import { citySlug } from "../../../utils/freeSlots";
 
 const TEXT = {
   bs: {
@@ -89,6 +90,19 @@ function CategoryPartnersPage({ categorySlug }: { categorySlug: string }) {
               </span>
               <h1 className="mb-2 mt-3 text-3xl font-black tracking-tight text-white md:text-5xl">{ct.title}</h1>
               <p className="max-w-xl text-sm text-gray-400">{ct.description}</p>
+              {/* Stranice po gradu (slobodni termini, za Google): samo gradovi u kojima ova djelatnost ima firmi. */}
+              {(() => {
+                const cities = [...new Set(businesses.filter((b) => categoryOf(b.category) === categorySlug && b.city.trim()).map((b) => b.city.trim()))];
+                return cities.length > 0 ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {cities.map((c) => (
+                      <Link key={c} href={`/katalog/${categorySlug}/${citySlug(c)}`} className="rounded-full border border-white/10 px-3 py-1 text-xs font-semibold text-blue-300 hover:border-blue-500/60">
+                        {ct.title}, {c}
+                      </Link>
+                    ))}
+                  </div>
+                ) : null;
+              })()}
               {city && (
                 <p className="mt-3 text-xs text-slate-400">
                   {t.city} <span className="font-semibold text-white">{city}</span>{" "}
