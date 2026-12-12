@@ -4,6 +4,7 @@ import {
   TARGET_STATUS,
   actionFromLegacyStatus,
   canApply,
+  isExpiredPending,
   durationOf,
   findConflict,
   parseAction,
@@ -75,6 +76,14 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
+    // Istekli zahtjev (24 h bez odgovora ili je termin počeo) se ne može potvrditi: termin je možda već dat drugome.
+    if (action === 'confirm' && isExpiredPending(current)) {
+      return NextResponse.json(
+        { error: 'Ovaj zahtjev je istekao (24 sata bez odgovora ili je termin već počeo). Termin je slobodan za druge; dogovorite novi termin s klijentom.', reservation: current },
+        { status: 409 }
+      );
+    }
+
     const update: Record<string, unknown> = { status: TARGET_STATUS[action] };
 
     if (action === 'confirm' || action === 'reschedule') {
@@ -90,7 +99,7 @@ export async function PATCH(request: NextRequest) {
       if (start !== null) {
         const { data: others, error: othersError } = await admin
           .from('reservations')
-          .select('id, reservation_date, duration_minutes, status')
+          .select('id, reservation_date, duration_minutes, status, created_at')
           .eq('business_id', businessId)
           .neq('id', id);
         if (othersError) throw othersError;

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { authorizeCron, withCronLock } from '../../../../utils/cronAuth';
 import { createClient } from '@supabase/supabase-js';
-import { timingSafeEqual } from 'crypto';
 import { runReservationLifecycle } from '../../../../utils/reservationRules';
 import { processRebookReminders } from '../../../../utils/growthEmails';
 import { retryFetch } from '../../../../utils/supabaseRetryFetch';
@@ -10,91 +10,85 @@ export const dynamic = 'force-dynamic';
 
 const FROM_EMAIL = 'POSLO ONE <info@poslo.one>';
 
-function authorized(request: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return 'missing' as const; // bez tajne ruta je ZATVORENA, nikad otvorena
-  const given = request.headers.get('authorization') || '';
-  const expected = 'Bearer ' + secret;
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b) ? ('ok' as const) : ('denied' as const);
-}
-
 function formatDate(value: string) {
   const [date, time] = value.split('T');
   const p = (date || '').split('-');
   return (p.length === 3 ? p[2] + '.' + p[1] + '.' + p[0] + '.' : date) + (time ? ' u ' + time.slice(0, 5) : '');
 }
 
-// Poziva ga vanjski planer (GitHub Actions) svakih ~15 min: ističe zahtjeve i šalje podsjetnike 24 h prije termina.
+// Pozivaju ga planer u bazi (pg_cron, svake minute) i GitHub (rezerva): ističe zahtjeve i šalje podsjetnike 24 h prije termina.
 export async function GET(request: NextRequest) {
-  const auth = authorized(request);
-  if (auth === 'missing') return NextResponse.json({ error: 'Cron nije konfigurisan.' }, { status: 503 });
-  if (auth === 'denied') return NextResponse.json({ error: 'Nedozvoljeno.' }, { status: 401 });
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return NextResponse.json({ error: 'Nedostaje serverska Supabase konfiguracija.' }, { status: 503 });
   const admin = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: retryFetch } });
+  const auth = await authorizeCron(request, admin, '/api/cron/reservations');
+  if (auth === 'missing') return NextResponse.json({ error: 'Cron nije konfigurisan.' }, { status: 503 });
+  if (auth === 'denied') return NextResponse.json({ error: 'Nedozvoljeno.' }, { status: 401 });
+  // Isti posao ne radi dvaput u isto vrijeme (GitHub i planer u bazi mogu stići zajedno).
+  const run = await withCronLock(admin, 'reservations', 120, async () => {
 
-  try {
-    const businessNames = new Map<string, string>();
-    const summary = await runReservationLifecycle(admin, Date.now(), async (row) => {
-      const apiKey = process.env.RESEND_API_KEY;
-      const to = typeof row.customer_email === 'string' ? row.customer_email : '';
-      let name = row.business_id ? businessNames.get(row.business_id) : undefined;
-      if (!name && row.business_id) {
-        const { data } = await admin.from('businesses').select('name').eq('id', row.business_id).maybeSingle();
-        name = data?.name || '';
-        businessNames.set(row.business_id, name || '');
-      }
-      const uid = typeof (row as { user_id?: unknown }).user_id === 'string' ? String((row as { user_id?: unknown }).user_id) : '';
-      let nativeSent = 0;
-      if (uid) {
-        nativeSent = (await sendNativeToUsers(admin, [uid], {
-          title: 'Podsjetnik: termin sutra',
-          body: String(row.service_name || 'Termin') + (name ? ' kod ' + name : '') + ', ' + formatDate(String(row.reservation_date || '')),
-          url: 'https://poslo.one/termini',
-        })).sent;
-      }
-      if (!apiKey || !to) return nativeSent > 0;
-      const { Resend } = await import('resend');
+    try {
+      const businessNames = new Map<string, string>();
+      const summary = await runReservationLifecycle(admin, Date.now(), async (row) => {
+        const apiKey = process.env.RESEND_API_KEY;
+        const to = typeof row.customer_email === 'string' ? row.customer_email : '';
+        let name = row.business_id ? businessNames.get(row.business_id) : undefined;
+        if (!name && row.business_id) {
+          const { data } = await admin.from('businesses').select('name').eq('id', row.business_id).maybeSingle();
+          name = data?.name || '';
+          businessNames.set(row.business_id, name || '');
+        }
+        const uid = typeof (row as { user_id?: unknown }).user_id === 'string' ? String((row as { user_id?: unknown }).user_id) : '';
+        let nativeSent = 0;
+        if (uid) {
+          nativeSent = (await sendNativeToUsers(admin, [uid], {
+            title: 'Podsjetnik: termin sutra',
+            body: String(row.service_name || 'Termin') + (name ? ' kod ' + name : '') + ', ' + formatDate(String(row.reservation_date || '')),
+            url: 'https://poslo.one/termini',
+          })).sent;
+        }
+        if (!apiKey || !to) return nativeSent > 0;
+        const { Resend } = await import('resend');
 
-      const resend = new Resend(apiKey);
-      const when = formatDate(String(row.reservation_date || ''));
-      const result = await resend.emails.send({
-        from: FROM_EMAIL,
-        to,
-        subject: 'Podsjetnik na termin - ' + (name || 'POSLO ONE'),
-        html:
-          '<div style="font-family:Arial,sans-serif;max-width:600px;color:#1f2937">' +
-          '<h2 style="color:#2563eb">Podsjetnik na termin</h2>' +
-          '<p>Pozdrav' + (row.customer_name ? ' ' + String(row.customer_name) : '') + ', podsjećamo te da imaš termin kod <b>' + (name || 'firme') + '</b>.</p>' +
-          '<p><b>Usluga:</b> ' + String(row.service_name || '') + '<br><b>Termin:</b> ' + when + '</p>' +
-          '<p>Termin možeš otkazati putem platforme najkasnije 2 sata prije početka.</p></div>',
+        const resend = new Resend(apiKey);
+        const when = formatDate(String(row.reservation_date || ''));
+        const result = await resend.emails.send({
+          from: FROM_EMAIL,
+          to,
+          subject: 'Podsjetnik na termin - ' + (name || 'POSLO ONE'),
+          html:
+            '<div style="font-family:Arial,sans-serif;max-width:600px;color:#1f2937">' +
+            '<h2 style="color:#2563eb">Podsjetnik na termin</h2>' +
+            '<p>Pozdrav' + (row.customer_name ? ' ' + String(row.customer_name) : '') + ', podsjećamo te da imaš termin kod <b>' + (name || 'firme') + '</b>.</p>' +
+            '<p><b>Usluga:</b> ' + String(row.service_name || '') + '<br><b>Termin:</b> ' + when + '</p>' +
+            '<p>Termin možeš otkazati putem platforme najkasnije 2 sata prije početka.</p></div>',
+        });
+        return !result.error;
       });
-      return !result.error;
-    });
-    // Poziv na ponovni termin: greška ovdje ne ruši ostatak crona.
-    let rebook: { rebookSent: number } | { rebookError: true } = { rebookSent: 0 };
-    try {
-      rebook = await processRebookReminders(admin);
-    } catch (e) {
-      console.error('Poziv na ponovni termin nije obrađen:', e);
-      rebook = { rebookError: true };
+      // Poziv na ponovni termin: greška ovdje ne ruši ostatak crona.
+      let rebook: { rebookSent: number } | { rebookError: true } = { rebookSent: 0 };
+      try {
+        rebook = await processRebookReminders(admin);
+      } catch (e) {
+        console.error('Poziv na ponovni termin nije obrađen:', e);
+        rebook = { rebookError: true };
+      }
+      // Kontakt klijenata: ponovo uskladi rezervacije korisnika kod kojih automatsko usklađivanje nije uspjelo.
+      let contactResync: number | null = null;
+      try {
+        const { data, error } = await admin.rpc('poslo_retry_contact_sync');
+        if (error) throw error;
+        contactResync = typeof data === 'number' ? data : null;
+      } catch (e) {
+        console.error('Ponovno usklađivanje kontakta nije uspjelo:', e);
+      }
+      return NextResponse.json({ success: true, ...summary, ...rebook, contactResync });
+    } catch (error) {
+      console.error('Cron rezervacija nije uspio:', error);
+      return NextResponse.json({ error: 'Obrada nije uspjela.' }, { status: 500 });
     }
-    // Kontakt klijenata: ponovo uskladi rezervacije korisnika kod kojih automatsko usklađivanje nije uspjelo.
-    let contactResync: number | null = null;
-    try {
-      const { data, error } = await admin.rpc('poslo_retry_contact_sync');
-      if (error) throw error;
-      contactResync = typeof data === 'number' ? data : null;
-    } catch (e) {
-      console.error('Ponovno usklađivanje kontakta nije uspjelo:', e);
-    }
-    return NextResponse.json({ success: true, ...summary, ...rebook, contactResync });
-  } catch (error) {
-    console.error('Cron rezervacija nije uspio:', error);
-    return NextResponse.json({ error: 'Obrada nije uspjela.' }, { status: 500 });
-  }
+  }, (res) => res.status < 400);
+  return run.skipped ? NextResponse.json({ ok: true, skipped: 'posao već radi' }) : run.result;
 }

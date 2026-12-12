@@ -82,7 +82,23 @@ export function durationOf(minutes: unknown) {
   return Number.isFinite(n) && n >= 30 && n <= 60 * 1440 ? n : 120;
 }
 
-export type Slot = { id?: string; reservation_date: unknown; duration_minutes?: unknown; status?: unknown };
+export type Slot = { id?: string; reservation_date: unknown; duration_minutes?: unknown; status?: unknown; created_at?: unknown };
+
+// Zahtjev (čeka vlasnika) ističe 24 h od kreiranja ili kad termin počne. Takav zahtjev odmah oslobađa termin,
+// i prije nego što ga planer upiše kao 'Isteklo' (isto pravilo kao poslo_pending_expired u bazi).
+export const PENDING_TTL_MS = 24 * 3600000;
+export function isExpiredPending(row: { status?: unknown; created_at?: unknown; reservation_date?: unknown }, now = Date.now()) {
+  if (statusKind(row.status) !== 'pending') return false;
+  const created = typeof row.created_at === 'string' ? Date.parse(row.created_at) : NaN;
+  if (Number.isFinite(created) && created + PENDING_TTL_MS <= now) return true;
+  const s = startMs(row.reservation_date);
+  return s !== null && s <= now;
+}
+
+// Status kakav vide klijenti i kalendar: istekli zahtjev se prikazuje kao 'Isteklo'.
+export function effectiveStatus(row: { status?: unknown; created_at?: unknown; reservation_date?: unknown }, now = Date.now()) {
+  return isExpiredPending(row, now) ? STATUS_LABEL.expired : row.status;
+}
 
 // Preklapanje s drugim rezervacijama iste firme. Otkazane i istekle se ne računaju (kao i na javnoj stranici): njihov termin je slobodan.
 export function findConflict(candidate: { id?: string; start: number; durationMinutes: number }, others: Slot[]) {
@@ -90,6 +106,7 @@ export function findConflict(candidate: { id?: string; start: number; durationMi
   for (const other of others) {
     if (candidate.id && other.id === candidate.id) continue;
     if (['cancelled', 'expired'].includes(statusKind(other.status))) continue;
+    if (isExpiredPending(other)) continue;
     const s = startMs(other.reservation_date);
     if (s === null) continue;
     const e = s + durationOf(other.duration_minutes) * 60000;

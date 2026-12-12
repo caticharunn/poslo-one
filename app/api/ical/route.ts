@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { buildIcal } from '../../../utils/ical';
-import { STATUS_LABEL } from '../../../utils/reservationFlow';
+import { STATUS_LABEL, isExpiredPending } from '../../../utils/reservationFlow';
 
 // Javni iCal jedne smještajne jedinice (link s tajnim tokenom) za Booking.com, Airbnb i slično.
 // Sadrži samo zauzete dane, bez imena i telefona gostiju.
@@ -26,11 +26,11 @@ export async function GET(request: NextRequest) {
   if (!unit.data) return new NextResponse('Not found', { status: 404 });
   const unitName = String(unit.data.name).trim();
   const since = new Date(Date.now() - 31 * 86400000).toISOString().slice(0, 10);
-  const res = await admin.from('reservations').select('id, service_name, reservation_date, duration_minutes, status')
+  const res = await admin.from('reservations').select('id, service_name, reservation_date, duration_minutes, status, created_at')
     .eq('business_id', exp.data.business_id).gte('reservation_date', since).limit(2000);
   if (res.error) return new NextResponse('Unavailable', { status: 503 });
   const stays = (res.data || [])
-    .filter((r) => String(r.service_name || '').trim() === unitName && !INACTIVE.has(String(r.status || '').toLowerCase().trim()) && r.status !== STATUS_LABEL.cancelled)
+    .filter((r) => String(r.service_name || '').trim() === unitName && !isExpiredPending(r) && !INACTIVE.has(String(r.status || '').toLowerCase().trim()) && r.status !== STATUS_LABEL.cancelled)
     .map((r) => {
       const start = String(r.reservation_date || '');
       const minutes = Number(r.duration_minutes) || 0;
