@@ -16,6 +16,7 @@ import { signOutEverywhere } from '../../src/push';
 import AuthForm from '../../src/AuthForm';
 import NotificationBell from '../../src/panel/NotificationBell';
 import { PanelTheme, useAccent } from '../../src/panel/theme';
+import { leaveGuard } from '../../src/panel/unsaved';
 
 // Panel za firme: zaglavlje, meni s lijeve strane i donja traka, prepisano iz app/dashboard/layout.tsx.
 function Shell() {
@@ -102,7 +103,7 @@ function Shell() {
     slide.setValue((now > before ? 1 : -1) * screenW);
     Animated.timing(slide, { toValue: 0, duration: 250, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
-  const go = (item: NavItem) => { setMenu(false); router.replace(appRoute(item.href) as any); };
+  const go = (item: NavItem) => { setMenu(false); leaveGuard(() => router.replace(appRoute(item.href) as any)); };
   const q = query.trim().toLowerCase();
   const match = (i: NavItem) => !q || labelOf(i).toLowerCase().includes(q);
 
@@ -145,7 +146,7 @@ function Shell() {
         </V>
         <V cls="flex flex-row items-center gap-2">
         <NotificationBell businessId={business.id} />
-        <P onPress={() => router.navigate('/profil')} accessibilityLabel="Moj profil" cls="h-9 w-9 items-center justify-center rounded-full border border-blue-500/30 bg-blue-500/15">
+        <P onPress={() => leaveGuard(() => router.navigate('/profil'))} accessibilityLabel="Moj profil" cls="h-9 w-9 items-center justify-center rounded-full border border-blue-500/30 bg-blue-500/15">
           <T cls="text-xs font-bold text-blue-300">{initials}</T>
         </P>
         </V>
@@ -201,7 +202,7 @@ function Shell() {
               {SECTIONS[1].items.filter(match).map((it, i) => <Stagger key={it.href} v={items} i={i + main.length}>{navLink(it)}</Stagger>)}
             </ScrollView>
             <V cls="gap-1 px-3 pt-2">
-              <P onPress={() => { setMenu(false); if (router.canGoBack()) router.back(); else router.replace('/'); }} cls="flex h-10 flex-row items-center gap-3 rounded-xl px-1">
+              <P onPress={() => { setMenu(false); leaveGuard(() => { if (router.canGoBack()) router.back(); else router.replace('/'); }); }} cls="flex h-10 flex-row items-center gap-3 rounded-xl px-1">
                 <Icon name="home" size={18} color="#64748b" /><T cls="text-sm font-medium text-slate-400">Nazad u aplikaciju</T>
               </P>
               <V cls="flex flex-row items-center gap-2.5 rounded-xl bg-gray-900 p-2.5">

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, type FormEvent, type ReactNode } from 'react';
+import { useState, useEffect, useCallback, type FormEvent, type ReactNode } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { useBusiness } from '../_lib/business-context';
 import Icon from '../_components/icons';
@@ -10,6 +10,7 @@ import { CATALOG_CATEGORIES, categoryOf } from '../../../utils/catalog';
 import { canEditCatalogData, setupEndsAt } from '../../../utils/plan';
 import { normalizeSchedule, type Schedule } from '../../../utils/schedule';
 import { Breaks, PartDayBlocks, SlotStepPicker, WorkWeek } from './ScheduleEditor';
+import UnsavedBar from '../_components/UnsavedBar';
 import { panelModeOf } from '../../../utils/panelMode';
 import { CHECK_OUT_TIME, checkInTime } from '../../../utils/stay';
 const MONTHS_GEN = ['januara', 'februara', 'marta', 'aprila', 'maja', 'juna', 'jula', 'augusta', 'septembra', 'oktobra', 'novembra', 'decembra'];
@@ -95,6 +96,9 @@ const prettyDate = (key: string) => {
   return `${d}.${m}.${y}.`;
 };
 
+// Otisak forme: poredi se s posljednjim sačuvanim stanjem da znamo ima li nesačuvanih promjena.
+const snapshotOf = (business: object, schedule: Schedule, ownerName: string) => JSON.stringify([business, normalizeSchedule(schedule), ownerName]);
+
 export default function SettingsPage() {
   const { business: ctxBusiness, ownerName: ctxOwnerName, refresh } = useBusiness();
   const [business, setBusiness] = useState({ id: '', name: '', city: '', category: '', phone: '', owner_email: '', address: '', work_start: '', work_end: '', work_days: [] as string[], google_review_url: '', rebook_weeks: null as number | null, closed_dates: [] as string[] });
@@ -150,8 +154,9 @@ export default function SettingsPage() {
   const [errorMessage, setErrorMessage] = useState('');
 
   // Podaci dolaze iz zajedničkog konteksta layouta (bez ponovnog dohvaćanja).
-  useEffect(() => {
-    setBusiness({
+  const [baseline, setBaseline] = useState('');
+  const loadFromContext = useCallback(() => {
+    const next = {
       id: ctxBusiness.id,
       name: ctxBusiness.name,
       city: ctxBusiness.city,
@@ -165,14 +170,21 @@ export default function SettingsPage() {
       google_review_url: ctxBusiness.google_review_url,
       rebook_weeks: ctxBusiness.rebook_weeks,
       closed_dates: ctxBusiness.closed_dates,
-    });
-    setScheduleState(ctxBusiness.schedule || {});
+    };
+    const nextSchedule = ctxBusiness.schedule || {};
+    setBusiness(next);
+    setScheduleState(nextSchedule);
     setOwnerName(ctxOwnerName);
+    setBaseline(snapshotOf(next, nextSchedule, ctxOwnerName));
     setLoading(false);
   }, [ctxBusiness, ctxOwnerName]);
+  useEffect(() => { loadFromContext(); }, [loadFromContext]);
+  // Ima li promjena koje nisu sačuvane (traka na dnu ekrana).
+  const dirty = !loading && !!baseline && snapshotOf(business, schedule, ownerName) !== baseline;
 
-  const saveBusiness = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const saveBusiness = async (event?: FormEvent<HTMLFormElement>) => {
+    event?.preventDefault();
+    if (saving) return;
     setSaving(true);
     setSaveMessage('');
     setErrorMessage('');
@@ -206,13 +218,14 @@ export default function SettingsPage() {
     if (!response.ok) setErrorMessage(result.error || 'Promjene nije moguće sačuvati.');
     else {
       setSaveMessage('Podaci biznisa su sačuvani.');
+      setBaseline(snapshotOf(business, schedule, ownerName));
       await refresh();
     }
     setSaving(false);
   };
 
   return (
-    <div className="mx-auto min-w-0 max-w-5xl space-y-5 pb-12">
+    <div className="mx-auto min-w-0 max-w-5xl space-y-5 pb-28">
       <div>
         <h2 className="text-3xl font-bold tracking-tight text-white">Podaci o firmi</h2>
         <p className="mt-1 text-sm text-slate-400">Naziv, kontakt i radno vrijeme koje klijenti vide na vašoj stranici.</p>
@@ -434,6 +447,7 @@ export default function SettingsPage() {
       </form>
 
       {mode !== 'poslovi' && <BookingConfirmCard />}
+      <UnsavedBar dirty={dirty} saving={saving} onSave={() => void saveBusiness()} onDiscard={() => { loadFromContext(); setSaveMessage(''); setErrorMessage(''); }} />
     </div>
   );
 }

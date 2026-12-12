@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { HIDE_PRICING } from '../../src/store';
 import { ScrollView } from 'react-native';
 import { router } from 'expo-router';
@@ -16,6 +16,7 @@ import { panelModeOf } from '../../src/shared/panelMode';
 import { CHECK_OUT_TIME, checkInTime } from '../../src/shared/stay';
 import { logoOf } from '../../src/api';
 import { useAccent } from '../../src/panel/theme';
+import UnsavedBar from '../../src/panel/UnsavedBar';
 
 // Podaci o firmi: prepisano iz app/dashboard/settings/page.tsx.
 
@@ -46,6 +47,9 @@ function dateRange(from: string, to: string) {
 }
 const prettyDate = (key: string) => { const [y, m, d] = key.split('-'); return `${d}.${m}.${y}.`; };
 
+// Otisak forme: poredi se s posljednjim sačuvanim stanjem da znamo ima li nesačuvanih promjena.
+const snapshotOf = (business: object, schedule: Schedule, ownerName: string) => JSON.stringify([business, normalizeSchedule(schedule), ownerName]);
+
 export default function SettingsPage() {
   const { business: ctx, ownerName: ctxOwnerName, refresh } = useBusiness();
   const [business, setBusiness] = useState({ id: '', name: '', city: '', category: '', phone: '', owner_email: '', address: '', work_start: '', work_end: '', work_days: [] as string[], google_review_url: '', rebook_weeks: null as number | null, closed_dates: [] as string[] });
@@ -65,12 +69,19 @@ export default function SettingsPage() {
   const setupUntil = ctx.plan === 'starter' && !locked ? setupEndsAt(ctx.created_at) : 0;
   const set = (k: keyof typeof business) => (v: string) => setBusiness((c) => ({ ...c, [k]: v }));
 
-  useEffect(() => {
-    setBusiness({ id: ctx.id, name: ctx.name, city: ctx.city, category: ctx.category, phone: ctx.phone, owner_email: ctx.owner_email, address: ctx.address, work_start: ctx.work_start, work_end: ctx.work_end, work_days: ctx.work_days, google_review_url: ctx.google_review_url, rebook_weeks: ctx.rebook_weeks, closed_dates: ctx.closed_dates });
-    setScheduleState(ctx.schedule || {});
+  const [baseline, setBaseline] = useState('');
+  const loadFromContext = useCallback(() => {
+    const next = { id: ctx.id, name: ctx.name, city: ctx.city, category: ctx.category, phone: ctx.phone, owner_email: ctx.owner_email, address: ctx.address, work_start: ctx.work_start, work_end: ctx.work_end, work_days: ctx.work_days, google_review_url: ctx.google_review_url, rebook_weeks: ctx.rebook_weeks, closed_dates: ctx.closed_dates };
+    const nextSchedule = ctx.schedule || {};
+    setBusiness(next);
+    setScheduleState(nextSchedule);
     setOwnerName(ctxOwnerName);
+    setBaseline(snapshotOf(next, nextSchedule, ctxOwnerName));
     setLoading(false);
   }, [ctx, ctxOwnerName]);
+  useEffect(() => { loadFromContext(); }, [loadFromContext]);
+  // Ima li promjena koje nisu sačuvane (traka na dnu ekrana).
+  const dirty = !loading && !!baseline && snapshotOf(business, schedule, ownerName) !== baseline;
 
   const changeLogo = async (pickNew: boolean) => {
     setLogoMessage('');
@@ -108,6 +119,7 @@ export default function SettingsPage() {
   };
 
   const saveBusiness = async () => {
+    if (saving) return;
     setSaving(true); setSaveMessage(''); setErrorMessage('');
     try {
       const response = await dashFetch('/api/dashboard', {
@@ -122,7 +134,7 @@ export default function SettingsPage() {
       const result = await response.json();
       if (response.status === 401) setErrorMessage('Prijavite se ponovo da biste sačuvali izmjene.');
       else if (!response.ok) setErrorMessage(result.error || 'Promjene nije moguće sačuvati.');
-      else { setSaveMessage('Podaci biznisa su sačuvani.'); await refresh(); }
+      else { setSaveMessage('Podaci biznisa su sačuvani.'); setBaseline(snapshotOf(business, schedule, ownerName)); await refresh(); }
     } catch {
       setErrorMessage('Promjene nije moguće sačuvati.');
     } finally {
@@ -134,7 +146,8 @@ export default function SettingsPage() {
   const checkInOptions = Array.from({ length: 23 }, (_, i) => `${String(11 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
+    <V cls="flex-1">
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: dirty ? 110 : 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">Podaci o firmi</T>
         <T cls="mt-1 text-sm text-slate-400">Naziv, kontakt i radno vrijeme koje klijenti vide na vašoj stranici.</T>
@@ -247,6 +260,8 @@ export default function SettingsPage() {
 
       {mode !== 'poslovi' ? <BookingConfirmCard /> : null}
     </ScrollView>
+    <UnsavedBar dirty={dirty} saving={saving} onSave={() => void saveBusiness()} onDiscard={() => { loadFromContext(); setSaveMessage(''); setErrorMessage(''); }} />
+    </V>
   );
 }
 
