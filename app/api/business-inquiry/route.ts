@@ -136,6 +136,21 @@ export async function POST(request: NextRequest) {
     return fail('Ova firma trenutno ne može primiti upit putem forme. Nazovite je direktno.', 503);
   }
 
+  // Ponovljeno slanje istog upita (npr. aplikacija ponovi kad mobilna veza pukne) se ne upisuje i ne šalje dvaput.
+  try {
+    const { data: same } = await admin
+      .from('business_inquiries')
+      .select('id')
+      .eq('business_id', business.id)
+      .eq('phone', phone)
+      .eq('message', message)
+      .gte('created_at', new Date(Date.now() - 10 * 60000).toISOString())
+      .limit(1);
+    if (same && same.length) return NextResponse.json({ success: true, repeated: true });
+  } catch {
+    // provjera nije obavezna; upit ide dalje
+  }
+
   // Upit se čuva za dashboard (odvojeno od rezervacija/prihoda) i šalje push firmi.
   // Greška ovdje (npr. tabele još nisu kreirane) ne smije blokirati e-mail.
   try {

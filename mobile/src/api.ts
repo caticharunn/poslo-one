@@ -51,6 +51,23 @@ async function authHeader(): Promise<Record<string, string>> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+// Mobilna veza zna puknuti baš u trenutku slanja (iOS: "Veza s mrežom je prekinuta"), a drugi pokušaj prođe.
+// Zato se zahtjev ponovi jednom nakon kratke pauze. Server prepoznaje ponovljen termin i upit, pa nema duplog upisa.
+export const NET_ERROR = 'Veza je pukla. Provjerite internet i pokušajte ponovo.';
+async function net(url: string, init?: RequestInit, retry = true): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    if (!retry) throw new Error(NET_ERROR);
+    await new Promise((r) => setTimeout(r, 800));
+    try {
+      return await fetch(url, init);
+    } catch {
+      throw new Error(NET_ERROR);
+    }
+  }
+}
+
 async function json<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -63,24 +80,24 @@ async function json<T>(res: Response): Promise<T> {
 }
 
 export async function getCatalog() {
-  const r = await json<{ businesses: CatalogBusiness[] }>(await fetch(`${SITE}/api/catalog`));
+  const r = await json<{ businesses: CatalogBusiness[] }>(await net(`${SITE}/api/catalog`));
   return r.businesses || [];
 }
 
 export async function getBusiness(slug: string) {
-  return json<{ business: BusinessProfile; services: Service[]; employees?: PublicEmployee[] }>(await fetch(`${SITE}/api/business-profile?slug=${encodeURIComponent(slug)}`));
+  return json<{ business: BusinessProfile; services: Service[]; employees?: PublicEmployee[] }>(await net(`${SITE}/api/business-profile?slug=${encodeURIComponent(slug)}`));
 }
 
 export type TakenRow = { reservation_date?: string; duration_minutes?: number; status?: string; service_name?: string };
 
 export async function getTaken(slug: string) {
-  const r = await json<{ data: TakenRow[] }>(await fetch(`${SITE}/api/narudzbe?business=${encodeURIComponent(slug)}`));
+  const r = await json<{ data: TakenRow[] }>(await net(`${SITE}/api/narudzbe?business=${encodeURIComponent(slug)}`));
   return r.data || [];
 }
 
 export async function book(input: { slug: string; service: Service; date: string; time: string; durationMinutes: number; employeeId?: string }) {
   const r = await json<{ data?: { id: string; status?: string }[] }>(
-    await fetch(`${SITE}/api/narudzbe`, {
+    await net(`${SITE}/api/narudzbe`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
       body: JSON.stringify({
@@ -99,24 +116,24 @@ export async function book(input: { slug: string; service: Service; date: string
 }
 
 export async function getMyReservations() {
-  const r = await json<{ data: MyReservation[] }>(await fetch(`${SITE}/api/moje-rezervacije`, { headers: await authHeader() }));
+  const r = await json<{ data: MyReservation[] }>(await net(`${SITE}/api/moje-rezervacije`, { headers: await authHeader() }));
   return r.data || [];
 }
 
 export async function cancelReservation(id: string) {
   return json(
-    await fetch(`${SITE}/api/moje-rezervacije`, {
+    await net(`${SITE}/api/moje-rezervacije`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
       body: JSON.stringify({ id }),
-    }),
+    }, false),
   );
 }
 
 export type Review = { id: string; rating: number; comment: string | null; author_name: string | null; owner_reply: string | null; created_at: string };
 
 export async function getReviews(slug: string) {
-  const r = await json<any>(await fetch(`${SITE}/api/reviews?slug=${encodeURIComponent(slug)}`));
+  const r = await json<any>(await net(`${SITE}/api/reviews?slug=${encodeURIComponent(slug)}`));
   return { reviews: (r.reviews || []) as Review[], average: Number(r.average) || 0, count: Number(r.count) || 0 };
 }
 
@@ -138,7 +155,7 @@ export type OwnerSummary = { name: string; logo: string | null; slug: string; to
 export async function ownerSummary(): Promise<OwnerSummary | null> {
   const headers = await authHeader();
   if (!headers.Authorization) return null;
-  const res = await fetch(`${SITE}/api/dashboard/summary`, { headers });
+  const res = await net(`${SITE}/api/dashboard/summary`, { headers });
   if (res.status === 401 || res.status === 403) return null;
   if (!res.ok) throw new Error('summary');
   return (await res.json()) as OwnerSummary;
@@ -149,20 +166,20 @@ export type CustomerReservation = { id: string; business_id?: string; service_na
 export async function customerReservations(): Promise<CustomerReservation[]> {
   const headers = await authHeader();
   if (!headers.Authorization) return [];
-  const r = await json<{ reservations: CustomerReservation[] }>(await fetch(`${SITE}/api/customer/reservations`, { headers }));
+  const r = await json<{ reservations: CustomerReservation[] }>(await net(`${SITE}/api/customer/reservations`, { headers }));
   return r.reservations || [];
 }
 
 export async function cancelAppointment(id: string) {
-  return json(await fetch(`${SITE}/api/cancel-appointment`, {
+  return json(await net(`${SITE}/api/cancel-appointment`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
     body: JSON.stringify({ id }),
-  }));
+  }, false));
 }
 
 export async function sendInquiry(body: Record<string, string>) {
-  return json<{ success?: boolean; error?: string }>(await fetch(`${SITE}/api/business-inquiry`, {
+  return json<{ success?: boolean; error?: string }>(await net(`${SITE}/api/business-inquiry`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
     body: JSON.stringify(body),
@@ -171,10 +188,10 @@ export async function sendInquiry(body: Record<string, string>) {
 
 export type ReviewsData = { reviews: Review[]; average: number; count: number; signedIn?: boolean; canReview?: boolean; mine?: { rating: number; comment: string | null } | null; unavailable?: boolean };
 export async function reviewsFor(slug: string): Promise<ReviewsData> {
-  return json<ReviewsData>(await fetch(`${SITE}/api/reviews?slug=${encodeURIComponent(slug)}`, { headers: await authHeader() }));
+  return json<ReviewsData>(await net(`${SITE}/api/reviews?slug=${encodeURIComponent(slug)}`, { headers: await authHeader() }));
 }
 export async function postReview(slug: string, rating: number, comment: string) {
-  return json(await fetch(`${SITE}/api/reviews`, {
+  return json(await net(`${SITE}/api/reviews`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
     body: JSON.stringify({ slug, rating, comment }),
@@ -182,7 +199,7 @@ export async function postReview(slug: string, rating: number, comment: string) 
 }
 
 export async function bookStay(input: { slug: string; serviceId: string; serviceName: string; checkIn: string; checkOut: string; checkInAt: string }) {
-  const r = await json<{ data?: { id: string; status?: string }[] }>(await fetch(`${SITE}/api/narudzbe`, {
+  const r = await json<{ data?: { id: string; status?: string }[] }>(await net(`${SITE}/api/narudzbe`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
     body: JSON.stringify({
