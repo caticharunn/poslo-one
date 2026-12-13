@@ -415,7 +415,7 @@ export default function SettingsPage() {
                 className={inputClass}
               />
               <span className="mt-1.5 block text-[11px] font-normal leading-relaxed text-slate-500">
-                Kad kliknete „Završi” na terminu, klijent dobije e-mail s molbom za recenziju. Prazno = isključeno.
+                Kad termin prođe (ili kliknete „Završi”), klijent jednom dobije molbu za recenziju na POSLO ONE. Ako upišete link, u e-mailu je i dugme za Google recenziju.
               </span>
             </Field>
             <Field label="Poziv klijentu da ponovo zakaže" wide>

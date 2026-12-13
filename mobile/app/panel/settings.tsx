@@ -241,7 +241,7 @@ export default function SettingsPage() {
         <V cls="gap-5">
           <Field label="Link za Google recenzije">
             <Input cls={INPUT} keyboardType="url" autoCapitalize="none" placeholder="https://g.page/r/..." maxLength={500} value={business.google_review_url} onChangeText={set('google_review_url')} />
-            <T cls="mt-1.5 text-[11px] leading-relaxed text-slate-500">Kad kliknete „Završi” na terminu, klijent dobije e-mail s molbom za recenziju. Prazno = isključeno.</T>
+            <T cls="mt-1.5 text-[11px] leading-relaxed text-slate-500">Kad termin prođe (ili kliknete „Završi”), klijent jednom dobije molbu za recenziju na POSLO ONE. Ako upišete link, u e-mailu je i dugme za Google recenziju.</T>
           </Field>
           <Field label="Poziv klijentu da ponovo zakaže">
             <Select label="Poziv klijentu da ponovo zakaže" cls={INPUT} textCls="text-base text-white" value={business.rebook_weeks ?? 0} onChange={(v) => setBusiness((c) => ({ ...c, rebook_weeks: v ? Number(v) : null }))}

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Icon from '../Icon';
@@ -11,7 +11,8 @@ const TEXT = {
   bs: {
     title: 'Recenzije', none: 'Još nema recenzija. Budite prvi nakon svog termina.',
     reviews: (n: number) => (n === 1 ? '1 recenzija' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? `${n} recenzije` : `${n} recenzija`),
-    leave: 'Ostavite recenziju', edit: 'Izmijenite svoju recenziju', placeholder: 'Kako ste bili zadovoljni? (nije obavezno)',
+    leave: 'Ostavite recenziju', yours: 'Vaša recenzija', locked: 'Objavljena recenzija se ne može mijenjati.',
+    once: 'Recenziju objavljujete jednom i poslije je nije moguće mijenjati.', placeholder: 'Kako ste bili zadovoljni? (nije obavezno)',
     send: 'Objavi recenziju', sending: 'Slanje...', thanks: 'Hvala! Vaša recenzija je objavljena.',
     onlyClients: 'Recenziju mogu ostaviti klijenti nakon termina kod ove firme.', signIn: 'Prijavite se i nakon termina ostavite recenziju.',
     reply: 'Odgovor firme', more: 'Prikaži još',
@@ -19,7 +20,8 @@ const TEXT = {
   en: {
     title: 'Reviews', none: 'No reviews yet. Be the first after your appointment.',
     reviews: (n: number) => (n === 1 ? '1 review' : `${n} reviews`),
-    leave: 'Leave a review', edit: 'Edit your review', placeholder: 'How satisfied were you? (optional)',
+    leave: 'Leave a review', yours: 'Your review', locked: 'A published review cannot be changed.',
+    once: 'You can post a review once and it cannot be changed afterwards.', placeholder: 'How satisfied were you? (optional)',
     send: 'Post review', sending: 'Sending...', thanks: 'Thank you! Your review is published.',
     onlyClients: 'Reviews can be left by clients after an appointment with this business.', signIn: 'Sign in and leave a review after your appointment.',
     reply: 'Response from the business', more: 'Show more',
@@ -31,7 +33,7 @@ const fmtDate = (iso: string) => {
   return Number.isNaN(d.getTime()) ? '' : `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}.`;
 };
 
-export default function Reviews({ slug, lang }: { slug: string; lang: 'bs' | 'en' }) {
+export default function Reviews({ slug, lang, onLoaded }: { slug: string; lang: 'bs' | 'en'; onLoaded?: () => void }) {
   const t = TEXT[lang];
   const [data, setData] = useState<ReviewsData | null>(null);
   const [rating, setRating] = useState(0);
@@ -40,12 +42,14 @@ export default function Reviews({ slug, lang }: { slug: string; lang: 'bs' | 'en
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [shown, setShown] = useState(5);
+  const loadedRef = useRef(onLoaded);
+  loadedRef.current = onLoaded;
 
   const load = useCallback(async () => {
     const json = await reviewsFor(slug).catch(() => null);
     if (json && !json.unavailable) {
       setData(json);
-      if (json.mine) { setRating(json.mine.rating); setComment(json.mine.comment || ''); }
+      loadedRef.current?.();
     }
   }, [slug]);
   useEffect(() => { void load(); }, [load]);
@@ -59,6 +63,7 @@ export default function Reviews({ slug, lang }: { slug: string; lang: 'bs' | 'en
       await load();
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Greška');
+      void load(); // npr. recenzija je već objavljena s drugog uređaja
     } finally {
       setBusy(false);
     }
@@ -80,9 +85,16 @@ export default function Reviews({ slug, lang }: { slug: string; lang: 'bs' | 'en
         ) : null}
       </V>
 
-      {data.canReview ? (
+      {data.mine ? (
+        <V cls="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+          <T cls="text-sm font-semibold text-white">{t.yours}</T>
+          <V cls="mt-2"><Stars value={data.mine.rating} size={24} /></V>
+          {data.mine.comment ? <T cls="mt-2 text-sm text-gray-300">{data.mine.comment}</T> : null}
+          {msg ? <T cls="mt-3 text-sm text-emerald-400">{msg}</T> : <T cls="mt-3 text-xs text-gray-500">{t.locked}</T>}
+        </V>
+      ) : data.canReview ? (
         <V cls="mt-5 rounded-2xl border border-blue-500/25 bg-blue-500/[0.06] p-4">
-          <T cls="text-sm font-semibold text-white">{data.mine ? t.edit : t.leave}</T>
+          <T cls="text-sm font-semibold text-white">{t.leave}</T>
           <V cls="mt-3 flex items-center gap-1">
             {[1, 2, 3, 4, 5].map((i) => (
               <Pressable key={i} onPress={() => setRating(i)} style={{ padding: 4 }}>
@@ -94,7 +106,7 @@ export default function Reviews({ slug, lang }: { slug: string; lang: 'bs' | 'en
           <P onPress={() => void submit()} disabled={!rating || busy} cls={`mt-3 w-full items-center rounded-xl bg-blue-600 py-3 ${!rating || busy ? 'opacity-40' : ''}`}>
             <T cls="text-sm font-bold text-white">{busy ? t.sending : t.send}</T>
           </P>
-          {msg ? <T cls="mt-2 text-sm text-emerald-400">{msg}</T> : null}
+          <T cls="mt-2 text-xs text-gray-500">{t.once}</T>
           {err ? <T cls="mt-2 text-sm text-red-300">{err}</T> : null}
         </V>
       ) : (

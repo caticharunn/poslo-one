@@ -69,7 +69,7 @@ export default function Firma() {
 
 function FirmaPage() {
   const col = useC();
-  const { slug: rawSlug } = useLocalSearchParams<{ slug: string }>();
+  const { slug: rawSlug, recenzija } = useLocalSearchParams<{ slug: string; recenzija?: string }>();
   const slug = String(rawSlug || '');
   const { lang } = useLang();
   const t = BOOKING_TEXT[lang] as any;
@@ -77,6 +77,14 @@ function FirmaPage() {
   const { width } = useWindowDimensions();
   const scrollRef = useRef<any>(null);
   const step2Y = useRef(0);
+  // Obavijest "Kako je bilo?" otvara firmu s ?recenzija=1: kad se recenzije učitaju, pomjeri ekran na njih.
+  const reviewsY = useRef(0);
+  const reviewsScrolled = useRef(false);
+  const onReviewsLoaded = useCallback(() => {
+    if (!recenzija || reviewsScrolled.current) return;
+    reviewsScrolled.current = true;
+    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, reviewsY.current - 12), animated: true }), 400);
+  }, [recenzija]);
 
   const [loaded, setLoaded] = useState(false);
   const [biz, setBiz] = useState<Profile | null>(null);
@@ -550,7 +558,9 @@ function FirmaPage() {
             </V>
           ) : null}
 
-          <Reviews slug={slug} lang={lang} />
+          <View onLayout={(e) => { reviewsY.current = e.nativeEvent.layout.y; }}>
+            <Reviews slug={slug} lang={lang} onLoaded={onReviewsLoaded} />
+          </View>
         </V>
       </ScrollView>
 

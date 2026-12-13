@@ -107,14 +107,16 @@ export async function POST(request: NextRequest) {
   if (!past) return NextResponse.json({ error: 'Recenziju mogu ostaviti klijenti nakon termina kod ove firme.' }, { status: 403 });
 
   const name = publicAuthorName(profileContact(user).name || prof?.name || '');
-  const { data: existing } = await c.admin.from('business_reviews').select('id, status').eq('business_id', business.id).eq('user_id', user.id).maybeSingle();
-  const now = new Date().toISOString();
-  const result = existing
-    ? await c.admin.from('business_reviews').update({ rating, comment, author_name: name, updated_at: now }).eq('id', existing.id).select('id').maybeSingle()
-    : await c.admin.from('business_reviews').insert({ business_id: business.id, user_id: user.id, reservation_id: past.id, author_name: name, rating, comment }).select('id').maybeSingle();
+  // Recenzija se objavljuje jednom i više se ne mijenja (kao zaključan glas).
+  const LOCKED = 'Recenziju ste već objavili. Objavljena recenzija se ne može mijenjati.';
+  const { data: existing } = await c.admin.from('business_reviews').select('id').eq('business_id', business.id).eq('user_id', user.id).maybeSingle();
+  if (existing) return NextResponse.json({ error: LOCKED }, { status: 409 });
+  const result = await c.admin.from('business_reviews').insert({ business_id: business.id, user_id: user.id, reservation_id: past.id, author_name: name, rating, comment }).select('id').maybeSingle();
+  // Dva istovremena slanja: baza (jedna recenzija po firmi i klijentu) propušta samo prvo.
+  if (result.error?.code === '23505') return NextResponse.json({ error: LOCKED }, { status: 409 });
   if (result.error) {
     console.error('Recenzija nije sačuvana:', result.error);
     return NextResponse.json({ error: 'Recenzija nije sačuvana. Pokušajte ponovo.' }, { status: 500 });
   }
-  return NextResponse.json({ success: true, updated: Boolean(existing) });
+  return NextResponse.json({ success: true });
 }
