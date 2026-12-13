@@ -94,38 +94,6 @@ async function send(to: string, partnerName: string, subject: string, html: stri
   return true;
 }
 
-// Nakon "Završi": jedna molba po rezervaciji, samo ako firma ima Google link i klijent email.
-export async function sendReviewRequest(admin: SupabaseClient, row: Row): Promise<boolean> {
-  try {
-    const to = typeof row.customer_email === 'string' ? row.customer_email.trim() : '';
-    if (!to.includes('@') || typeof row.business_id !== 'string' || typeof row.id !== 'string') return false;
-    const { data: business } = await admin
-      .from('businesses')
-      .select('name, google_review_url')
-      .eq('id', row.business_id)
-      .maybeSingle();
-    const reviewUrl = safeHttpUrl(business?.google_review_url);
-    if (!reviewUrl) return false;
-    // Oznaka se postavlja prije slanja i samo ako još nije postavljena: nema duplih mailova.
-    const { data: claimed } = await admin
-      .from('reservations')
-      .update({ review_requested_at: new Date().toISOString() })
-      .eq('id', row.id)
-      .is('review_requested_at', null)
-      .select('id')
-      .maybeSingle();
-    if (!claimed) return false;
-    const partner = String(business?.name || 'POSLO ONE');
-    const { subject, html } = buildReviewMessage(partner, row, reviewUrl);
-    const ok = await send(to, partner, subject, html);
-    if (!ok) await admin.from('reservations').update({ review_requested_at: null }).eq('id', row.id);
-    return ok;
-  } catch (e) {
-    console.error('Molba za recenziju nije poslana:', e);
-    return false;
-  }
-}
-
 // Poslovi (građevina i sl.): molba za recenziju tek kad vlasnik to izabere, jednom po poslu.
 export async function sendJobReviewRequest(
   admin: SupabaseClient,

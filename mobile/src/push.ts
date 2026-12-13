@@ -119,6 +119,8 @@ export async function signOutEverywhere() {
 export function routeFor(url: unknown): string {
   if (typeof url !== 'string' || !url) return '/';
   let path = url;
+  // Bez URLSearchParams (nije pouzdan u React Nativeu): dovoljna je provjera teksta.
+  const review = /[?&]recenzija=/.test(url);
   try {
     const u = new URL(url, 'https://poslo.one');
     if (u.hostname !== 'poslo.one' && u.hostname !== 'www.poslo.one') return '/';
@@ -126,6 +128,9 @@ export function routeFor(url: unknown): string {
   } catch {
     return '/';
   }
+  // Molba za recenziju: /katalog/<firma>?recenzija=1 otvara firmu na dijelu s recenzijama.
+  const firm = review ? path.match(/^\/katalog\/([a-z0-9-]+)\/?$/) : null;
+  if (firm) return `/firma/${firm[1]}?recenzija=1`;
   if (path === '/termini' || path.startsWith('/termini/')) return '/termini';
   if (path === '/dashboard' || path === '/dashboard/') return '/panel';
   const m = path.match(/^\/dashboard\/([a-z-]+)/);

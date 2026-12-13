@@ -13,7 +13,7 @@ import {
 } from '../../../../utils/reservationFlow';
 import { reservationStartMs } from '../../../../utils/reservationRules';
 import { notifyClientStatus, type ClientNotifyKind } from '../../../../utils/clientNotify';
-import { sendReviewRequest } from '../../../../utils/growthEmails';
+import { sendReviewPrompt } from '../../../../utils/reviewPrompt';
 import { withEmployeeNames } from '../../../../utils/employees';
 import { createManualEntry } from '../../../../utils/manualEntry';
 
@@ -131,8 +131,8 @@ export async function PATCH(request: NextRequest) {
       : action === 'cancel' ? (statusKind(current.status) === 'pending' ? 'declined' : 'cancelled')
       : null;
     if (notifyKind) notified = await notifyClientStatus(admin, notifyKind, updated);
-    // Završen termin: klijent dobije molbu za Google recenziju (ako firma ima link).
-    const reviewRequested = action === 'complete' ? await sendReviewRequest(admin, updated) : false;
+    // Završen termin: klijent odmah dobije molbu za recenziju (jednom po rezervaciji; inače je šalje cron kad termin prođe).
+    const reviewRequested = action === 'complete' ? (await sendReviewPrompt(admin, updated)) === 'sent' : false;
     return NextResponse.json({ success: true, reservation: updated, clientNotified: notified, reviewRequested });
   } catch (error) {
     console.error('Status rezervacije nije promijenjen:', error);

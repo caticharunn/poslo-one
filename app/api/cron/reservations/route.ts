@@ -3,6 +3,7 @@ import { authorizeCron, withCronLock } from '../../../../utils/cronAuth';
 import { createClient } from '@supabase/supabase-js';
 import { runReservationLifecycle } from '../../../../utils/reservationRules';
 import { processRebookReminders } from '../../../../utils/growthEmails';
+import { processReviewPrompts } from '../../../../utils/reviewPrompt';
 import { retryFetch } from '../../../../utils/supabaseRetryFetch';
 import { sendNativeToUsers } from '../../../../utils/fcm';
 
@@ -75,6 +76,14 @@ export async function GET(request: NextRequest) {
         console.error('Poziv na ponovni termin nije obrađen:', e);
         rebook = { rebookError: true };
       }
+      // Molba za recenziju kad termin prođe: greška ovdje ne ruši ostatak crona.
+      let reviews: { reviewPromptSent: number; reviewPromptFailed: number } | { reviewPromptError: true } = { reviewPromptSent: 0, reviewPromptFailed: 0 };
+      try {
+        reviews = await processReviewPrompts(admin);
+      } catch (e) {
+        console.error('Molbe za recenziju nisu obrađene:', e);
+        reviews = { reviewPromptError: true };
+      }
       // Kontakt klijenata: ponovo uskladi rezervacije korisnika kod kojih automatsko usklađivanje nije uspjelo.
       let contactResync: number | null = null;
       try {
@@ -84,7 +93,7 @@ export async function GET(request: NextRequest) {
       } catch (e) {
         console.error('Ponovno usklađivanje kontakta nije uspjelo:', e);
       }
-      return NextResponse.json({ success: true, ...summary, ...rebook, contactResync });
+      return NextResponse.json({ success: true, ...summary, ...rebook, ...reviews, contactResync });
     } catch (error) {
       console.error('Cron rezervacija nije uspio:', error);
       return NextResponse.json({ error: 'Obrada nije uspjela.' }, { status: 500 });
