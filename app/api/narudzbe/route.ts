@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit, clientIp } from '../../../utils/rateLimit';
 import { createClient } from '@supabase/supabase-js';
-import { buildReservationPayload, durationOf, effectiveStatus, findConflict, startMs, STATUS_LABEL } from '../../../utils/reservationFlow';
+import { buildReservationPayload, durationOf, effectiveStatus, findConflict, startMs, statusKind, STATUS_LABEL } from '../../../utils/reservationFlow';
 import { escapeHtml } from '../../../utils/marketingEmail';
 import { notifyBusinessPush } from '../../../utils/pushSender';
 import { reservationStartMs } from '../../../utils/reservationRules';
@@ -243,6 +243,23 @@ export async function POST(request: NextRequest) {
         const realStart = reservationStartMs(reservationDate);
         if (realStart === null || realStart <= Date.now()) {
             return NextResponse.json({ success: false, error: 'Odaberite termin u budućnosti.' }, { status: 400 });
+        }
+        // Ponovljeno slanje (npr. aplikacija ponovi kad mobilna veza pukne): ako je isti klijent upravo
+        // upisao isti termin za istu uslugu, vraća se postojeći zapis umjesto greške ili duplog termina.
+        {
+            const since = new Date(Date.now() - 10 * 60000).toISOString();
+            const { data: same } = await supabase
+                .from('reservations')
+                .select('*')
+                .eq('business_id', business.id)
+                .eq('user_id', authData.user.id)
+                .eq('reservation_date', reservationDate)
+                .eq('service_name', stayPlan ? packageName : packageName + vehicleSuffix)
+                .gte('created_at', since)
+                .order('created_at', { ascending: false })
+                .limit(1);
+            const prior = (same || []).find((r) => !['cancelled', 'expired'].includes(statusKind(r.status)));
+            if (prior) return NextResponse.json({ success: true, data: [prior], repeated: true });
         }
         const existingResult = await supabase
             .from('reservations')
