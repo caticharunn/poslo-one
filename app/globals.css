@@ -49,6 +49,8 @@
 }
 
 html {
+  /* Tamna pozadina i iza Safarijevih traka (gore i dole), i prije nego se pokrene skripta za temu. */
+  background-color: #030712;
   scroll-padding-top: 90px;
   overflow-x: hidden;
   -webkit-text-size-adjust: 100%;
@@ -447,3 +449,9 @@ html:not([data-theme="light"]) .dash-ink{--color-slate-500:#8E9AB0;--color-gray-
 
 /* Instalirana aplikacija: cijene samo na sajtu. Stranica cjenovnika se u aplikaciji ni ne nacrta (bez bljeska). */
 html.app-mode .no-app { display: none !important; }
+
+/* Profil: bočna kartica ima pozadinu samo na računaru (na mobitelu bez nje, i u svijetloj temi). */
+@media (min-width: 1024px) {
+  .profil-strana { background-color: rgb(11 16 32 / 0.6); }
+  html[data-theme="light"] .profil-strana { background-color: rgb(255 255 255 / 0.7); }
+}
