@@ -19,6 +19,8 @@ export const metadata: Metadata = {
     type: "website",
     images: [{ url: "/poslo.one.png", width: 1254, height: 1254, alt: "POSLO ONE" }],
   },
+  // iPhone (Safari): Appleova traka "Otvori / Preuzmi" za aplikaciju na vrhu stranice.
+  itunes: { appId: '6845128889' },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
