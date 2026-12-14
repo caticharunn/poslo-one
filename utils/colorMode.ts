@@ -49,6 +49,17 @@ function paint(resolved: Resolved) {
   window.dispatchEvent(new CustomEvent(MODE_EVENT, { detail: resolved }));
 }
 
+// iPhone Safari (iOS 26) boji svoje trake (gore i dole) samo kad se stranica učita, pa poslije promjene
+// teme ostanu u staroj boji. Zato se na iPhoneu u pregledniku (ne u aplikaciji) stranica nakon animacije osvježi.
+function refreshSafariBars() {
+  try {
+    const ua = navigator.userAgent;
+    const iOS = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    if (!iOS || /PosloOneApp/.test(ua) || document.documentElement.classList.contains('app-mode')) return;
+    setTimeout(() => window.location.reload(), 700);
+  } catch {}
+}
+
 // Promjena teme s animacijom: krug se širi od dugmeta (gdje preglednik podržava), inače blago pretapanje boja.
 export function setMode(mode: ColorMode, origin?: { x: number; y: number }) {
   try { window.localStorage.setItem(MODE_KEY, mode); } catch {}
@@ -70,6 +81,7 @@ export function setMode(mode: ColorMode, origin?: { x: number; y: number }) {
       })
       .catch(() => {});
     setTimeout(() => d.classList.remove('theme-vt'), 900);
+    refreshSafariBars();
     return;
   }
   if (!reduce) {
@@ -77,6 +89,7 @@ export function setMode(mode: ColorMode, origin?: { x: number; y: number }) {
     setTimeout(() => d.classList.remove('theme-anim'), 650);
   }
   paint(next);
+  refreshSafariBars();
 }
 
 // Kad je izabrano "Sistem", prati promjenu na telefonu/računaru dok je stranica otvorena.
@@ -92,4 +105,4 @@ export function watchSystem() {
 }
 
 // Ista logika kao paint(), kao tekst za <head>, da se tema postavi prije prvog prikaza.
-export const THEME_BOOT = `try{(function(){var d=document.documentElement,q=/[?&]tema=(light|dark|system)/.exec(location.search);if(q)localStorage.setItem('${MODE_KEY}',q[1]);var m=localStorage.getItem('${MODE_KEY}');if(m!=='light'&&m!=='system')m='dark';var r=m==='system'?(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m;d.dataset.theme=r;d.style.colorScheme=r;d.style.backgroundColor=r==='light'?'${THEME_BG.light}':'${THEME_BG.dark}';var n=window.PosloNative;if(n&&typeof n.setTheme==='function')n.setTheme(r)})()}catch(e){}`;
+export const THEME_BOOT = `try{(function(){var d=document.documentElement,q=/[?&]tema=(light|dark|system)/.exec(location.search);if(q)localStorage.setItem('${MODE_KEY}',q[1]);var m=localStorage.getItem('${MODE_KEY}');if(m!=='light'&&m!=='system')m='dark';var r=m==='system'?(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m;d.dataset.theme=r;d.style.colorScheme=r;var bg=r==='light'?'${THEME_BG.light}':'${THEME_BG.dark}';d.style.backgroundColor=bg;var tc=function(){var t=document.querySelector('meta[name="theme-color"]');if(t)t.setAttribute('content',bg)};tc();document.addEventListener('DOMContentLoaded',tc);var n=window.PosloNative;if(n&&typeof n.setTheme==='function')n.setTheme(r)})()}catch(e){}`;
