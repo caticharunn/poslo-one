@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { APP_STORE_URL } from '../../../components/home/StoreButtons';
+import { APP_STORE_URL, PLAY_URL } from '../../../components/home/StoreButtons';
 
 // Panel vlasnika na webu: kartica "Instalirajte aplikaciju" dok vlasnik ne instalira aplikaciju
 // (ne vidi se kad aplikacija već šalje obavijesti). Može se sakriti na 14 dana.
@@ -45,7 +45,7 @@ export default function InstallAppCard() {
       </div>
       <div className="flex items-center gap-2">
         <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-[#0b1020] hover:bg-blue-50">iPhone: App Store</a>
-        <span className="rounded-xl border border-white/10 px-3 py-2 text-xs text-slate-400">Android uskoro</span>
+        <a href={PLAY_URL} target="_blank" rel="noopener noreferrer" className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-[#0b1020] hover:bg-blue-50">Android: Google Play</a>
         <button type="button" onClick={hide} aria-label="Sakrij" className="rounded-lg px-2 py-2 text-slate-400 hover:bg-white/5 hover:text-white">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
         </button>
