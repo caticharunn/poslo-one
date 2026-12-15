@@ -29,8 +29,8 @@ const TEXT = {
     ownerText: "Svoja stranica, obavijest za svaki termin i podsjetnici klijentima. Postaviš za par minuta, a prvih 30 dana je besplatno.",
     ownerCta: "Saznaj više za firme",
     ownerPricing: "Cjenovnik",
-    appTitle: "Aplikacija je tu.",
-    appText: "POSLO ONE je na Google Playu i App Storeu. Preuzmi besplatno, a sve radi i ovdje, bez instalacije.",
+    appTitle: "Aplikacija stiže uskoro.",
+    appText: "POSLO ONE uskoro na Androidu i iPhoneu. Do tada sve radi ovdje, bez instalacije.",
     phones: "Izgled aplikacije POSLO ONE na mobitelu",
   },
   en: {
@@ -50,8 +50,8 @@ const TEXT = {
     ownerText: "Your own page, a notification for every booking and reminders for clients. Set up in minutes, first 30 days free.",
     ownerCta: "Learn more for businesses",
     ownerPricing: "Pricing",
-    appTitle: "The app is here.",
-    appText: "POSLO ONE is on Google Play and the App Store. Download it for free, or use everything right here, no install needed.",
+    appTitle: "The app is coming soon.",
+    appText: "POSLO ONE is coming to Android and iPhone. Until then, everything works right here, no install needed.",
     phones: "POSLO ONE app on a phone",
   },
 };

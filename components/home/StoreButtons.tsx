@@ -3,7 +3,7 @@
 import { useT } from '../site/LangProvider';
 
 // Dugmad za aplikacije na web stranici (i u pregledniku na mobitelu; u instaliranoj aplikaciji skrivena).
-// App Store je objavljen 11.12.2026, Google Play 15.12.2026: oba dugmeta su aktivna s linkom.
+// App Store je objavljen 11.12.2026 (aktivno dugme s linkom); Google Play je posivljen dok ne izađe.
 // Namjerno nisu službene Google/Apple značke (one se ne smiju mijenjati ni posivljivati); kad aplikacije izađu, stavljamo prave.
 const TEXT = {
   bs: { soon: 'Uskoro na', get: 'Preuzmi na', aria: 'Aplikacija POSLO ONE' },
@@ -25,12 +25,11 @@ const StoreMark = () => (
 );
 
 export const APP_STORE_URL = 'https://apps.apple.com/app/poslo-one/id6845128889';
-export const PLAY_URL = 'https://play.google.com/store/apps/details?id=one.poslo.app';
 
 export default function StoreButtons({ className = '', align = 'start', light = false }: { className?: string; align?: 'start' | 'center'; light?: boolean }) {
   const t = useT(TEXT);
   const stores = [
-    { name: 'Google Play', mark: <PlayMark />, href: PLAY_URL },
+    { name: 'Google Play', mark: <PlayMark />, href: '' },
     { name: 'App Store', mark: <StoreMark />, href: APP_STORE_URL },
   ];
   return (
