@@ -441,7 +441,7 @@ function TerminiHome() {
 
   const quickActions: { href: string; label: string; icon: IconName }[] = [
     { href: '/dashboard/services', label: 'Usluge', icon: 'tag' },
-    { href: '/dashboard/customers', label: 'Klijenti', icon: 'users' },
+    { href: '/dashboard/obavijesti', label: 'Obavijesti', icon: 'message' },
     { href: '/dashboard/qr-poster', label: 'QR poster', icon: 'qr' },
   ];
 
@@ -489,28 +489,21 @@ function TerminiHome() {
             </p>
             <div className="mt-4"><OwnerQuickEntry /></div>
 
-            <div className="mt-6 flex flex-wrap items-end gap-x-8 gap-y-4">
-              <div>
-                <p className="text-xs text-slate-400">Rezervacija danas</p>
-                <p className="mt-1 font-display text-5xl font-bold tabular-nums text-white">{loading ? <Skeleton /> : <CountUp value={data.today} />}</p>
-              </div>
-              <div className="min-w-0 max-w-sm border-l border-white/10 pl-6">
-                <p className="text-xs text-slate-400">Sljedeći termin</p>
-                {loading ? (
-                  <p className="mt-2"><Skeleton /></p>
-                ) : next ? (
-                  <>
-                    <p className="mt-1 truncate text-base font-semibold text-white">
-                      {shortDateTime(new Date(next.reservation_date as string))}
-                    </p>
-                    <p className="truncate text-sm text-slate-400">
-                      {next.customer_name || 'Klijent'} · {next.service_name || 'Usluga'}
-                    </p>
-                  </>
-                ) : (
-                  <p className="mt-1 text-sm text-slate-400">Nema zakazanih termina. Podijelite link za rezervacije s klijentima.</p>
-                )}
-              </div>
+            <div className="mt-6 rounded-[calc(var(--po-radius)*0.8)] border border-blue-500/40 bg-white/[0.04] p-4">
+              <p className="text-xs text-slate-400">Sljedeći termin{next ? untilText(new Date(next.reservation_date as string)) : ''}</p>
+              {loading ? (
+                <p className="mt-2"><Skeleton /></p>
+              ) : next ? (
+                <>
+                  <p className="mt-1 truncate text-xl font-bold text-white">
+                    {shortDateTime(new Date(next.reservation_date as string))} · {next.customer_name || 'Klijent'}
+                  </p>
+                  <p className="truncate text-sm text-slate-400">{next.service_name || 'Usluga'}</p>
+                </>
+              ) : (
+                <p className="mt-1 text-sm text-slate-400">Nema zakazanih termina. Podijelite link za rezervacije s klijentima.</p>
+              )}
+              <p className="mt-3 text-xs text-slate-500">Danas: {loading ? '–' : <CountUp value={data.today} />} {data.today === 1 ? 'termin' : 'termina'}</p>
             </div>
           </div>
 
@@ -852,6 +845,13 @@ function TerminiHome() {
   );
 }
 // Kontrolna ploča zavisi od djelatnosti: termini, poslovi (građevina, solari) ili smještaj.
+// " · za 25 min" / " · za 2 h" kad je termin uskoro; inače prazno.
+function untilText(d: Date) {
+  const min = Math.round((d.getTime() - Date.now()) / 60000);
+  if (min < 0 || min >= 12 * 60) return '';
+  return min < 60 ? ` · za ${min} min` : ` · za ${Math.floor(min / 60)} h`;
+}
+
 export default function DashboardPage() {
   const { business } = useBusiness();
   const mode = panelModeOf(categoryOf(business.category), business.jobs_enabled);
