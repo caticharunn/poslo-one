@@ -1,7 +1,7 @@
 'use client';
 
-import BusinessBookingPage from '../../../components/BusinessBookingPage';
+import FirmPromo from '../../../components/promo/FirmPromo';
 
 export default function DubinskoCaticPage() {
-  return <BusinessBookingPage slug="dubinsko-catic" backHref="/katalog/dubinsko-ciscenje" />;
+  return <FirmPromo slug="dubinsko-catic" />;
 }

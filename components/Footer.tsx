@@ -2,12 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useT } from "./site/LangProvider";
 
 const TEXT = {
-  bs: { rights: "Sva prava zadržana.", forBusiness: 'Za firme', about: 'O nama', faq: 'FAQ', pricing: "Cjenovnik", terms: "Uslovi korištenja", privacy: "Politika privatnosti", refund: "Povrat novca" },
-  en: { rights: "All rights reserved.", forBusiness: 'For businesses', about: 'About', faq: 'FAQ', pricing: "Pricing", terms: "Terms of use", privacy: "Privacy policy", refund: "Refunds" },
+  bs: { rights: "Sva prava zadržana.", forBusiness: 'Za firme', about: 'O nama', faq: 'FAQ', pricing: "Cjenovnik", terms: "Uslovi korištenja", privacy: "Politika privatnosti", refund: "Povrat novca", deleteAccount: "Brisanje naloga" },
+  en: { rights: "All rights reserved.", forBusiness: 'For businesses', about: 'About', faq: 'FAQ', pricing: "Pricing", terms: "Terms of use", privacy: "Privacy policy", refund: "Refunds", deleteAccount: "Delete account" },
 };
 
 interface FooterProps {
@@ -19,10 +18,8 @@ interface FooterProps {
 
 // onOpenPrivacy ostaje u tipu radi starih poziva; politika je sada stranica /privatnost.
 export default function Footer(_props: FooterProps) {
-  const pathname = usePathname();
   const t = useT(TEXT);
 
-  const isPricing = pathname === "/cjenovnik";
 
   const brandName = "POSLO ONE";
 
@@ -69,15 +66,6 @@ export default function Footer(_props: FooterProps) {
             {t.faq}
           </Link>
 
-          {/* CJENOVNIK - sakrij na stranici cjenovnika */}
-          {!isPricing && (
-            <Link
-              href="/cjenovnik"
-              className="no-app py-2 transition-colors hover:text-white"
-            >
-              {t.pricing}
-            </Link>
-          )}
 
 
           {/* PRAVNE STRANICE */}
@@ -86,6 +74,9 @@ export default function Footer(_props: FooterProps) {
           </Link>
           <Link href="/privatnost" className="py-2 transition-colors hover:text-white">
             {t.privacy}
+          </Link>
+          <Link href="/brisanje-naloga" className="py-2 transition-colors hover:text-white">
+            {t.deleteAccount}
           </Link>
           <Link href="/povrat-novca" className="py-2 transition-colors hover:text-white">
             {t.refund}

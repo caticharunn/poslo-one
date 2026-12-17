@@ -41,7 +41,7 @@ export default function AuthPage() {
     setLoading(true);
     setErrorMsg('');
     const requested = new URLSearchParams(window.location.search).get('next');
-    const next = requested?.startsWith('/') && !requested.startsWith('//') ? requested : '/dashboard';
+    const next = requested?.startsWith('/') && !requested.startsWith('//') ? requested : '/master-panel';
     const redirectTo = new URL('/nalog', window.location.origin);
     redirectTo.searchParams.set('next', next);
     const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirectTo.toString() } });
@@ -96,7 +96,7 @@ export default function AuthPage() {
       }
 
       if (profile?.must_change_password) {
-        router.push('/promijeni-lozinku');
+        router.push('/preuzmi');
         router.refresh();
         return;
       }
@@ -113,7 +113,7 @@ export default function AuthPage() {
       } else if (isAdmin) {
         router.push('/master-panel');
       } else {
-        router.push('/dashboard');
+        router.push('/preuzmi');
       }
 
       router.refresh();

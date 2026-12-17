@@ -42,7 +42,6 @@ export default function RegistracijaPage() {
   const [category, setCategory] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [success, setSuccess] = useState(false);
   const router = useRouter();
   const { lang } = useLang();
   const t = TEXT[lang];
@@ -63,46 +62,14 @@ export default function RegistracijaPage() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || t.error);
 
-      // Odmah prijava i ulazak u panel, gdje firma sama sve podesi.
-      if (!result.needsEmailConfirmation) {
-        const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-        if (!signInError || result.existingAccount && token) {
-          router.push('/dashboard?dobrodoslica=1');
-          return;
-        }
-      }
-      setSuccess(true);
+      // Web je samo promocija: biznis se vodi u aplikaciji, pa nakon prijave biznisa vodimo na preuzimanje aplikacije.
+      router.push(result.needsEmailConfirmation ? '/preuzmi?biznis=1&potvrdi=1' : '/preuzmi?biznis=1');
     } catch (err: any) {
       setErrorMsg(err.message || t.error);
     } finally {
       setLoading(false);
     }
   };
-
-  if (success) {
-    return (
-      <main className="relative min-h-screen bg-[#030712] text-white flex items-center justify-center px-4 py-12">
-        <div className="relative z-10 w-full max-w-md rounded-[28px] border border-emerald-500/30 bg-[#080d1c]/90 backdrop-blur-xl p-8 sm:p-10 shadow-2xl text-center space-y-5">
-          <div className="w-14 h-14 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center justify-center mx-auto text-2xl">
-            ✓
-          </div>
-          <h1 className="text-2xl font-extrabold text-white">{t.created}</h1>
-          <p className="text-slate-400 text-sm leading-relaxed">
-            {t.confirm}
-          </p>
-          <Link
-            href="/prijava"
-            className="inline-flex items-center justify-center w-full py-3.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl transition-all text-sm"
-          >
-            {t.login}
-          </Link>
-          <Link href="/" className="block text-xs text-slate-500 hover:text-white transition">
-            {t.back}
-          </Link>
-        </div>
-      </main>
-    );
-  }
 
   return (
     <main className="relative min-h-screen bg-[#030712] text-white flex items-center justify-center px-4 py-12 overflow-hidden">
