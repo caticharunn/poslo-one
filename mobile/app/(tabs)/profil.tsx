@@ -195,7 +195,7 @@ export default function Profil() {
   if (!ready) return <V cls="flex-1 items-center justify-center bg-[#030712]"><ActivityIndicator color={col('#3b82f6')} /></V>;
   if (!user) {
     return (
-      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: col('#050a18') }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: col('#050a18') }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 32, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           <AuthForm />
         </ScrollView>
@@ -213,7 +213,7 @@ export default function Profil() {
   );
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: col('#030712') }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: col('#030712') }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 28, paddingBottom: 40, gap: 16 }} keyboardShouldPersistTaps="handled">
         <Rise><V cls="items-center pb-2">
           <Pressable onPress={uploadPhoto} disabled={busy !== ''} style={{ width: 96, height: 96 }}>
