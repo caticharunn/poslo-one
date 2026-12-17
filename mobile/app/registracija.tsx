@@ -55,15 +55,17 @@ export default function Registracija() {
     }
     setLoading(true); setErrorMsg('');
     try {
+      // Već prijavljen (npr. Google nalog bez lozinke): server prihvata nalog po prijavi.
+      const token = (await supabase.auth.getSession()).data.session?.access_token;
       const response = await fetch(`${SITE}/api/register-business`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ ownerName, businessName, email, password, phone, city, category }),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || t.error);
       if (!result.needsEmailConfirmation) {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-        if (!signInError) { router.replace('/panel?dobrodoslica=1' as any); return; }
+        if (!signInError || result.existingAccount && token) { router.replace('/panel?dobrodoslica=1' as any); return; }
       }
       setSuccess(true);
     } catch (err: any) {

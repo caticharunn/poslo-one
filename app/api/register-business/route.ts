@@ -48,10 +48,17 @@ export async function POST(request: NextRequest) {
     : !signUp.data.user || !signUp.data.user.identities || signUp.data.user.identities.length === 0;
   // Postojeći nalog (npr. klijent koji je ranije zakazivao): s njegovom lozinkom firma se veže na isti nalog (user_id ostaje isti).
   let existingAccount = false;
+  let signedIn = false;
   let user = signUp.data.user;
   let session = signUp.data.session;
   if (exists) {
-    const login = await authClient.auth.signInWithPassword({ email: input.email, password: input.password });
+    // Nalog bez lozinke (npr. prijava preko Googlea): dovoljno je da je korisnik već prijavljen tim nalogom (Bearer token).
+    const bearer = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+    const viaToken = bearer ? await admin.auth.getUser(bearer) : null;
+    const tokenUser = viaToken?.data.user && String(viaToken.data.user.email || '').toLowerCase() === input.email.toLowerCase() ? viaToken.data.user : null;
+    const login = tokenUser
+      ? { error: null, data: { user: tokenUser, session: null } }
+      : await authClient.auth.signInWithPassword({ email: input.email, password: input.password });
     if (login.error || !login.data.user) {
       const notConfirmed = /confirm/i.test(login.error?.message || '');
       return NextResponse.json({ error: notConfirmed ? 'Ovaj e-mail već ima nalog koji još nije potvrđen. Otvorite link iz e-maila za potvrdu, pa pokušajte ponovo.' : EXISTS_MSG }, { status: 409 });
@@ -61,6 +68,7 @@ export async function POST(request: NextRequest) {
     existingAccount = true;
     user = login.data.user;
     session = login.data.session;
+    signedIn = Boolean(tokenUser); // već prijavljen; potvrda e-maila ne treba
   } else if (signUp.error) {
     const m = signUp.error.message || '';
     const error = /password/i.test(m)
@@ -117,7 +125,7 @@ export async function POST(request: NextRequest) {
       }).catch(() => undefined);
     }
 
-    return NextResponse.json({ success: true, needsEmailConfirmation: !session, existingAccount });
+    return NextResponse.json({ success: true, needsEmailConfirmation: !session && !signedIn, existingAccount });
   } catch (error) {
     console.error('Registracija biznisa nije uspjela:', error);
     // Čišćenje: bez siročadi (nalog bez profila / biznis bez vlasnika).
