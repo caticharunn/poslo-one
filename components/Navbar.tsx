@@ -20,7 +20,8 @@ const TEXT = {
 };
 
 export function LangSwitch({ compact = false }: { compact?: boolean }) {
-  const { lang, setLang } = useLang();
+  const { ui, setLang } = useLang();
+  const langs = ["bs", "hr", "sr", "en"] as const;
   return (
     <div
       role="group"
@@ -29,16 +30,16 @@ export function LangSwitch({ compact = false }: { compact?: boolean }) {
     >
       <span
         aria-hidden="true"
-        className={`absolute bottom-1 top-1 w-[calc(50%-4px)] rounded-lg bg-blue-600 transition-transform duration-300 ease-out ${lang === "en" ? "translate-x-full" : "translate-x-0"}`}
-        style={{ left: 4 }}
+        className="absolute bottom-1 top-1 w-[calc(25%-2px)] rounded-lg bg-blue-600 transition-transform duration-300 ease-out"
+        style={{ left: 4, transform: `translateX(${langs.indexOf(ui) * 100}%)` }}
       />
-      {(["bs", "en"] as const).map((l) => (
+      {langs.map((l) => (
         <button
           key={l}
           type="button"
           onClick={() => setLang(l)}
-          aria-pressed={lang === l}
-          className={`relative z-10 h-full w-9 cursor-pointer rounded-lg transition-colors duration-300 ${lang === l ? "text-white" : "text-slate-400 hover:text-white"}`}
+          aria-pressed={ui === l}
+          className={`relative z-10 h-full w-9 cursor-pointer rounded-lg transition-colors duration-300 ${ui === l ? "text-white" : "text-slate-400 hover:text-white"}`}
         >
           {l.toUpperCase()}
         </button>

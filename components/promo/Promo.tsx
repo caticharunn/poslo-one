@@ -32,36 +32,113 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 const HOME = {
   bs: {
-    title: 'Zakaži termin u par klikova',
-    sub: 'Frizeri, saloni, majstori, apartmani i još puno toga. Sve u aplikaciji POSLO ONE.',
-    owner: 'Imaš biznis? Prijavi ga, 30 dana besplatno',
-    cards: [
-      { title: 'Bez poziva', desc: 'Vidiš slobodne termine i odmah zakažeš.' },
-      { title: 'Podsjetnici', desc: 'Aplikacija te podsjeti prije termina.' },
-      { title: 'Sve na jednom mjestu', desc: 'Tvoji termini i omiljene firme u jednoj aplikaciji.' },
+    title: 'Zakaži termin',
+    title2: 'za 30 sekundi',
+    sub: 'Frizeri, kozmetičari, čišćenje, apartmani i više. Bez poziva, bez čekanja. Sve u jednoj aplikaciji.',
+    stats: [
+      { v: '24/7', l: 'zakazivanje' },
+      { v: '0 KM', l: 'za klijente' },
+      { v: '1 klik', l: 'podsjetnik' },
     ],
+    how: 'Kako radi',
+    steps: [
+      { title: 'Preuzmi aplikaciju', desc: 'Besplatno na Google Play i App Store.' },
+      { title: 'Izaberi firmu i uslugu', desc: 'Vidiš cijene, slike i slobodne termine.' },
+      { title: 'Potvrdi termin', desc: 'Dobiješ obavijest i podsjetnik prije termina.' },
+    ],
+    catsTitle: 'Kategorije',
+    cats: ['Beauty saloni', 'Dubinsko čišćenje', 'Apartmani', 'Sport i rekreacija'],
+    bizTitle: 'Imaš biznis?',
+    bizSub: 'Prijavi firmu i prvih 30 dana koristi besplatno. Termini, uposlenici i obavijesti klijentima na jednom mjestu.',
+    bizCta: 'Prijavi biznis',
   },
   en: {
-    title: 'Book an appointment in a few taps',
-    sub: 'Barbers, salons, tradespeople, apartments and more. All in the POSLO ONE app.',
-    owner: 'Own a business? List it, 30 days free',
-    cards: [
-      { title: 'No calls', desc: 'See free slots and book right away.' },
-      { title: 'Reminders', desc: 'The app reminds you before your appointment.' },
-      { title: 'All in one place', desc: 'Your bookings and favourite businesses in one app.' },
+    title: 'Book an appointment',
+    title2: 'in 30 seconds',
+    sub: 'Barbers, beauticians, cleaning, apartments and more. No calls, no waiting. All in one app.',
+    stats: [
+      { v: '24/7', l: 'booking' },
+      { v: 'Free', l: 'for clients' },
+      { v: '1 tap', l: 'reminder' },
     ],
+    how: 'How it works',
+    steps: [
+      { title: 'Get the app', desc: 'Free on Google Play and the App Store.' },
+      { title: 'Pick a business and a service', desc: 'See prices, photos and free slots.' },
+      { title: 'Confirm your booking', desc: 'You get a notification and a reminder before it.' },
+    ],
+    catsTitle: 'Categories',
+    cats: ['Beauty salons', 'Deep cleaning', 'Apartments', 'Sport and recreation'],
+    bizTitle: 'Own a business?',
+    bizSub: 'List it and use it free for the first 30 days. Bookings, staff and client notifications in one place.',
+    bizCta: 'List your business',
   },
 };
+
+const CAT_COLORS = ['from-pink-600 to-rose-800', 'from-cyan-600 to-sky-800', 'from-indigo-500 to-violet-800', 'from-emerald-600 to-green-800'];
+
+function PhoneMock({ cats }: { cats: string[] }) {
+  return (
+    <div aria-hidden className="mx-auto mt-12 w-[220px] rounded-[2.2rem] border-[6px] border-slate-700 bg-gradient-to-b from-slate-900 to-gray-900 p-3 shadow-[0_24px_80px_rgba(59,130,246,0.35)] lg:mt-0">
+      <p className="px-1 pb-2 text-[11px] font-black text-white">POSLO ONE</p>
+      {cats.map((c, i) => (
+        <div key={c} style={{ color: '#fff' }} className={`mb-2 flex h-[72px] items-end rounded-xl bg-gradient-to-br p-2 text-[11px] font-bold text-white ${CAT_COLORS[i % CAT_COLORS.length]}`}>{c}</div>
+      ))}
+    </div>
+  );
+}
 
 export function PromoHome() {
   const t = useT(HOME);
   return (
     <Shell>
-      <h1 className="text-4xl font-black leading-tight tracking-tight md:text-6xl">{t.title}</h1>
-      <p className="mt-4 max-w-2xl text-lg leading-relaxed text-slate-400">{t.sub}</p>
-      <StoreButtons className="mt-8" />
-      <Link href="/za-firme" className="mt-6 inline-block text-sm font-semibold text-blue-400 hover:text-blue-300">{t.owner} →</Link>
-      <Cards items={t.cards} />
+      <section className="grid items-center gap-6 text-center lg:grid-cols-[1fr_auto] lg:text-left">
+        <div>
+          <h1 className="text-4xl font-black leading-tight tracking-tight md:text-6xl">
+            {t.title}
+            <br />
+            <span className="bg-gradient-to-r from-blue-400 to-violet-400 bg-clip-text text-transparent">{t.title2}</span>
+          </h1>
+          <p className="mx-auto mt-4 max-w-2xl text-lg leading-relaxed text-slate-400 lg:mx-0">{t.sub}</p>
+          <StoreButtons className="mt-8" />
+        </div>
+        <PhoneMock cats={t.cats} />
+      </section>
+
+      <div className="mt-12 grid grid-cols-3 rounded-2xl border border-white/10 bg-white/[0.03] px-2 py-5 text-center">
+        {t.stats.map((s) => (
+          <div key={s.l}>
+            <p className="text-xl font-black text-white md:text-3xl">{s.v}</p>
+            <p className="mt-1 text-xs text-slate-400 md:text-sm">{s.l}</p>
+          </div>
+        ))}
+      </div>
+
+      <h2 className="mt-14 text-2xl font-black text-white">{t.how}</h2>
+      <ol className="mt-5 grid gap-4 md:grid-cols-3">
+        {t.steps.map((s, i) => (
+          <li key={s.title} className="flex gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+            <span className="flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-blue-700 text-sm font-black text-white">{i + 1}</span>
+            <span>
+              <span className="block font-bold text-white">{s.title}</span>
+              <span className="mt-1 block text-sm text-slate-400">{s.desc}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      <h2 className="mt-14 text-2xl font-black text-white">{t.catsTitle}</h2>
+      <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+        {t.cats.map((c, i) => (
+          <div key={c} style={{ color: '#fff' }} className={`flex h-24 items-end rounded-2xl bg-gradient-to-br p-3 text-sm font-bold text-white ${CAT_COLORS[i % CAT_COLORS.length]}`}>{c}</div>
+        ))}
+      </div>
+
+      <section style={{ background: 'linear-gradient(135deg,#1e3a8a,#4c1d95)' }} className="mt-14 rounded-3xl p-6 md:p-10">
+        <h2 style={{ color: '#fff' }} className="text-2xl font-black md:text-3xl">{t.bizTitle}</h2>
+        <p style={{ color: '#c7d2fe' }} className="mt-2 max-w-xl">{t.bizSub}</p>
+        <Link href="/za-firme" style={{ background: '#fff', color: '#0b1020' }} className="mt-5 inline-block rounded-xl px-5 py-3 font-bold transition hover:bg-blue-50">{t.bizCta}</Link>
+      </section>
     </Shell>
   );
 }
