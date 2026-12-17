@@ -3,6 +3,7 @@ import { checkRateLimit, clientIp } from '../../../utils/rateLimit';
 import { NextRequest, NextResponse } from 'next/server';
 import { buildSlug, parseRegistration } from '../../../utils/registration';
 import { retryFetch } from '../../../utils/supabaseRetryFetch';
+import { sendWelcomeEmail } from '../../../utils/billingReminders';
 
 // Serverska registracija biznisa. Zamjenjuje direktan upis iz browsera:
 // - firma je aktivna odmah (30 dana besplatno, Pro); administrator je može isključiti u master panelu,
@@ -134,6 +135,9 @@ export async function POST(request: NextRequest) {
         signal: AbortSignal.timeout(5000), // spor Telegram ne smije zadržati registraciju
       }).catch(() => undefined);
     }
+
+    // Dobrodošlica s uputstvom za uplatu (greška se samo zapiše, registracija je već uspjela).
+    await sendWelcomeEmail(admin, businessId, input.businessName, input.email);
 
     return NextResponse.json({ success: true, needsEmailConfirmation: !session && !signedIn, existingAccount });
   } catch (error) {

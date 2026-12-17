@@ -1,8 +1,30 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { accessUntilMs, needsPaymentReminders, reminderKind, REMINDER_RANK, type ReminderKind } from './billingAccess';
-import { PRICES, PLAN_NAMES, type PaidPlan, fmtDate, reminderText, isDaytime, escHtml as esc } from './billingPrices';
+import { accessUntilMs, bankReference, BANK_KEYS, needsPaymentReminders, reminderKind, REMINDER_RANK, type ReminderKind } from './billingAccess';
+import { PRICES, PLAN_NAMES, type PaidPlan, type BankInfo, fmtDate, reminderText, welcomeText, isDaytime, escHtml as esc } from './billingPrices';
 
 export { fmtDate, reminderText, isDaytime };
+
+// Podaci za uplatu iz master panela (bank:*).
+export async function loadBank(admin: SupabaseClient): Promise<BankInfo> {
+  const { data } = await admin.from('billing_config').select('key, value').like('key', 'bank:%');
+  const bank: BankInfo = {};
+  for (const row of data || []) {
+    const k = String(row.key).slice(5) as keyof BankInfo;
+    if ((BANK_KEYS as readonly string[]).includes(k) && row.value) bank[k] = String(row.value);
+  }
+  return bank;
+}
+
+// Dobrodošlica s uputstvom za uplatu, odmah poslije registracije. Ne baca grešku (registracija ne smije pasti zbog e-maila).
+export async function sendWelcomeEmail(admin: SupabaseClient, businessId: string, firm: string, to: string) {
+  try {
+    const bank = await loadBank(admin);
+    const text = welcomeText(firm, Date.now() + 30 * 86400000, { ...bank, reference: bankReference(businessId) });
+    await sendEmail(to, text.subject, text.html);
+  } catch (e) {
+    console.error('E-mail dobrodošlice nije poslan', businessId, e);
+  }
+}
 import { notifyBusinessPush } from './pushSender';
 
 // Podsjetnici vlasniku pred istek paketa (7, 3, 1 dan prije i na dan isteka), e-mailom i pushom.
@@ -27,6 +49,7 @@ export async function processBillingReminders(admin: SupabaseClient, now = Date.
     .or('billing_provider.is.null,billing_provider.neq.free');
   if (error) throw error;
   let sent = 0;
+  const bank = await loadBank(admin);
   for (const f of (firms || []) as Firm[]) {
     if (!needsPaymentReminders(f)) continue;
     const until = accessUntilMs(f);
@@ -42,7 +65,7 @@ export async function processBillingReminders(admin: SupabaseClient, now = Date.
       .select('kind');
     if (!claimed?.length) continue;
     // Firma koja još ništa nije platila dobija tekst o besplatnom periodu.
-    const text = reminderText(kind, f.name || 'vašu firmu', until, !f.billing_provider);
+    const text = reminderText(kind, f.name || 'vašu firmu', until, !f.billing_provider || f.billing_provider === 'bank' && f.billing_status !== 'active', { ...bank, reference: bankReference(f.id) });
     try {
       await sendEmail(String(f.owner_email || ''), text.subject, text.html);
       await notifyBusinessPush(admin, f.id, { title: text.push.title, body: text.push.body, url: '/dashboard/paket', tag: `paket-${kind}` });

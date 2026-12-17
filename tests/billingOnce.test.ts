@@ -78,7 +78,11 @@ test('tekst podsjetnika i slanje samo danju', () => {
   const t = reminderText('d7', 'Binor Gradnja', Date.parse('2026-12-27T22:59:59Z'), false);
   assert.match(t.subject, /7 dana/);
   assert.match(t.html, /27\. decembra 2026/);
-  assert.match(t.html, /PayPal nalog nije potreban/);
+  assert.match(t.html, /Za uplatu nas kontaktirajte/);
+  const tb = reminderText('d3', 'Binor', Date.parse('2026-12-27T22:59:59Z'), true, { recipient: 'Ime Prezime', account: '123', reference: 'PO-AB' });
+  assert.match(tb.html, /Ime Prezime/);
+  assert.match(tb.html, /PO-AB/);
+  assert.match(tb.push.body, /e-mailu/);
   assert.ok(!t.html.includes('..'));
   const tr = reminderText('d0', 'A<b>', Date.parse('2026-12-27T22:59:59Z'), true);
   assert.match(tr.subject, /Besplatni period je istekao/);
