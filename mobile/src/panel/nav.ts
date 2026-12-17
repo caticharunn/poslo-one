@@ -20,6 +20,7 @@ export const SECTIONS: { title: string; items: NavItem[] }[] = [
     { href: '/dashboard/uposlenici', label: 'Uposlenici', icon: 'users' },
     { href: '/dashboard/inquiries', label: 'Upiti', icon: 'bell' },
     { href: '/dashboard/customers', label: 'Klijenti', icon: 'users' },
+    { href: '/dashboard/obavijesti', label: 'Obavijesti klijentima', icon: 'message' },
     { href: '/dashboard/recenzije', label: 'Recenzije', icon: 'star' },
   ] },
   { title: 'Firma', items: [
@@ -36,6 +37,7 @@ export const MAIN_BY_MODE: Record<PanelMode, NavItem[]> = {
     { href: '/dashboard', label: 'Kontrolna ploča', icon: 'dashboard', exact: true },
     { href: '/dashboard/inquiries', label: 'Poslovi', icon: 'briefcase' },
     { href: '/dashboard/customers', label: 'Klijenti', icon: 'users' },
+    { href: '/dashboard/obavijesti', label: 'Obavijesti klijentima', icon: 'message' },
     { href: '/dashboard/services', label: 'Usluge i cijene', icon: 'tag' },
     { href: '/dashboard/recenzije', label: 'Recenzije', icon: 'star' },
   ],
@@ -45,6 +47,7 @@ export const MAIN_BY_MODE: Record<PanelMode, NavItem[]> = {
     { href: '/dashboard/reservations', label: 'Boravci', icon: 'bed' },
     { href: '/dashboard/services', label: 'Smještajne jedinice', icon: 'home' },
     { href: '/dashboard/customers', label: 'Gosti', icon: 'users' },
+    { href: '/dashboard/obavijesti', label: 'Obavijesti gostima', icon: 'message' },
     { href: '/dashboard/inquiries', label: 'Upiti', icon: 'bell' },
     { href: '/dashboard/recenzije', label: 'Recenzije', icon: 'star' },
   ],
