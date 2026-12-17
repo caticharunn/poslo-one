@@ -34,7 +34,7 @@ const HOME = {
   bs: {
     title: 'Zakaži termin',
     title2: 'za 30 sekundi',
-    sub: 'Frizeri, kozmetičari, čišćenje, apartmani i više. Bez poziva, bez čekanja. Sve u jednoj aplikaciji.',
+    sub: 'Frizeri, kozmetičari, majstori, čišćenje, apartmani i još mnogo toga. Bez poziva, bez čekanja. Sve u jednoj aplikaciji.',
     stats: [
       { v: '24/7', l: 'zakazivanje' },
       { v: '0 KM', l: 'za klijente' },
@@ -47,6 +47,7 @@ const HOME = {
       { title: 'Potvrdi termin', desc: 'Dobiješ obavijest i podsjetnik prije termina.' },
     ],
     catsTitle: 'Kategorije',
+    catsMore: 'I još mnogo toga. Čime god da se baviš, slobodno prijavi svoj biznis.',
     cats: ['Beauty saloni', 'Dubinsko čišćenje', 'Apartmani', 'Sport i rekreacija'],
     bizTitle: 'Imaš biznis?',
     bizSub: 'Prijavi firmu i prvih 30 dana koristi besplatno. Termini, uposlenici i obavijesti klijentima na jednom mjestu.',
@@ -55,7 +56,7 @@ const HOME = {
   en: {
     title: 'Book an appointment',
     title2: 'in 30 seconds',
-    sub: 'Barbers, beauticians, cleaning, apartments and more. No calls, no waiting. All in one app.',
+    sub: 'Barbers, beauticians, tradespeople, cleaning, apartments and much more. No calls, no waiting. All in one app.',
     stats: [
       { v: '24/7', l: 'booking' },
       { v: 'Free', l: 'for clients' },
@@ -68,6 +69,7 @@ const HOME = {
       { title: 'Confirm your booking', desc: 'You get a notification and a reminder before it.' },
     ],
     catsTitle: 'Categories',
+    catsMore: 'And much more. Whatever you do, you can list your business.',
     cats: ['Beauty salons', 'Deep cleaning', 'Apartments', 'Sport and recreation'],
     bizTitle: 'Own a business?',
     bizSub: 'List it and use it free for the first 30 days. Bookings, staff and client notifications in one place.',
@@ -77,22 +79,11 @@ const HOME = {
 
 const CAT_COLORS = ['from-pink-600 to-rose-800', 'from-cyan-600 to-sky-800', 'from-indigo-500 to-violet-800', 'from-emerald-600 to-green-800'];
 
-function PhoneMock({ cats }: { cats: string[] }) {
-  return (
-    <div aria-hidden className="mx-auto mt-12 w-[220px] rounded-[2.2rem] border-[6px] border-slate-700 bg-gradient-to-b from-slate-900 to-gray-900 p-3 shadow-[0_24px_80px_rgba(59,130,246,0.35)] lg:mt-0">
-      <p className="px-1 pb-2 text-[11px] font-black text-white">POSLO ONE</p>
-      {cats.map((c, i) => (
-        <div key={c} style={{ color: '#fff' }} className={`mb-2 flex h-[72px] items-end rounded-xl bg-gradient-to-br p-2 text-[11px] font-bold text-white ${CAT_COLORS[i % CAT_COLORS.length]}`}>{c}</div>
-      ))}
-    </div>
-  );
-}
-
 export function PromoHome() {
   const t = useT(HOME);
   return (
     <Shell>
-      <section className="grid items-center gap-6 text-center lg:grid-cols-[1fr_auto] lg:text-left">
+      <section className="text-center lg:text-left">
         <div>
           <h1 className="text-4xl font-black leading-tight tracking-tight md:text-6xl">
             {t.title}
@@ -102,7 +93,6 @@ export function PromoHome() {
           <p className="mx-auto mt-4 max-w-2xl text-lg leading-relaxed text-slate-400 lg:mx-0">{t.sub}</p>
           <StoreButtons className="mt-8" />
         </div>
-        <PhoneMock cats={t.cats} />
       </section>
 
       <div className="mt-12 grid grid-cols-3 rounded-2xl border border-white/10 bg-white/[0.03] px-2 py-5 text-center">
@@ -133,6 +123,10 @@ export function PromoHome() {
           <div key={c} style={{ color: '#fff' }} className={`flex h-24 items-end rounded-2xl bg-gradient-to-br p-3 text-sm font-bold text-white ${CAT_COLORS[i % CAT_COLORS.length]}`}>{c}</div>
         ))}
       </div>
+      <p className="mt-4 text-slate-400">
+        {t.catsMore}{' '}
+        <Link href="/za-firme" className="font-semibold text-blue-400 hover:text-blue-300">→</Link>
+      </p>
 
       <section style={{ background: 'linear-gradient(135deg,#1e3a8a,#4c1d95)' }} className="mt-14 rounded-3xl p-6 md:p-10">
         <h2 style={{ color: '#fff' }} className="text-2xl font-black md:text-3xl">{t.bizTitle}</h2>
