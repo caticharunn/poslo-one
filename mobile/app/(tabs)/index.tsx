@@ -23,7 +23,7 @@ const TEXT = {
   bs: {
     allCities: 'Svi gradovi', soon: 'Uskoro', one: '1 firma', many: (n: number) => `${n} firmi`,
     city: 'Grad:', view: 'Pregledaj →', firms: 'Firme', inCity: (c: string) => ` u gradu ${c}`, services: 'Usluge', book: 'Zakaži →',
-    search: 'Pretraži firmu ili uslugu', noResults: 'Nema firme za ovu pretragu ili filter.', categories: 'Djelatnosti', soonTitle: 'Uskoro na POSLO ONE', firmsOn: 'Firme na POSLO ONE',
+    search: 'Pretraži firmu ili uslugu', noResults: 'Nema firme za ovu pretragu ili filter.', categories: 'Djelatnosti', soonTitle: 'Uskoro na POSLO ONE',
     all: 'Sve', best: 'Najbolje ocijenjene', near: 'U blizini', nearAsk: 'Tražim lokaciju...', nearNo: 'Lokacija nije dostupna. Izaberite grad.', filters: 'Filteri', clear: 'Očisti', category: 'Djelatnost', allCats: 'Sve djelatnosti', sort: 'Poredaj', sortRec: 'Preporučeno', sortRating: 'Po ocjeni', sortName: 'Po nazivu', results: (n: number) => (n === 1 ? '1 firma' : `${n} firmi`), km: (n: number) => `~${n} km`, noReviews: 'Nova',
     kicker: 'Tvoj biznis', today: (n: number) => (n === 0 ? 'Danas nema termina' : n === 1 ? '1 termin danas' : `${n} termina danas`), inquiries: (n: number) => (n === 1 ? '1 novi upit' : `${n} novih upita`), open: 'Otvori panel',
     offline: 'Nema interneta. Povuci prema dolje za ponovno učitavanje.',
@@ -31,7 +31,7 @@ const TEXT = {
   en: {
     allCities: 'All cities', soon: 'Coming soon', one: '1 business', many: (n: number) => `${n} businesses`,
     city: 'City:', view: 'View →', firms: 'Businesses', inCity: (c: string) => ` in ${c}`, services: 'Services', book: 'Book →',
-    search: 'Search a business or service', noResults: 'No business matches this search or filter.', categories: 'Categories', soonTitle: 'Coming to POSLO ONE', firmsOn: 'Businesses on POSLO ONE',
+    search: 'Search a business or service', noResults: 'No business matches this search or filter.', categories: 'Categories', soonTitle: 'Coming to POSLO ONE',
     all: 'All', best: 'Top rated', near: 'Nearby', nearAsk: 'Finding your location...', nearNo: 'Location unavailable. Pick a city.', filters: 'Filters', clear: 'Clear', category: 'Category', allCats: 'All categories', sort: 'Sort', sortRec: 'Recommended', sortRating: 'By rating', sortName: 'By name', results: (n: number) => (n === 1 ? '1 business' : `${n} businesses`), km: (n: number) => `~${n} km`, noReviews: 'New',
     kicker: 'Your business', today: (n: number) => (n === 0 ? 'No bookings today' : n === 1 ? '1 booking today' : `${n} bookings today`), inquiries: (n: number) => (n === 1 ? '1 new inquiry' : `${n} new inquiries`), open: 'Open panel',
     offline: 'No internet. Pull down to reload.',
@@ -222,7 +222,6 @@ export default function Home() {
 
   // Nacrt A (17.12.2026): manje kartice u 2 kolone, da se sve djelatnosti vide odmah; bez firmi su zatamnjene.
   const openCategory = (slug: string) => router.push({ pathname: '/djelatnost/[slug]', params: { slug, grad: selectedCity !== ALL ? selectedCity : '' } });
-  const strip = visible.slice().sort((x, y) => (x.category === 'beauty-saloni' ? -1 : 0) - (y.category === 'beauty-saloni' ? -1 : 0));
   const categoryCards = (
     <V>
       <V cls="flex-row flex-wrap justify-between" style={{ rowGap: 10 }}>
@@ -248,20 +247,6 @@ export default function Home() {
           );
         })}
       </V>
-      {strip.length > 0 ? (
-        <V cls="mt-7">
-          <T cls="mb-3 text-sm font-bold uppercase tracking-wider text-slate-500">{t.firmsOn}</T>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
-            {strip.map((b) => (
-              <P key={b.slug} onPress={() => router.push({ pathname: '/firma/[slug]', params: { slug: b.slug } })} cls="items-center rounded-2xl border border-white/10 bg-white/[0.04] p-3" style={{ width: 124 }}>
-                <PartnerLogo b={b} size={48} />
-                <T cls="mt-2 text-center text-xs font-bold text-white" numberOfLines={2}>{b.name}</T>
-                {b.city ? <T cls="mt-0.5 text-[11px] text-slate-400" numberOfLines={1}>{b.city}</T> : null}
-              </P>
-            ))}
-          </ScrollView>
-        </V>
-      ) : null}
     </V>
   );
 
