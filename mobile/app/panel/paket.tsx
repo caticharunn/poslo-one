@@ -77,7 +77,7 @@ export default function BillingPage() {
     <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void load(); }} />}>
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">{HIDE_PRICING ? 'Paket' : 'Paket i plaćanje'}</T>
-        <T cls="mt-1 text-sm text-slate-400">{HIDE_PRICING ? 'Ovdje vidite koji paket imate i do kada vrijedi.' : 'Ovdje vidite koji paket imate i do kada vrijedi. Promjene paketa i plaćanje nisu dostupni u aplikaciji.'}</T>
+        <T cls="mt-1 text-sm text-slate-400">{HIDE_PRICING ? 'Ovdje vidite koji paket imate i do kada vrijedi.' : 'Ovdje vidite koji paket imate i do kada vrijedi. Uputstvo za uplatu smo vam poslali na e-mail, a podsjetimo vas i 7, 3 i 1 dan prije isteka.'}</T>
       </V>
       {!HIDE_PRICING && s?.testMode && dodo ? (
         <V cls="rounded-lg border border-violet-500/30 bg-violet-500/10 p-3"><T cls="text-xs text-violet-200">Probni način: plaćanja nisu stvarna i ne naplaćuje se pravi novac. Za probu koristite testnu karticu 4242 4242 4242 4242.</T></V>

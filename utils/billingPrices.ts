@@ -41,33 +41,78 @@ export function fmtDate(ms: number) {
 export const escHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
 
 export type ReminderKind = 'd7' | 'd3' | 'd1' | 'd0';
-const PAKET_URL = 'https://poslo.one/dashboard/paket';
 
-export function reminderText(kind: ReminderKind, firm: string, untilMs: number, trial: boolean) {
+// Podaci za uplatu iz master panela (billing_config bank:*) i poziv na broj firme.
+export type BankInfo = { recipient?: string; address?: string; account?: string; bank?: string; iban?: string; swift?: string; reference?: string };
+
+const box = (inner: string) => `<div style="font-family:Arial,sans-serif;max-width:600px;color:#1f2937;font-size:15px;line-height:1.5">${inner}<p style="color:#6b7280;font-size:13px;margin-top:20px">Pitanja? Odgovorite na ovaj e-mail ili nazovite 060 30 50 153.</p></div>`;
+
+const plansHtml = () =>
+  '<table role="presentation" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:separate;border-spacing:8px 0;margin:12px 0"><tr>' +
+  (['starter', 'pro'] as const).map((p) =>
+    `<td style="border:1px solid #e5e7eb;border-radius:10px;padding:10px;vertical-align:top"><b>${p === 'pro' ? 'Pro' : 'Starter'}</b><br>${PRICES[p].month.km} KM mjesečno<br><span style="color:#6b7280;font-size:13px">ili ${PRICES[p].year.km} KM godišnje</span></td>`).join('') +
+  '</tr></table>';
+
+function bankHtml(bank: BankInfo | null | undefined, amount: string) {
+  if (!bank || !bank.recipient || !(bank.account || bank.iban)) return '<p>Za uplatu nas kontaktirajte i poslat ćemo vam podatke.</p>';
+  const rows: [string, string | undefined][] = [
+    ['Primalac', bank.recipient],
+    ['Adresa', bank.address],
+    ['Račun', bank.account],
+    ['Banka', bank.bank],
+    ['IBAN', bank.iban],
+    ['SWIFT', bank.swift],
+    ['Iznos', amount],
+    ['Svrha', 'POSLO ONE paket'],
+    ['Poziv na broj', bank.reference],
+  ];
+  return (
+    '<table role="presentation" cellspacing="0" cellpadding="0" style="width:100%;background:#f1f5f9;border-radius:10px;padding:10px;margin:12px 0;font-size:14px">' +
+    rows.filter(([, v]) => v).map(([k, v]) => `<tr><td style="color:#64748b;padding:3px 8px">${k}</td><td style="padding:3px 8px;text-align:right"><b>${escHtml(String(v))}</b></td></tr>`).join('') +
+    '</table>'
+  );
+}
+
+const AMOUNT = `${PRICES.starter.month.km} KM (Starter) ili ${PRICES.pro.month.km} KM (Pro)`;
+const AFTER_PAY = 'Uplatite iz aplikacije svoje banke ili u poslovnici. Kad uplata stigne, aktiviramo paket i javimo vam.';
+
+export function reminderText(kind: ReminderKind, firm: string, untilMs: number, trial: boolean, bank?: BankInfo | null) {
   const date = fmtDate(untilMs);
-  const map: Record<ReminderKind, { subject: string; title: string; lead: string }> = {
-    d7: { subject: `${trial ? 'Besplatni period ističe' : 'Paket ističe'} za 7 dana`, title: `Još 7 dana`, lead: `${trial ? 'Besplatni period' : 'Paket'} za ${firm} ističe ${date}` },
-    d3: { subject: `${trial ? 'Besplatni period ističe' : 'Paket ističe'} za 3 dana`, title: `Još 3 dana`, lead: `${trial ? 'Besplatni period' : 'Paket'} za ${firm} ističe ${date}` },
-    d1: { subject: `${trial ? 'Besplatni period ističe' : 'Paket ističe'} za manje od 24 sata`, title: 'Ističe za manje od 24 sata', lead: `${trial ? 'Besplatni period' : 'Paket'} za ${firm} ističe ${date}` },
-    d0: { subject: `${trial ? 'Besplatni period je istekao' : 'Paket je istekao'}`, title: `${trial ? 'Besplatni period je istekao' : 'Paket je istekao'}`, lead: `${trial ? 'Besplatni period' : 'Paket'} za ${firm} je istekao ${date}. Vaši podaci su sačuvani` },
+  const what = trial ? 'Besplatni period' : 'Paket';
+  const map: Record<ReminderKind, { subject: string; badge: string; pushTitle: string; red: boolean }> = {
+    d7: { subject: `${what} ističe za 7 dana`, badge: 'Još 7 dana', pushTitle: 'Još 7 dana', red: false },
+    d3: { subject: `${what} ističe za 3 dana`, badge: 'Još 3 dana', pushTitle: 'Još 3 dana', red: false },
+    d1: { subject: `${what} ističe za manje od 24 sata`, badge: 'Ističe sutra', pushTitle: 'Ističe sutra', red: true },
+    d0: { subject: `${what} je istekao`, badge: 'Isteklo', pushTitle: `${what} je istekao`, red: true },
   };
   const t = map[kind];
-  const ask = kind === 'd0'
-    ? 'Uplatite paket i sve nastavlja raditi kao do sada.'
-    : 'Uplatite paket na vrijeme da link za zakazivanje, rezervacije i obavijesti rade bez prekida.';
-  const prices = `Starter ${PRICES.starter.month.km} KM mjesečno ili ${PRICES.starter.year.km} KM godišnje, Pro ${PRICES.pro.month.km} KM mjesečno ili ${PRICES.pro.year.km} KM godišnje.`;
+  const f = escHtml(firm);
+  const badge = `<span style="display:inline-block;border-radius:8px;padding:4px 10px;font-weight:bold;font-size:13px;${t.red ? 'background:#fee2e2;color:#991b1b' : 'background:#fef3c7;color:#92400e'}">${t.badge}</span>`;
+  const body = kind === 'd0'
+    ? `<h2 style="color:#2563eb;margin:10px 0">${what} je istekao</h2><p>${what} za <b>${f}</b> je istekao ${date}. <b>Svi podaci su sačuvani</b>: usluge, klijenti i termini.</p><p>Uplatite paket i sve nastavlja raditi kao do sada.</p>`
+    : `<h2 style="color:#2563eb;margin:10px 0">${what} ističe ${date}</h2><p>Da link za zakazivanje, termini i obavijesti za <b>${f}</b> rade bez prekida, uplatite paket prije tog datuma.</p>`;
   return {
     subject: t.subject,
-    push: { title: t.title, body: `${t.lead}. ${kind === 'd0' ? 'Uplatite da nastavite.' : 'Produžite paket na vrijeme.'}` },
-    html:
-      '<div style="font-family:Arial,sans-serif;max-width:600px;color:#1f2937">' +
-      `<h2 style="color:#2563eb">${escHtml(t.title)}</h2>` +
-      `<p>${escHtml(t.lead)}.</p>` +
-      `<p>${escHtml(ask)}</p>` +
-      `<p style="color:#4b5563">${escHtml(prices)}</p>` +
-      '<p><b>Plaćanje karticom (Visa, Mastercard) – PayPal nalog nije potreban.</b> Može i PayPalom ili uplatnicom.</p>' +
-      `<p><a href="${PAKET_URL}" style="display:inline-block;background:#2563eb;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:bold">Uplati paket</a></p>` +
-      '<p style="color:#6b7280;font-size:13px">Pitanja? Odgovorite na ovaj e-mail ili pišite na info@poslo.one.</p></div>',
+    push: { title: t.pushTitle, body: `${what} za ${firm} ${kind === 'd0' ? `je istekao ${date}` : `ističe ${date}`}. Uputstvo za uplatu vam je na e-mailu.` },
+    html: box(badge + body + plansHtml() + bankHtml(bank, AMOUNT) + `<p style="color:#4b5563;font-size:14px">${AFTER_PAY}</p>`),
+  };
+}
+
+// E-mail odmah poslije registracije: dobrodošlica, prvi koraci i uputstvo za uplatu poslije besplatnog perioda.
+export function welcomeText(firm: string, untilMs: number, bank?: BankInfo | null) {
+  const f = escHtml(firm);
+  return {
+    subject: `Dobrodošli! Firma ${firm} je na POSLO ONE`,
+    html: box(
+      '<h2 style="color:#2563eb;margin:0 0 10px">Dobrodošli na POSLO ONE</h2>' +
+      `<p>Firma <b>${f}</b> je prijavljena. Prvih <b>30 dana je besplatno</b>, do <b>${fmtDate(untilMs)}</b>.</p>` +
+      '<p style="color:#4b5563;font-size:14px"><b>Prvi koraci u aplikaciji POSLO ONE:</b><br>1. Moj panel → Usluge: dodajte usluge i cijene<br>2. Podesite radno vrijeme<br>3. Podijelite svoj link klijentima</p>' +
+      '<p><b>Kad besplatni period prođe</b>, izaberete paket:</p>' +
+      plansHtml() +
+      '<p>Plaćanje je uplatom na račun:</p>' +
+      bankHtml(bank, AMOUNT) +
+      '<p style="color:#4b5563;font-size:14px">Kad uplata stigne, aktiviramo paket i javimo vam. Podsjetit ćemo vas 7, 3 i 1 dan prije isteka besplatnog perioda.</p>',
+    ),
   };
 }
 
