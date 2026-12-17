@@ -25,6 +25,7 @@ export default function PrivacyPage() {
               <p><b className="text-white">Firme:</b> naziv, djelatnost, grad, adresa, telefon, email, ime vlasnika, usluge, cijene i radno vrijeme.</p>
               <p><b className="text-white">Klijenti firmi:</b> ime i prezime, telefon, email, odabrana usluga i termin, te sadržaj upita koji pošalju.</p>
               <p><b className="text-white">Tehnički podaci:</b> osnovni podaci o posjetama (stranica, uređaj, približna lokacija) za statistiku i zaštitu od zloupotrebe.</p>
+              <p><b className="text-white">Lokacija u aplikaciji:</b> samo kad sami dodirnete filter „U blizini”, aplikacija na telefonu pročita vašu približnu lokaciju da firme poreda po udaljenosti od vašeg grada. Lokacija se obrađuje samo na uređaju, ne šalje se na naše servere i ne čuva se.</p>
             </>
           ),
         },

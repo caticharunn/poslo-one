@@ -166,7 +166,8 @@ export default function Home() {
     try {
       const perm = await Location.requestForegroundPermissionsAsync();
       if (perm.status !== 'granted') return setNearMsg('no');
-      const p = await Location.getCurrentPositionAsync({});
+      // Približna lokacija je dovoljna (udaljenost do grada firme) i ostaje na telefonu; nikad se ne šalje na server.
+      const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low });
       setHere([p.coords.latitude, p.coords.longitude]);
       setMode('near');
       setNearMsg('');
