@@ -150,6 +150,15 @@ const FIRME = {
       { title: 'Obavijest za svaki termin', desc: 'Telefon ti javi čim klijent zakaže ili otkaže.' },
       { title: 'Podaci su zaštićeni', desc: 'Samo ti vidiš svoje termine i klijente.' },
     ],
+    plansTitle: 'Paketi',
+    plansSub: 'Prvih 30 dana besplatno za oba paketa. Plaćaš unaprijed, bez automatske naplate. Paket biraš i plaćaš u aplikaciji.',
+    perMonth: 'KM mjesečno',
+    perYear: 'ili {y} KM godišnje (10% popusta)',
+    popular: 'Preporučeno',
+    plans: [
+      { name: 'Starter', km: 15, year: 149, items: ['Online zakazivanje', 'Obavijesti za svaki termin', 'Panel za termine u aplikaciji'] },
+      { name: 'Pro', km: 50, year: 495, items: ['Sve iz Startera', 'Sam uređuješ usluge i cijene', 'Radno vrijeme i godišnji odmor'] },
+    ],
     endTitle: 'Kreni danas, 30 dana besplatno',
     endSub: 'Bez ugovora i bez kartice. Ako ti ne odgovara, jednostavno prestaneš.',
   },
@@ -179,6 +188,15 @@ const FIRME = {
       { title: 'Staff', desc: 'Each staff member has their own schedule and bookings.' },
       { title: 'A notification for every booking', desc: 'Your phone tells you when a client books or cancels.' },
       { title: 'Your data is protected', desc: 'Only you see your bookings and clients.' },
+    ],
+    plansTitle: 'Plans',
+    plansSub: 'The first 30 days are free on both plans. You pay upfront, with no automatic charges. You choose and pay for a plan in the app.',
+    perMonth: 'KM per month',
+    perYear: 'or {y} KM per year (10% off)',
+    popular: 'Recommended',
+    plans: [
+      { name: 'Starter', km: 15, year: 149, items: ['Online booking', 'A notification for every booking', 'Bookings panel in the app'] },
+      { name: 'Pro', km: 50, year: 495, items: ['Everything in Starter', 'Edit services and prices yourself', 'Working hours and holidays'] },
     ],
     endTitle: 'Start today, 30 days free',
     endSub: 'No contract and no card. If it is not for you, simply stop.',
@@ -230,6 +248,31 @@ export function PromoZaFirme() {
           <div key={c.title} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
             <p className="font-bold text-white">{c.title}</p>
             <p className="mt-1 text-sm leading-relaxed text-slate-400">{c.desc}</p>
+          </div>
+        ))}
+      </div>
+
+      <h2 className="mt-14 text-2xl font-black text-white">{t.plansTitle}</h2>
+      <p className="mt-2 max-w-2xl text-slate-400">{t.plansSub}</p>
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
+        {t.plans.map((p, i) => (
+          <div key={p.name} className={`rounded-3xl border p-6 ${i === 1 ? 'border-blue-500/60 bg-blue-500/[0.06]' : 'border-white/10 bg-white/[0.04]'}`}>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xl font-black text-white">{p.name}</p>
+              {i === 1 ? <span className="rounded-full bg-blue-600 px-3 py-1 text-xs font-bold text-white">{t.popular}</span> : null}
+            </div>
+            <p className="mt-4">
+              <span className="text-4xl font-black text-white">{p.km}</span> <span className="text-slate-400">{t.perMonth}</span>
+            </p>
+            <p className="mt-1 text-sm text-slate-500">{t.perYear.replace('{y}', String(p.year))}</p>
+            <ul className="mt-5 space-y-2">
+              {p.items.map((it) => (
+                <li key={it} className="flex gap-2 text-sm text-slate-300">
+                  <span className="text-emerald-400">✓</span>
+                  {it}
+                </li>
+              ))}
+            </ul>
           </div>
         ))}
       </div>
