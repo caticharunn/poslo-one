@@ -43,6 +43,7 @@ export async function POST(request: NextRequest) {
     options: { emailRedirectTo: `${siteUrl}/prijava` },
   });
   const EXISTS_MSG = 'Ovaj e-mail već ima nalog, ali lozinka se ne poklapa. Upišite lozinku tog naloga (ili je obnovite preko „Zaboravili ste lozinku?” na stranici Prijava).';
+  const GOOGLE_MSG = 'Ovaj e-mail je nalog prijavljen preko Googlea. Otvorite aplikaciju POSLO ONE, prijavite se preko Googlea i registrujte firmu u aplikaciji (Za firme). Lozinka tada ne treba.';
   const exists = signUp.error
     ? /already registered|already been registered|already exists/i.test(signUp.error.message || '')
     : !signUp.data.user || !signUp.data.user.identities || signUp.data.user.identities.length === 0;
@@ -61,6 +62,15 @@ export async function POST(request: NextRequest) {
       : await authClient.auth.signInWithPassword({ email: input.email, password: input.password });
     if (login.error || !login.data.user) {
       const notConfirmed = /confirm/i.test(login.error?.message || '');
+      // Nalog napravljen preko Googlea nema lozinku: umjesto "lozinka se ne poklapa" uputi ga u aplikaciju.
+      if (!notConfirmed) {
+        const { data: owner } = await admin.from('profiles').select('id').ilike('email', input.email).maybeSingle();
+        const found = owner?.id ? await admin.auth.admin.getUserById(owner.id) : null;
+        const providers = (found?.data.user?.app_metadata?.providers as string[] | undefined) || [];
+        if (providers.includes('google') && !providers.includes('email')) {
+          return NextResponse.json({ error: GOOGLE_MSG }, { status: 409 });
+        }
+      }
       return NextResponse.json({ error: notConfirmed ? 'Ovaj e-mail već ima nalog koji još nije potvrđen. Otvorite link iz e-maila za potvrdu, pa pokušajte ponovo.' : EXISTS_MSG }, { status: 409 });
     }
     const { data: prof } = await admin.from('profiles').select('business_id').eq('id', login.data.user.id).maybeSingle();
