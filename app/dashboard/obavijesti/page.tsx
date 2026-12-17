@@ -132,7 +132,7 @@ export default function AnnouncementsPage() {
                 onClick={() => pick(k)}
                 className={`rounded-xl border px-3 py-2.5 text-left text-sm transition ${kind === k ? 'border-blue-400 bg-blue-500/15 text-white' : 'border-white/10 bg-gray-950/40 text-slate-300 hover:border-white/25'}`}
               >
-                <span className="mr-1.5">{KIND_LABELS[k].icon}</span>{KIND_LABELS[k].label}
+                {KIND_LABELS[k].label}
               </button>
             ))}
           </div>
@@ -165,7 +165,7 @@ export default function AnnouncementsPage() {
         {body.trim().length >= 3 && (
           <div className="rounded-xl border border-white/10 bg-gray-950/60 p-4">
             <p className="text-[11px] uppercase tracking-wider text-slate-500">Pregled</p>
-            <p className="mt-2 font-semibold text-white">{meta.icon} {title}{period ? ` (${period})` : ''}</p>
+            <p className="mt-2 font-semibold text-white">{title}{period ? ` (${period})` : ''}</p>
             <p className="mt-1 whitespace-pre-line text-sm text-slate-300">{body}</p>
           </div>
         )}
@@ -211,7 +211,7 @@ export default function AnnouncementsPage() {
             {data.history.map((h) => (
               <li key={h.id} className="py-3">
                 <div className="flex items-start justify-between gap-3">
-                  <p className="font-medium text-white">{KIND_LABELS[h.kind]?.icon} {h.title}{periodText(h) ? ` (${periodText(h)})` : ''}</p>
+                  <p className="font-medium text-white">{h.title}{periodText(h) ? ` (${periodText(h)})` : ''}</p>
                   <span className="shrink-0 text-xs text-slate-500">{fmt(h.created_at)}</span>
                 </div>
                 <p className="mt-1 line-clamp-2 whitespace-pre-line text-sm text-slate-400">{h.body}</p>

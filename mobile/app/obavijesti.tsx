@@ -5,7 +5,7 @@ import { AppHeader } from '../src/chrome';
 import { P, T, V } from '../src/ui';
 import { useT } from '../src/lang';
 import { clientAnnouncements, setAnnouncementPrefs, type ClientAnnouncement, type FollowedBusiness } from '../src/api';
-import { KIND_LABELS, periodText, type AnnouncementKind } from '../src/shared/announcements';
+import { periodText } from '../src/shared/announcements';
 
 // Obavijesti firmi kod kojih je korisnik barem jednom rezervisao + uključi/isključi po firmi.
 const TEXT = {
@@ -66,7 +66,6 @@ export default function Obavijesti() {
 
         {error ? <T cls="text-sm text-red-300">{error}</T> : null}
         {items === null ? <T cls="text-sm text-slate-500">…</T> : items.length === 0 ? <T cls="text-sm text-slate-500">{t.empty}</T> : items.map((a) => {
-          const meta = KIND_LABELS[a.kind as AnnouncementKind];
           const period = periodText(a);
           return (
             <V key={a.id} cls={CARD}>
@@ -74,7 +73,7 @@ export default function Obavijesti() {
                 <T cls="flex-1 text-xs font-semibold uppercase tracking-wider text-blue-300" numberOfLines={1}>{a.business_name}</T>
                 <T cls="text-xs text-slate-500">{fmt(a.created_at)}</T>
               </V>
-              <T cls="mt-2 text-base font-semibold text-white">{meta?.icon || 'ℹ️'} {a.title}{period ? ` (${period})` : ''}</T>
+              <T cls="mt-2 text-base font-semibold text-white">{a.title}{period ? ` (${period})` : ''}</T>
               <T cls="mt-1 text-sm leading-relaxed text-slate-300">{a.body}</T>
               {a.business_slug ? (
                 <P onPress={() => router.push(`/firma/${a.business_slug}` as never)} cls="mt-3 self-start rounded-lg border border-blue-500/40 px-3 py-1.5">

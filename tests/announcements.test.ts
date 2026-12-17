@@ -43,7 +43,7 @@ test('push: kratak tekst s periodom', () => {
   if (!r.ok) return;
   const p = pushText('Frizer Mostar', r.value);
   assert.equal(p.title, 'Frizer Mostar');
-  assert.ok(p.body.startsWith('🏖️ Godišnji odmor (od 24.12.2026.)'));
+  assert.ok(p.body.startsWith('Godišnji odmor (od 24.12.2026.)'));
   assert.ok(p.body.length <= 178);
 });
 

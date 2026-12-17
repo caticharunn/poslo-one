@@ -66,7 +66,7 @@ export function periodText(a: { starts_on: string | null; ends_on: string | null
 /** Kratak tekst za push (naslov = ime firme, tijelo = naslov + period + početak teksta). */
 export function pushText(businessName: string, a: AnnouncementInput) {
   const period = periodText(a);
-  const head = `${KIND_LABELS[a.kind].icon} ${a.title}${period ? ` (${period})` : ''}`;
+  const head = `${a.title}${period ? ` (${period})` : ''}`;
   const rest = a.body.replace(/\s+/g, ' ');
   const body = `${head}: ${rest}`;
   return { title: businessName.slice(0, 60), body: body.length > 178 ? body.slice(0, 177) + '…' : body };
@@ -84,7 +84,7 @@ export function announcementEmail(ctx: { businessName: string; businessUrl: stri
     '<table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;font-family:Arial,sans-serif;color:#1f2937;">' +
     '<tr><td style="padding:20px 0;">' +
     `<p style="font-size:13px;color:#6b7280;margin:0 0 6px 0;">Obavijest od firme <b>${esc(ctx.businessName)}</b></p>` +
-    `<h2 style="color:#2563eb;margin:0 0 12px 0;font-size:20px;">${esc(KIND_LABELS[a.kind].icon)} ${esc(a.title)}</h2>` +
+    `<h2 style="color:#2563eb;margin:0 0 12px 0;font-size:20px;">${esc(a.title)}</h2>` +
     (period ? `<p style="font-size:14px;margin:0 0 12px 0;"><b>Period:</b> ${esc(period)}</p>` : '') +
     `<p style="font-size:14px;line-height:1.5;margin:0 0 18px 0;">${bodyHtml}</p>` +
     `<p style="margin:0 0 22px 0;"><a href="${esc(ctx.businessUrl)}" style="background:#2563eb;color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px;font-size:14px;">Pogledaj firmu</a></p>` +
