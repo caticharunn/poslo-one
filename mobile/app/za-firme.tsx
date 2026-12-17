@@ -1,238 +1,179 @@
 import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
-import Icon, { type IconName } from '../src/Icon';
 import { AppHeader } from '../src/chrome';
 import { P, T, V, LG, useC } from '../src/ui';
 import { useT } from '../src/lang';
 import { HIDE_PRICING } from '../src/store';
 
-// Za firme: prepisano iz app/za-firme/page.tsx (Hero, Features, Comparison, CTASection), isti tekstovi.
+// Za firme: isti sadržaj i redoslijed kao web stranica (components/promo/Promo.tsx, PromoZaFirme).
+// iOS: bez cijena (pravila App Storea).
 
-type F_Item = { title: string; desc: string };
-type C_Item = { title: string; desc: string };
-
-const H_TEXT = {
+const TEXT = {
   bs: {
-    h1a: "POSLO ONE",
-    h1b: "za firme",
-    lead: "Termini, klijenti i podsjetnici na jednom mjestu. Klijenti sami zakazuju, a ti odmah dobiješ obavijest.",
-    who: "Za salone, servise, autopraonice i sve koji rade po terminima.",
-    start: "Probaj 30 dana besplatno",
-    how: "Pogledaj kako radi",
-    demo: "Isprobaj demo stranicu kao klijent →",
-    benefits: ["30 dana besplatno", "Spremno za par minuta", "Od 15 KM mjesečno"],
-    video: "Kako klijent zakaže termin preko POSLO ONE",
+    badge: '30 dana besplatno',
+    title: 'Prijavi svoj biznis',
+    title2: 'i pusti klijente da sami zakazuju',
+    sub: 'Frizeri, saloni, majstori, čišćenje, apartmani, treneri i još mnogo toga. Čime god da se baviš, POSLO ONE ti vodi termine.',
+    cta: 'Prijavi biznis',
+    stats: [
+      { v: '30 dana', l: 'besplatno' },
+      { v: '5 min', l: 'do prvog termina' },
+      { v: '24/7', l: 'klijenti zakazuju' },
+    ],
+    stepsTitle: 'Kako krenuti',
+    steps: [
+      { title: 'Prijavi biznis', desc: 'Upiši naziv, grad i djelatnost. Traje minutu.' },
+      { title: 'Otvori Moj panel', desc: 'Sve vodiš ovdje, u aplikaciji.' },
+      { title: 'Dodaj usluge i radno vrijeme', desc: 'Klijenti odmah mogu zakazati.' },
+    ],
+    whyTitle: 'Šta dobiješ',
+    cards: [
+      { title: 'Manje poziva i poruka', desc: 'Klijenti vide slobodne termine i sami zakažu.' },
+      { title: 'Nema duplih termina', desc: 'Sistem nikad ne pusti dva klijenta u isto vrijeme.' },
+      { title: 'Sve s mobitela', desc: 'Termini, usluge, klijenti i obavijesti na jednom mjestu.' },
+      { title: 'Uposlenici', desc: 'Svaki uposlenik ima svoj raspored i svoje termine.' },
+      { title: 'Obavijest za svaki termin', desc: 'Telefon ti javi čim klijent zakaže ili otkaže.' },
+      { title: 'Podaci su zaštićeni', desc: 'Samo ti vidiš svoje termine i klijente.' },
+    ],
+    plansTitle: 'Paketi',
+    plansSub: 'Prvih 30 dana besplatno za oba paketa. Plaćaš unaprijed, bez automatske naplate. Uputstvo za uplatu dobiješ na e-mail čim prijaviš biznis.',
+    perMonth: 'KM mjesečno',
+    perYear: 'ili {y} KM godišnje (10% popusta)',
+    popular: 'Preporučeno',
+    plans: [
+      { name: 'Starter', km: 15, year: 149, items: ['Online zakazivanje', 'Obavijesti za svaki termin', 'Panel za termine u aplikaciji'] },
+      { name: 'Pro', km: 50, year: 495, items: ['Sve iz Startera', 'Sam uređuješ usluge i cijene', 'Radno vrijeme i godišnji odmor'] },
+    ],
+    endTitle: 'Kreni danas, 30 dana besplatno',
+    endSub: 'Bez ugovora i bez kartice. Ako ti ne odgovara, jednostavno prestaneš.',
   },
   en: {
-    h1a: "POSLO ONE",
-    h1b: "for businesses",
-    lead: "Bookings, clients and reminders in one place. Clients book on their own, and you get notified right away.",
-    who: "For salons, repair shops, car washes and anyone who works by appointment.",
-    start: "Try 30 days free",
-    how: "See how it works",
-    demo: "Try the demo page as a client →",
-    benefits: ["30 days free", "Ready in a few minutes", "From 15 KM per month"],
-    video: "How a client books through POSLO ONE",
+    badge: '30 days free',
+    title: 'List your business',
+    title2: 'and let clients book themselves',
+    sub: 'Barbers, salons, tradespeople, cleaning, apartments, trainers and much more. Whatever you do, POSLO ONE manages your bookings.',
+    cta: 'List your business',
+    stats: [
+      { v: '30 days', l: 'free' },
+      { v: '5 min', l: 'to your first booking' },
+      { v: '24/7', l: 'clients book' },
+    ],
+    stepsTitle: 'How to start',
+    steps: [
+      { title: 'List your business', desc: 'Enter the name, city and type. Takes a minute.' },
+      { title: 'Open My panel', desc: 'You manage everything here, in the app.' },
+      { title: 'Add services and hours', desc: 'Clients can book right away.' },
+    ],
+    whyTitle: 'What you get',
+    cards: [
+      { title: 'Fewer calls and messages', desc: 'Clients see free slots and book themselves.' },
+      { title: 'No double bookings', desc: 'Two clients can never take the same time.' },
+      { title: 'Everything from your phone', desc: 'Bookings, services, clients and notifications in one place.' },
+      { title: 'Staff', desc: 'Each staff member has their own schedule and bookings.' },
+      { title: 'A notification for every booking', desc: 'Your phone tells you when a client books or cancels.' },
+      { title: 'Your data is protected', desc: 'Only you see your bookings and clients.' },
+    ],
+    plansTitle: 'Plans',
+    plansSub: 'The first 30 days are free on both plans. You pay upfront, with no automatic charges. You get payment instructions by e-mail as soon as you list your business.',
+    perMonth: 'KM per month',
+    perYear: 'or {y} KM per year (10% off)',
+    popular: 'Recommended',
+    plans: [
+      { name: 'Starter', km: 15, year: 149, items: ['Online booking', 'A notification for every booking', 'Bookings panel in the app'] },
+      { name: 'Pro', km: 50, year: 495, items: ['Everything in Starter', 'Edit services and prices yourself', 'Working hours and holidays'] },
+    ],
+    endTitle: 'Start today, 30 days free',
+    endSub: 'No contract and no card. If it is not for you, simply stop.',
   },
 };
 
-
-const F_icons: IconName[] = ["link", "calendar", "bell", "clock"];
-
-const F_ITEMS_EN: F_Item[] = [
-  {
-    title: "You get your own booking page",
-    desc: "Enter your services, prices and working hours in a few minutes. You get a link and a QR code to put on Instagram, WhatsApp, Google or your shop door.",
-  },
-  {
-    title: "The client picks a time",
-    desc: "They see services, prices and free slots and book in seconds, at any time of day. Taken slots can't be double booked.",
-  },
-  {
-    title: "You get notified right away",
-    desc: "A new booking arrives by email and on your phone and is saved right away. The client gets a confirmation email automatically.",
-  },
-  {
-    title: "Reminders and fair cancellation",
-    desc: "The client gets a reminder 24 hours before. They can cancel up to 2 hours ahead, so the slot opens up for someone else.",
-  },
-];
-
-const F_ITEMS_BS: F_Item[] = [
-  {
-    title: "Dobiješ svoju stranicu za zakazivanje",
-    desc: "Upišeš svoje usluge, cijene i radno vrijeme za par minuta. Dobiješ link i QR kod koji staviš na Instagram, WhatsApp, Google ili vrata radnje.",
-  },
-  {
-    title: "Klijent sam izabere termin",
-    desc: "Vidi usluge, cijene i slobodne termine i zakaže za par sekundi, u bilo koje doba. Zauzeti termini se ne mogu duplo zakazati.",
-  },
-  {
-    title: "Ti odmah dobiješ obavijest",
-    desc: "Nova rezervacija stiže na e-mail i telefon i odmah je upisana. Klijent automatski dobije e-mail s potvrdom.",
-  },
-  {
-    title: "Podsjetnik i pošteno otkazivanje",
-    desc: "Klijent dobije podsjetnik 24 sata prije termina. Može otkazati najkasnije 2 sata ranije, pa se termin oslobađa za nekog drugog.",
-  },
-];
-
-const F_TEXT = {
-  bs: { items: F_ITEMS_BS, how: "Kako", works: "radi?", sub: "Četiri koraka, i sve radi samo." },
-  en: { items: F_ITEMS_EN, how: "How does it", works: "work?", sub: "Four steps, and everything runs on its own." },
-};
-
-
-const C_icons: IconName[] = ["phone", "check", "smartphone", "handshake", "shield", "banknote"];
-
-const C_ITEMS_EN: C_Item[] = [
-  { title: "Fewer calls and messages", desc: "Clients don't have to call to ask if you're free. They see it and book, and you don't stop working to answer the phone." },
-  { title: "No double bookings", desc: "The system never allows two clients at the same time. Your calendar is always accurate." },
-  { title: "Everything from your phone", desc: "Manage bookings from your phone, and add POSLO ONE to your home screen like an app." },
-  { title: "Ready in a few minutes", desc: "Enter your services, prices and hours, and your page is ready. No computer skills needed." },
-  { title: "Your data is protected", desc: "Every business's data is kept separate. Only you see your bookings and clients." },
-  { title: "Clear pricing", desc: "Starter 15 KM, Pro 50 KM per month, or 149 / 495 KM per year (−10%). The first 30 days are free on both plans." },
-];
-
-const C_ITEMS_BS: C_Item[] = [
-  {
-    title: "Manje poziva i poruka",
-    desc: "Klijenti ne moraju zvati da pitaju ima li slobodno. Vide sami i zakažu, a ti ne prekidaš posao zbog telefona.",
-  },
-  {
-    title: "Nema duplih termina",
-    desc: "Sistem ne dozvoljava dva klijenta u isto vrijeme. Kalendar je uvijek tačan.",
-  },
-  {
-    title: "Sve s mobitela",
-    desc: "Rezervacije vodiš s mobitela, a POSLO ONE možeš dodati na početni ekran kao aplikaciju.",
-  },
-  {
-    title: "Spremno za par minuta",
-    desc: "Upišeš usluge, cijene i radno vrijeme i stranica je spremna. Ne trebaš znati ništa o računarima.",
-  },
-  {
-    title: "Tvoji podaci su zaštićeni",
-    desc: "Podaci svake firme su odvojeni. Tvoje rezervacije i klijente vidiš samo ti.",
-  },
-  {
-    title: "Jasna cijena",
-    desc: "Starter 15 KM, Pro 50 KM mjesečno, ili 149 / 495 KM godišnje (−10%). Prvih 30 dana besplatno za oba paketa.",
-  },
-];
-
-const C_TEXT = {
-  bs: { items: C_ITEMS_BS, why: "Zašto", sub: "Napravljen za male firme koje rade po terminima i nemaju vremena za komplikovane programe." },
-  en: { items: C_ITEMS_EN, why: "Why", sub: "Built for small businesses that work by appointment and have no time for complicated software." },
-};
-
-
-const A_TEXT = {
-  bs: {
-    title: "Imaš pitanje?",
-    text: "Javi nam se, odgovaramo brzo i pomažemo da sve postaviš.",
-    start: "Započni besplatno",
-    contact: "Kontakt",
-  },
-  en: {
-    title: "Have a question?",
-    text: "Get in touch, we reply quickly and help you set everything up.",
-    start: "Start for free",
-    contact: "Contact",
-  },
-};
-
+const H2 = ({ children }: { children: React.ReactNode }) => <T display cls="mt-12 text-2xl font-extrabold text-white">{children}</T>;
 
 export default function ZaFirme() {
   const col = useC();
-  const h = useT(H_TEXT);
-  const f = useT(F_TEXT);
-  const c = useT(C_TEXT);
-  const a = useT(A_TEXT);
+  const t = useT(TEXT);
   const start = () => router.push('/registracija');
-  const scroll = React.useRef<any>(null);
-  const demoY = React.useRef(0);
   return (
     <View style={{ flex: 1, backgroundColor: col('#030712') }}>
       <AppHeader back />
-      <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: 40 }}>
-        {/* Hero */}
-        <V cls="px-5 pb-10 pt-6">
-          <T display cls="text-[44px] font-extrabold text-white" style={{ lineHeight: 44 }}>{h.h1a}</T>
-          <T display cls="text-[44px] font-extrabold text-indigo-300" style={{ lineHeight: 48 }}>{h.h1b}</T>
-          <T cls="mt-4 text-[15px] leading-6 text-slate-300">{h.lead}</T>
-          <T cls="mt-2 text-[13px] leading-5 text-slate-400">{h.who}</T>
-          <V cls="mt-6 gap-2.5">
-            <P onPress={start} cls="flex flex-row items-center justify-center gap-3 rounded-xl bg-blue-600 px-7 py-3.5">
-              <T cls="font-bold text-white">{h.start}</T><T cls="text-xl font-bold text-white">→</T>
-            </P>
-            <P onPress={() => scroll.current?.scrollTo({ y: demoY.current, animated: true })} cls="flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.035] px-7 py-3">
-              <T cls="font-semibold text-white">{h.how}</T>
-            </P>
-          </V>
-          <V cls="mt-5 flex flex-row flex-wrap gap-x-4 gap-y-2 border-t border-white/[0.07] pt-4">
-            {h.benefits.filter((b: string) => !(HIDE_PRICING && /KM/.test(b))).map((b: string) => (
-              <V key={b} cls="flex flex-row items-center gap-1.5">
-                <V cls="h-4 w-4 items-center justify-center rounded-full border border-blue-500/40 bg-blue-500/10"><T cls="text-[10px] text-blue-400">✓</T></V>
-                <T cls="text-[13px] text-slate-300">{b}</T>
-              </V>
-            ))}
-          </V>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 24, paddingBottom: 48 }}>
+        <V cls="self-start rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1">
+          <T cls="text-xs font-semibold text-emerald-400">{t.badge}</T>
+        </V>
+        <T display cls="mt-4 text-[36px] font-extrabold text-white" style={{ lineHeight: 40 }}>{t.title}</T>
+        <T display cls="text-[36px] font-extrabold text-indigo-300" style={{ lineHeight: 40 }}>{t.title2}</T>
+        <T cls="mt-4 text-base leading-6 text-slate-400">{t.sub}</T>
+        <P onPress={start} cls="mt-7 items-center rounded-2xl bg-blue-600 py-4">
+          <T cls="text-base font-bold text-white">{t.cta}</T>
+        </P>
+
+        <V cls="mt-10 flex flex-row rounded-2xl border border-white/10 bg-white/[0.03] py-5">
+          {t.stats.map((s) => (
+            <V key={s.l} cls="flex-1 items-center">
+              <T cls="text-xl font-extrabold text-white">{s.v}</T>
+              <T cls="mt-1 text-center text-xs text-slate-400">{s.l}</T>
+            </V>
+          ))}
         </V>
 
-        {/* Kako radi */}
-        <View onLayout={(e) => { demoY.current = e.nativeEvent.layout.y; }}>
-          <V cls="px-5 py-12">
-            <V cls="mb-7 items-center">
-              <T display cls="mb-4 text-center text-3xl font-extrabold tracking-tight text-white">{f.how} <T display cls="text-indigo-400">{f.works}</T></T>
-              <T cls="text-center text-base text-gray-400">{f.sub}</T>
+        <H2>{t.stepsTitle}</H2>
+        <V cls="mt-5 gap-3">
+          {t.steps.map((s, i) => (
+            <V key={s.title} cls="flex flex-row gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+              <V cls="h-8 w-8 items-center justify-center rounded-lg bg-blue-700"><T cls="text-sm font-extrabold text-white">{i + 1}</T></V>
+              <V cls="min-w-0 flex-1">
+                <T cls="font-bold text-white">{s.title}</T>
+                <T cls="mt-1 text-sm text-slate-400">{s.desc}</T>
+              </V>
             </V>
-            <V cls="space-y-3">
-              {f.items.map((item: { title: string; desc: string }, i: number) => (
-                <V key={i} cls="flex flex-row items-start gap-4 rounded-[24px] border border-blue-500/15 bg-[#080d1c]/80 p-4">
-                  <V cls="h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-500/25 bg-blue-500/10"><Icon name={F_icons[i]} size={20} color="#93c5fd" /></V>
-                  <V cls="min-w-0 flex-1">
-                    <T cls="mb-1 text-[17px] font-bold leading-snug text-white">{item.title}</T>
-                    <T cls="text-[13.5px] leading-relaxed text-slate-300">{item.desc}</T>
+          ))}
+        </V>
+
+        <H2>{t.whyTitle}</H2>
+        <V cls="mt-5 gap-3">
+          {t.cards.map((c) => (
+            <V key={c.title} cls="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+              <T cls="font-bold text-white">{c.title}</T>
+              <T cls="mt-1 text-sm leading-5 text-slate-400">{c.desc}</T>
+            </V>
+          ))}
+        </V>
+
+        {HIDE_PRICING ? null : (
+          <>
+            <H2>{t.plansTitle}</H2>
+            <T cls="mt-2 text-sm leading-5 text-slate-400">{t.plansSub}</T>
+            <V cls="mt-5 gap-4">
+              {t.plans.map((p, i) => (
+                <V key={p.name} cls={`rounded-3xl border p-6 ${i === 1 ? 'border-blue-500/60 bg-blue-500/[0.06]' : 'border-white/10 bg-white/[0.04]'}`}>
+                  <V cls="flex flex-row items-center justify-between">
+                    <T cls="text-xl font-extrabold text-white">{p.name}</T>
+                    {i === 1 ? <V cls="rounded-full bg-blue-600 px-3 py-1"><T cls="text-xs font-bold text-white">{t.popular}</T></V> : null}
+                  </V>
+                  <T cls="mt-4"><T cls="text-4xl font-extrabold text-white">{p.km}</T><T cls="text-slate-400"> {t.perMonth}</T></T>
+                  <T cls="mt-1 text-sm text-slate-500">{t.perYear.replace('{y}', String(p.year))}</T>
+                  <V cls="mt-5 gap-2">
+                    {p.items.map((it) => (
+                      <V key={it} cls="flex flex-row gap-2">
+                        <T cls="text-sm text-emerald-400">✓</T>
+                        <T cls="text-sm text-slate-300">{it}</T>
+                      </V>
+                    ))}
                   </V>
                 </V>
               ))}
             </V>
-          </V>
-        </View>
+          </>
+        )}
 
-        {/* Zašto POSLO ONE */}
-        <V cls="px-5 py-12">
-          <V cls="mb-7 items-center">
-            <T display cls="mb-4 text-center text-3xl font-extrabold tracking-tight text-white">{c.why} <T display cls="text-indigo-400">POSLO ONE?</T></T>
-            <T cls="text-center text-sm text-gray-400">{c.sub}</T>
-          </V>
-          <V cls="space-y-3">
-            {c.items.filter((item: { title: string; desc: string }) => !(HIDE_PRICING && /KM/.test(item.desc))).map((item: { title: string; desc: string }, i: number) => (
-              <V key={i} cls="flex flex-row items-start gap-4 rounded-[24px] border border-blue-500/15 bg-[#080d1c]/80 p-4">
-                <V cls="h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-500/25 bg-blue-500/10"><Icon name={C_icons[i]} size={20} color="#93c5fd" /></V>
-                <V cls="min-w-0 flex-1">
-                  <T cls="mb-1 text-[17px] font-bold leading-snug text-white">{item.title}</T>
-                  <T cls="text-[13.5px] leading-relaxed text-slate-300">{item.desc}</T>
-                </V>
-              </V>
-            ))}
-          </V>
-        </V>
-
-        {/* Kontakt */}
-        <V cls="px-4 py-10">
-          <V cls="overflow-hidden rounded-[32px] border border-blue-500/25">
-            <LG colors={['#080d1c', '#040814']} style={{ padding: 24, alignItems: 'center' }}>
-              <T display cls="mb-4 text-center text-3xl font-extrabold tracking-tight text-white">{a.title}</T>
-              <T cls="mb-7 text-center text-base leading-relaxed text-slate-300">{a.text}</T>
-              <V cls="w-full gap-4">
-                <P onPress={() => router.push('/kontakt')} cls="w-full items-center rounded-xl bg-blue-600 px-8 py-4"><T cls="font-semibold text-white">{a.contact}</T></P>
-              </V>
-            </LG>
-          </V>
-        </V>
+        <LG colors={['#1e3a8a', '#4c1d95']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ marginTop: 48, borderRadius: 24, padding: 24 }}>
+          <T display cls="text-2xl font-extrabold text-white">{t.endTitle}</T>
+          {HIDE_PRICING ? null : <T cls="mt-2 text-indigo-200">{t.endSub}</T>}
+          <P onPress={start} cls="mt-5 self-start rounded-xl bg-white px-5 py-3">
+            <T cls="font-bold text-[#0b1020]">{t.cta}</T>
+          </P>
+        </LG>
       </ScrollView>
     </View>
   );
