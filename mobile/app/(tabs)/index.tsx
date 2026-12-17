@@ -23,7 +23,7 @@ const TEXT = {
   bs: {
     allCities: 'Svi gradovi', soon: 'Uskoro', one: '1 firma', many: (n: number) => `${n} firmi`,
     city: 'Grad:', view: 'Pregledaj →', firms: 'Firme', inCity: (c: string) => ` u gradu ${c}`, services: 'Usluge', book: 'Zakaži →',
-    search: 'Pretraži firmu ili uslugu', noResults: 'Nema firme za ovu pretragu ili filter.', categories: 'Djelatnosti', soonTitle: 'Uskoro na POSLO ONE',
+    search: 'Pretraži firmu ili uslugu', noResults: 'Nema firme za ovu pretragu ili filter.', categories: 'Djelatnosti', soonTitle: 'Uskoro na POSLO ONE', firmsOn: 'Firme na POSLO ONE',
     all: 'Sve', best: 'Najbolje ocijenjene', near: 'U blizini', nearAsk: 'Tražim lokaciju...', nearNo: 'Lokacija nije dostupna. Izaberite grad.', filters: 'Filteri', clear: 'Očisti', category: 'Djelatnost', allCats: 'Sve djelatnosti', sort: 'Poredaj', sortRec: 'Preporučeno', sortRating: 'Po ocjeni', sortName: 'Po nazivu', results: (n: number) => (n === 1 ? '1 firma' : `${n} firmi`), km: (n: number) => `~${n} km`, noReviews: 'Nova',
     kicker: 'Tvoj biznis', today: (n: number) => (n === 0 ? 'Danas nema termina' : n === 1 ? '1 termin danas' : `${n} termina danas`), inquiries: (n: number) => (n === 1 ? '1 novi upit' : `${n} novih upita`), open: 'Otvori panel',
     offline: 'Nema interneta. Povuci prema dolje za ponovno učitavanje.',
@@ -31,7 +31,7 @@ const TEXT = {
   en: {
     allCities: 'All cities', soon: 'Coming soon', one: '1 business', many: (n: number) => `${n} businesses`,
     city: 'City:', view: 'View →', firms: 'Businesses', inCity: (c: string) => ` in ${c}`, services: 'Services', book: 'Book →',
-    search: 'Search a business or service', noResults: 'No business matches this search or filter.', categories: 'Categories', soonTitle: 'Coming to POSLO ONE',
+    search: 'Search a business or service', noResults: 'No business matches this search or filter.', categories: 'Categories', soonTitle: 'Coming to POSLO ONE', firmsOn: 'Businesses on POSLO ONE',
     all: 'All', best: 'Top rated', near: 'Nearby', nearAsk: 'Finding your location...', nearNo: 'Location unavailable. Pick a city.', filters: 'Filters', clear: 'Clear', category: 'Category', allCats: 'All categories', sort: 'Sort', sortRec: 'Recommended', sortRating: 'By rating', sortName: 'By name', results: (n: number) => (n === 1 ? '1 business' : `${n} businesses`), km: (n: number) => `~${n} km`, noReviews: 'New',
     kicker: 'Your business', today: (n: number) => (n === 0 ? 'No bookings today' : n === 1 ? '1 booking today' : `${n} bookings today`), inquiries: (n: number) => (n === 1 ? '1 new inquiry' : `${n} new inquiries`), open: 'Open panel',
     offline: 'No internet. Pull down to reload.',
@@ -211,63 +211,55 @@ export default function Home() {
     () =>
       CATALOG_CATEGORIES.map((c) => ({ ...c, count: visible.filter((b) => b.category === c.slug).length }))
         .filter((c) => c.slug !== 'ostale-usluge' || c.count > 0)
-        .sort((x, y) => y.count - x.count),
+        // Frizeri i beauty saloni uvijek prvi (kad imaju firmu), ostale po broju firmi; djelatnosti bez firmi na kraju.
+        .sort((x, y) => (y.count > 0 ? 1 : 0) - (x.count > 0 ? 1 : 0) || (x.slug === 'beauty-saloni' ? -1 : y.slug === 'beauty-saloni' ? 1 : 0) || y.count - x.count),
     [visible],
   );
   const cityLabel = (city: string) => (city === ALL ? t.allCities : city);
-  const live = categories.filter((c) => c.count > 0);
-  const soon = categories.filter((c) => c.count === 0);
   const activeFilters = (catFilter !== ALL ? 1 : 0) + (sortBy !== 'rec' ? 1 : 0);
   const chip = (on: boolean) => `flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 ${on ? 'border-blue-500 bg-blue-600' : 'border-white/10 bg-white/[0.04]'}`;
   const chipText = (on: boolean) => `text-sm font-semibold ${on ? 'text-white' : 'text-slate-300'}`;
 
+  // Nacrt A (17.12.2026): manje kartice u 2 kolone, da se sve djelatnosti vide odmah; bez firmi su zatamnjene.
+  const openCategory = (slug: string) => router.push({ pathname: '/djelatnost/[slug]', params: { slug, grad: selectedCity !== ALL ? selectedCity : '' } });
+  const strip = visible.slice().sort((x, y) => (x.category === 'beauty-saloni' ? -1 : 0) - (y.category === 'beauty-saloni' ? -1 : 0));
   const categoryCards = (
-    <V cls="gap-6">
-      {(soon.length && live.length ? live : categories).map((cat) => {
-        const ct = categoryText(cat, lang);
-        return (
-          <P key={cat.slug} onPress={() => router.push({ pathname: '/djelatnost/[slug]', params: { slug: cat.slug, grad: selectedCity !== ALL ? selectedCity : '' } })} cls="overflow-hidden rounded-3xl border border-gray-800 bg-[#030712]">
-            <V>
-              <V cls="relative h-48 overflow-hidden bg-[#030712]">
-                <Image
-                  source={{ uri: cat.image.replace('w=800', 'w=560').replace('q=80', 'q=55') }}
-                  style={{ width: '100%', height: '100%' }}
-                  resizeMode="cover"
-                />
-                <LG colors={['transparent', 'rgba(3,7,18,0.5)', '#030712']} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
-                <V cls="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-slate-800/80 bg-[#030712]/90 px-3 py-1">
-                  <Icon name={cat.icon} size={16} color="#cbd5e1" />
-                  <T cls="text-xs font-medium text-slate-300">{cat.count === 0 ? t.soon : cat.count === 1 ? t.one : t.many(cat.count)}</T>
+    <V>
+      <V cls="flex-row flex-wrap justify-between" style={{ rowGap: 10 }}>
+        {categories.map((cat) => {
+          const ct = categoryText(cat, lang);
+          const empty = cat.count === 0;
+          return (
+            <P key={cat.slug} onPress={() => openCategory(cat.slug)} cls="overflow-hidden rounded-2xl border border-white/10 bg-[#0b0f19]" style={{ width: '48.5%', height: 112, opacity: empty ? 0.45 : 1 }}>
+              <Image
+                source={{ uri: cat.image.replace('w=800', 'w=360').replace('q=80', 'q=50') }}
+                style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}
+                resizeMode="cover"
+              />
+              <LG colors={empty ? ['rgba(3,7,18,0.75)', 'rgba(3,7,18,0.92)'] : ['rgba(3,7,18,0.05)', 'rgba(3,7,18,0.88)']} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+              <V cls="flex-1 justify-between p-3">
+                <V cls="h-7 w-7 items-center justify-center rounded-lg bg-[#030712]/70"><Icon name={cat.icon} size={15} color="#e2e8f0" /></V>
+                <V>
+                  <T cls="text-[13px] font-bold leading-4 text-white" numberOfLines={2}>{ct.title}</T>
+                  <T cls="mt-0.5 text-[11px] text-slate-300">{empty ? t.soon : cat.count === 1 ? t.one : t.many(cat.count)}</T>
                 </V>
               </V>
-              <V cls="relative z-10 -mt-4 space-y-2 p-6">
-                <T cls="text-lg font-bold leading-snug text-white">{ct.title}</T>
-                <T cls="text-xs leading-relaxed text-slate-400">{ct.description}</T>
-              </V>
-            </V>
-            <V cls="mt-4 flex items-center justify-between border-t border-slate-800/60 px-6 pb-6 pt-4">
-              <T cls="text-[11px] font-medium text-slate-400">{t.city} {cityLabel(selectedCity)}</T>
-              <T cls="text-xs font-semibold text-slate-300">{t.view}</T>
-            </V>
-          </P>
-        );
-      })}
-      {live.length > 0 && soon.length > 0 ? (
-        <V cls="mt-4">
-          <T cls="mb-4 text-sm font-bold uppercase tracking-wider text-slate-500">{t.soonTitle}</T>
-          <V cls="gap-3">
-            {soon.map((cat) => (
-              <P key={cat.slug} onPress={() => router.push({ pathname: '/djelatnost/[slug]', params: { slug: cat.slug } })} cls="flex items-center gap-3 rounded-2xl border border-slate-800/70 bg-gray-900/30 p-3">
-                <V cls="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.05]">
-                  <Icon name={cat.icon} size={20} color="#94a3b8" />
-                </V>
-                <V cls="min-w-0">
-                  <T cls="text-sm font-semibold text-slate-200" numberOfLines={1}>{categoryText(cat, lang).title}</T>
-                  <T cls="text-[11px] text-slate-500">{t.soon}</T>
-                </V>
+            </P>
+          );
+        })}
+      </V>
+      {strip.length > 0 ? (
+        <V cls="mt-7">
+          <T cls="mb-3 text-sm font-bold uppercase tracking-wider text-slate-500">{t.firmsOn}</T>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
+            {strip.map((b) => (
+              <P key={b.slug} onPress={() => router.push({ pathname: '/firma/[slug]', params: { slug: b.slug } })} cls="items-center rounded-2xl border border-white/10 bg-white/[0.04] p-3" style={{ width: 124 }}>
+                <PartnerLogo b={b} size={48} />
+                <T cls="mt-2 text-center text-xs font-bold text-white" numberOfLines={2}>{b.name}</T>
+                {b.city ? <T cls="mt-0.5 text-[11px] text-slate-400" numberOfLines={1}>{b.city}</T> : null}
               </P>
             ))}
-          </V>
+          </ScrollView>
         </V>
       ) : null}
     </V>
