@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { HIDE_PRICING } from '../src/store';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
@@ -47,9 +47,19 @@ export default function Registracija() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [success, setSuccess] = useState(false);
+  // Već prijavljen (npr. Google): e-mail je njegov, lozinka ne treba.
+  const [signedInEmail, setSignedInEmail] = useState('');
+  useEffect(() => {
+    let alive = true;
+    supabase.auth.getSession().then(({ data }) => {
+      const e = data.session?.user?.email;
+      if (alive && e) { setSignedInEmail(e); setEmail(e); }
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   const handleSignup = async () => {
-    if (!ownerName.trim() || !businessName.trim() || !category || !email.trim() || password.length < 6) {
+    if (!ownerName.trim() || !businessName.trim() || !category || !email.trim() || (!signedInEmail && password.length < 6)) {
       setErrorMsg(t.error);
       return;
     }
@@ -59,7 +69,7 @@ export default function Registracija() {
       const token = (await supabase.auth.getSession()).data.session?.access_token;
       const response = await fetch(`${SITE}/api/register-business`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ ownerName, businessName, email, password, phone, city, category }),
+        body: JSON.stringify({ ownerName, businessName, email, password: signedInEmail ? password || `g-${Date.now()}-session` : password, phone, city, category }),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || t.error);
@@ -95,7 +105,7 @@ export default function Registracija() {
   return (
     <View style={{ flex: 1, backgroundColor: col('#030712') }}>
       <AppHeader back />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingVertical: 32 }} keyboardShouldPersistTaps="handled">
           <V cls="rounded-[28px] border border-white/10 bg-[#080d1c]/90 p-8">
             <V cls="mb-8">
@@ -120,14 +130,14 @@ export default function Registracija() {
                   ))}
                 </V>
               </V>
-              <V><Label>Email</Label><Input value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" cls={field} /></V>
-              <V>
+              <V><Label>Email</Label><Input value={email} onChangeText={setEmail} editable={!signedInEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" cls={`${field} ${signedInEmail ? 'opacity-60' : ''}`} /></V>
+              {signedInEmail ? null : <V>
                 <Label>{t.password}</Label>
                 <V cls="relative">
                   <Input value={password} onChangeText={setPassword} secureTextEntry={!show} placeholder={t.passwordPh} autoComplete="new-password" cls={`${field} pr-12`} />
                   <Pressable onPress={() => setShow((v) => !v)} style={{ position: 'absolute', right: 12, top: 15 }} hitSlop={10}><Icon name="eye" size={20} color="#94a3b8" /></Pressable>
                 </V>
-              </V>
+              </V>}
               <P onPress={handleSignup} disabled={loading} cls={`mt-2 w-full items-center rounded-xl bg-blue-600 py-4 ${loading ? 'opacity-50' : ''}`}>
                 <T cls="text-sm font-bold text-white">{loading ? t.creating : t.create}</T>
               </P>

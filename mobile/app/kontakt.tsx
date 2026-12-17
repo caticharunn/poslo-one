@@ -59,7 +59,7 @@ export default function Kontakt() {
   return (
     <View style={{ flex: 1, backgroundColor: col('#030712') }}>
       <AppHeader back />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingVertical: 24 }} keyboardShouldPersistTaps="handled">
           <V cls="rounded-3xl border border-white/10 bg-[#030712] p-6">
             {success ? (

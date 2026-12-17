@@ -11,7 +11,7 @@ export default function Prijava() {
   return (
     <View style={{ flex: 1, backgroundColor: col('#050a18') }}>
       <AppHeader back />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 32, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           <AuthForm onDone={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
         </ScrollView>

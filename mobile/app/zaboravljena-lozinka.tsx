@@ -50,7 +50,7 @@ export default function ForgotPassword() {
   return (
     <View style={{ flex: 1, backgroundColor: col('#030712') }}>
       <AppHeader back />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 16, paddingVertical: 48 }} keyboardShouldPersistTaps="handled">
           <V cls="w-full rounded-[28px] border border-white/10 bg-[#080d1c]/90 p-8">
             <T cls="mb-2 text-2xl font-extrabold tracking-tight">{t.title}</T>
