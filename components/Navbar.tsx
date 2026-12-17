@@ -19,31 +19,68 @@ const TEXT = {
   en: { home: "Home", business: "For businesses", about: "About", faq: "FAQ", pricing: "Pricing", panel: "My Panel", contact: "Contact", menu: "Open menu", close: "Close menu" },
 };
 
+const LANGS = [
+  { code: "bs", name: "Bosanski" },
+  { code: "hr", name: "Hrvatski" },
+  { code: "sr", name: "Srpski" },
+  { code: "en", name: "English" },
+] as const;
+
+// Padajući meni za jezik: vidi se samo trenutni jezik, klik otvori listu.
 export function LangSwitch({ compact = false }: { compact?: boolean }) {
   const { ui, setLang } = useLang();
-  const langs = ["bs", "hr", "sr", "en"] as const;
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | TouchEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("touchstart", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("touchstart", close);
+    };
+  }, [open]);
+
   return (
-    <div
-      role="group"
-      aria-label="Jezik / Language"
-      className={`relative flex shrink-0 items-center rounded-xl border border-white/10 bg-white/[0.04] p-1 font-bold ${compact ? "h-11 text-[12px]" : "h-10 text-[12px]"}`}
-    >
-      <span
-        aria-hidden="true"
-        className="absolute bottom-1 top-1 w-[calc(25%-2px)] rounded-lg bg-blue-600 transition-transform duration-300 ease-out"
-        style={{ left: 4, transform: `translateX(${langs.indexOf(ui) * 100}%)` }}
-      />
-      {langs.map((l) => (
-        <button
-          key={l}
-          type="button"
-          onClick={() => setLang(l)}
-          aria-pressed={ui === l}
-          className={`relative z-10 h-full w-9 cursor-pointer rounded-lg transition-colors duration-300 ${ui === l ? "text-white" : "text-slate-400 hover:text-white"}`}
-        >
-          {l.toUpperCase()}
-        </button>
-      ))}
+    <div ref={ref} className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label="Jezik / Language"
+        className={`flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-[13px] font-bold text-white ${compact ? "h-11" : "h-10"}`}
+      >
+        {ui.toUpperCase()}
+        <svg viewBox="0 0 12 12" className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden>
+          <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open ? (
+        <ul role="listbox" className="absolute right-0 top-full z-50 mt-2 w-40 overflow-hidden rounded-xl border border-white/10 bg-[#0b1020] py-1 shadow-2xl">
+          {LANGS.map((l) => (
+            <li key={l.code}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={ui === l.code}
+                onClick={() => {
+                  setLang(l.code);
+                  setOpen(false);
+                }}
+                className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-sm ${ui === l.code ? "font-bold text-blue-400" : "text-slate-300 hover:bg-white/5"}`}
+              >
+                {l.name}
+                <span className="text-xs text-slate-500">{l.code.toUpperCase()}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

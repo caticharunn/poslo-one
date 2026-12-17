@@ -2,10 +2,10 @@
 
 import { useT } from '../site/LangProvider';
 
-// Značke za Google Play i App Store u službenom izgledu (crna podloga, logo, natpis na engleskom kao na originalu).
+// Značke za Google Play i App Store u službenom izgledu (crna podloga, logo); natpis prati jezik.
 const TEXT = {
-  bs: { aria: 'Aplikacija POSLO ONE' },
-  en: { aria: 'POSLO ONE app' },
+  bs: { aria: 'Aplikacija POSLO ONE', play: 'Preuzmi na', apple: 'Preuzmi na' },
+  en: { aria: 'POSLO ONE app', play: 'GET IT ON', apple: 'Download on the' },
 };
 
 const PlayLogo = () => (
@@ -30,8 +30,8 @@ export const PLAY_URL = 'https://play.google.com/store/apps/details?id=one.poslo
 export default function StoreButtons({ className = '', align = 'start' }: { className?: string; align?: 'start' | 'center'; light?: boolean }) {
   const t = useT(TEXT);
   const stores = [
-    { top: 'GET IT ON', name: 'Google Play', logo: <PlayLogo />, href: PLAY_URL },
-    { top: 'Download on the', name: 'App Store', logo: <AppleLogo />, href: APP_STORE_URL },
+    { top: t.play, name: 'Google Play', logo: <PlayLogo />, href: PLAY_URL },
+    { top: t.apple, name: 'App Store', logo: <AppleLogo />, href: APP_STORE_URL },
   ];
   return (
     <div role="group" aria-label={t.aria} className={`store-badges flex flex-wrap gap-3 ${align === 'center' ? 'justify-center' : 'justify-center lg:justify-start'} ${className}`}>
