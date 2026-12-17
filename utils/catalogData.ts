@@ -8,7 +8,8 @@ export type CatalogBusiness = { slug: string; name: string; city: string; catego
 // Javni katalog: samo aktivne firme s bar jednom uslugom i samo podaci koji su ionako javni.
 // Koriste ga i API (/api/catalog) i stranica /katalog (na serveru, pa se stranica odmah prikaže cijela).
 // Firme koje rade, ali se ne prikazuju u katalogu, pretrazi ni sitemapu (npr. probna firma za Googleov pregled aplikacije).
-export const HIDDEN_SLUGS = new Set(['demo-google-pregled', 'autosjaj-mostar-demo']);
+// Test firme (Google i Apple pregled, testovi plaćanja): ostaju u bazi za buduće preglede, ali se ne prikazuju klijentima.
+export const HIDDEN_SLUGS = new Set(['demo-google-pregled', 'autosjaj-mostar-demo', 'moj-biznis', 'paypal']);
 // Demo firme koje se privremeno vide u katalogu (npr. dok Apple pregleda aplikaciju), ali ne idu u pretragu ni sitemapu.
 export const CATALOG_VISIBLE_DEMO = new Set<string>([]); // Apple je odobrio aplikaciju 11.12.2026: AutoSjaj više nije u katalogu (prijava za demo ostaje).
 
