@@ -99,7 +99,7 @@ export default function AnnouncementsScreen() {
         <V cls="flex flex-row flex-wrap gap-2">
           {ANNOUNCEMENT_KINDS.map((k) => (
             <P key={k} onPress={() => pick(k)} cls={`rounded-lg border px-3 py-2 ${kind === k ? 'border-blue-400 bg-blue-500/15' : 'border-white/10'}`}>
-              <T cls={`text-sm ${kind === k ? 'text-white' : 'text-slate-300'}`}>{KIND_LABELS[k].icon} {KIND_LABELS[k].label}</T>
+              <T cls={`text-sm ${kind === k ? 'text-white' : 'text-slate-300'}`}>{KIND_LABELS[k].label}</T>
             </P>
           ))}
         </V>
@@ -128,7 +128,7 @@ export default function AnnouncementsScreen() {
         {body.trim().length >= 3 ? (
           <V cls="rounded-lg border border-white/10 bg-black/20 p-3">
             <T cls="text-[11px] uppercase tracking-wider text-slate-500">Pregled</T>
-            <T cls="mt-1 font-semibold text-white">{meta.icon} {title}{period ? ` (${period})` : ''}</T>
+            <T cls="mt-1 font-semibold text-white">{title}{period ? ` (${period})` : ''}</T>
             <T cls="mt-1 text-sm text-slate-300">{body}</T>
           </V>
         ) : null}
@@ -156,7 +156,7 @@ export default function AnnouncementsScreen() {
         <T cls="text-sm font-semibold text-white">Poslane obavijesti</T>
         {!data ? <T cls="mt-2 text-sm text-slate-500">Učitavam…</T> : data.history.length === 0 ? <T cls="mt-2 text-sm text-slate-500">Još niste poslali nijednu obavijest.</T> : data.history.map((h) => (
           <V key={h.id} cls="mt-3 border-t border-white/[0.06] pt-3">
-            <T cls="font-medium text-white">{KIND_LABELS[h.kind]?.icon} {h.title}{periodText(h) ? ` (${periodText(h)})` : ''}</T>
+            <T cls="font-medium text-white">{h.title}{periodText(h) ? ` (${periodText(h)})` : ''}</T>
             <T cls="mt-1 text-sm text-slate-400" numberOfLines={2}>{h.body}</T>
             <T cls="mt-1 text-xs text-slate-500">{fmt(h.created_at)} · {h.push_sent} na mobitel · {h.email_sent} e-mailom</T>
           </V>

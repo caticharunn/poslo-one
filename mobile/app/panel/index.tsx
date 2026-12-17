@@ -62,6 +62,13 @@ function Trend({ value }: { value: number | null }) {
   const tone = value > 0 ? 'text-emerald-400' : value < 0 ? 'text-red-400' : 'text-slate-400';
   return <T cls={`mt-0.5 text-xs font-semibold ${tone}`}>{value > 0 ? '+' : value < 0 ? '−' : ''}{Math.abs(value)}% od prošlog mjeseca</T>;
 }
+// " · za 25 min" / " · za 2 h" kad je termin danas i uskoro; inače prazno.
+function untilText(d: Date) {
+  const min = Math.round((d.getTime() - Date.now()) / 60000);
+  if (min < 0 || min >= 12 * 60) return '';
+  return min < 60 ? ` · za ${min} min` : ` · za ${Math.floor(min / 60)} h`;
+}
+
 function Num({ label, value, entry, loading, tone = 'text-white', format, size = 'text-2xl' }: { label: string; value: number; entry: number; loading: boolean; tone?: string; format?: (n: number) => string; size?: string }) {
   return (
     <V cls="min-w-0">
@@ -277,7 +284,7 @@ function TerminiHome() {
   const doneCount = checklist.filter((i) => i.done).length;
   const quick: { href: string; label: string; icon: IconName }[] = [
     { href: '/panel/services', label: 'Usluge', icon: 'tag' },
-    { href: '/panel/customers', label: 'Klijenti', icon: 'users' },
+    { href: '/panel/obavijesti', label: 'Obavijesti', icon: 'message' },
     { href: '/panel/qr-poster', label: 'QR poster', icon: 'qr' },
   ];
   const nextIndex = data.todayList.findIndex((r) => new Date(r.reservation_date as string).getTime() >= Date.now());
@@ -306,46 +313,16 @@ function TerminiHome() {
         <T cls="text-sm text-slate-400" numberOfLines={1}>{name}{biz.city ? ` · ${biz.city}` : ''}</T>
       </V>
 
-      {/* Danas i sljedeći termin */}
-      <V cls={`${PANEL} overflow-hidden`}>
-        <V cls="absolute bottom-4 left-0 top-4 w-[3px] bg-blue-500" />
-        <V cls="flex flex-row items-end justify-between gap-4">
-          <V>
-            <T cls="text-xs text-slate-500">Rezervacija danas</T>
-            {loading ? <T cls="text-5xl font-bold leading-tight text-white">–</T> : <CountUp value={data.today} entry={entry} cls="text-5xl font-bold leading-tight text-white" />}
-          </V>
-          <V cls="min-w-0 flex-1 items-end">
-            <T cls="text-xs text-slate-500">Sljedeći termin</T>
-            {loading ? null : next ? (
-              <>
-                <T cls="text-right text-[15px] font-semibold text-white" numberOfLines={1}>{shortDateTime(new Date(next.reservation_date as string))}</T>
-                <T cls="text-right text-xs text-slate-400" numberOfLines={1}>{next.customer_name || 'Klijent'} · {next.service_name || 'Usluga'}</T>
-              </>
-            ) : <T cls="text-right text-xs text-slate-400">Nema zakazanih termina.</T>}
-          </V>
-        </V>
-        <P onPress={() => router.replace('/panel/reservations')} cls="mt-4 flex flex-row items-center justify-center gap-2 rounded-[10px] bg-blue-500 px-4 py-3">
-          <Icon name="plus" size={16} color="#fff" /><T cls="text-sm font-semibold text-white">Upravljaj terminima</T>
-        </P>
-        <V cls="mt-2 flex flex-row gap-2">
-          {quick.map((a) => (
-            <P key={a.href} onPress={() => router.replace(a.href as any)} cls="flex-1 items-center gap-1 rounded-[10px] border border-white/10 px-2 py-2.5">
-              <Icon name={a.icon} size={16} color={A.b400} /><T cls="text-xs font-medium text-slate-200">{a.label}</T>
-            </P>
-          ))}
-        </V>
-      </V>
-
-      {/* Prihod i rezervacije */}
-      <V cls="flex flex-row gap-3">
-        <V cls={`${PANEL} flex-1`}>
-          <Num label="Prihod ovaj mjesec" value={data.revenueMonth} entry={entry} loading={loading} format={money} size="text-xl" />
-          {!loading ? <Trend value={data.revenueTrend} /> : null}
-        </V>
-        <V cls={`${PANEL} flex-1`}>
-          <Num label="Rezervacije ovaj mjesec" value={data.month} entry={entry} loading={loading} size="text-xl" />
-          {!loading ? <Trend value={data.monthTrend} /> : null}
-        </V>
+      {/* Sljedeći termin */}
+      <V cls={`${PANEL} border-blue-500/40`}>
+        <T cls="text-xs text-slate-500">{next ? `Sljedeći termin${untilText(new Date(next.reservation_date as string))}` : 'Sljedeći termin'}</T>
+        {loading ? <V cls="mt-2 h-6 w-40 rounded bg-white/5" /> : next ? (
+          <>
+            <T cls="mt-1 text-lg font-bold text-white" numberOfLines={1}>{shortDateTime(new Date(next.reservation_date as string))} · {next.customer_name || 'Klijent'}</T>
+            <T cls="text-sm text-slate-400" numberOfLines={1}>{next.service_name || 'Usluga'}</T>
+          </>
+        ) : <T cls="mt-1 text-sm text-slate-400">Nema zakazanih termina. Podijelite link ili QR poster.</T>}
+        <T cls="mt-3 text-xs text-slate-500">Danas: {loading ? '–' : data.today} {data.today === 1 ? 'termin' : 'termina'}</T>
       </V>
 
       {/* Moj dan */}
@@ -379,6 +356,32 @@ function TerminiHome() {
             </V>
           );
         })}
+      </V>
+
+      {/* Brze radnje */}
+      <V>
+        <P onPress={() => router.replace('/panel/reservations')} cls="flex flex-row items-center justify-center gap-2 rounded-[10px] bg-blue-500 px-4 py-3">
+          <Icon name="plus" size={16} color="#fff" /><T cls="text-sm font-semibold text-white">Upravljaj terminima</T>
+        </P>
+        <V cls="mt-2 flex flex-row gap-2">
+          {quick.map((a) => (
+            <P key={a.href} onPress={() => router.replace(a.href as any)} cls="flex-1 items-center gap-1 rounded-[10px] border border-white/10 px-2 py-2.5">
+              <Icon name={a.icon} size={16} color={A.b400} /><T cls="text-xs font-medium text-slate-200">{a.label}</T>
+            </P>
+          ))}
+        </V>
+      </V>
+
+      {/* Prihod i rezervacije */}
+      <V cls="flex flex-row gap-3">
+        <V cls={`${PANEL} flex-1`}>
+          <Num label="Prihod ovaj mjesec" value={data.revenueMonth} entry={entry} loading={loading} format={money} size="text-xl" />
+          {!loading ? <Trend value={data.revenueTrend} /> : null}
+        </V>
+        <V cls={`${PANEL} flex-1`}>
+          <Num label="Rezervacije ovaj mjesec" value={data.month} entry={entry} loading={loading} size="text-xl" />
+          {!loading ? <Trend value={data.monthTrend} /> : null}
+        </V>
       </V>
 
       {/* Lista za početak */}
