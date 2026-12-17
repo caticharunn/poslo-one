@@ -209,3 +209,20 @@ export async function bookStay(input: { slug: string; serviceId: string; service
   }));
   return r.data?.[0];
 }
+
+// Obavijesti firmi kod kojih je korisnik barem jednom rezervisao (godišnji odmor, radno vrijeme...).
+export type ClientAnnouncement = { id: string; business_id: string; business_name: string; business_slug: string; kind: string; title: string; body: string; starts_on: string | null; ends_on: string | null; created_at: string };
+export type FollowedBusiness = { id: string; name: string; slug: string; logo_url: string | null; push_enabled: boolean; email_enabled: boolean };
+export async function clientAnnouncements(): Promise<{ announcements: ClientAnnouncement[]; businesses: FollowedBusiness[] }> {
+  const headers = await authHeader();
+  if (!headers.Authorization) return { announcements: [], businesses: [] };
+  const r = await json<{ announcements: ClientAnnouncement[]; businesses: FollowedBusiness[] }>(await net(`${SITE}/api/customer/announcements`, { headers }));
+  return { announcements: r.announcements || [], businesses: r.businesses || [] };
+}
+export async function setAnnouncementPrefs(businessId: string, prefs: { push_enabled?: boolean; email_enabled?: boolean }) {
+  return json<{ success?: boolean; error?: string }>(await net(`${SITE}/api/customer/announcements`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+    body: JSON.stringify({ business_id: businessId, ...prefs }),
+  }, false));
+}
