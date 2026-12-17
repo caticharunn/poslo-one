@@ -38,6 +38,7 @@ const DAY_EN: Record<string, string> = { pon: 'Mon', uto: 'Tue', sri: 'Wed', cet
 const dayLabel = (day: string, en: boolean) => (en ? DAY_EN[day.trim().toLocaleLowerCase('bs').slice(0, 3)] || day : day);
 import { PARTNER_LOGOS } from '../utils/partnerLogos';
 import InstallButton from './InstallButton';
+import OpenInApp from './OpenInApp';
 import BusinessReviews from './BusinessReviews';
 import { dayPart, normalizeSchedule, slotAllowed, slotStep, slotsFor, type Schedule } from '../utils/schedule';
 
@@ -512,6 +513,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
     <main className="relative min-h-screen bg-[#030712] text-white overflow-x-hidden font-sans">
 
       <div className="fade-in pt-32 pb-24 px-4 max-w-6xl mx-auto space-y-10">
+        <OpenInApp slug={BUSINESS_SLUG} />
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Link
