@@ -1,12 +1,10 @@
 import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
-import { useVideoPlayer, VideoView } from 'expo-video';
 import Icon, { type IconName } from '../src/Icon';
 import { AppHeader } from '../src/chrome';
 import { P, T, V, LG, useC } from '../src/ui';
 import { useT } from '../src/lang';
-import { SITE } from '../src/theme';
 import { HIDE_PRICING } from '../src/store';
 
 // Za firme: prepisano iz app/za-firme/page.tsx (Hero, Features, Comparison, CTASection), isti tekstovi.
@@ -146,15 +144,6 @@ const A_TEXT = {
 };
 
 
-function DemoVideo() {
-  const player = useVideoPlayer(`${SITE}/video/poslo-one-demo-v3.mp4`, (p) => { p.loop = true; p.muted = true; p.play(); });
-  return (
-    <View style={{ width: '100%', maxWidth: 300, alignSelf: 'center', borderRadius: 30, borderWidth: 1, borderColor: 'rgba(96,165,250,0.25)', backgroundColor: '#020617', padding: 6 }}>
-      <VideoView player={player} nativeControls={false} contentFit="cover" style={{ width: '100%', aspectRatio: 780 / 1220, borderRadius: 24, overflow: 'hidden' }} />
-    </View>
-  );
-}
-
 export default function ZaFirme() {
   const col = useC();
   const h = useT(H_TEXT);
@@ -182,9 +171,6 @@ export default function ZaFirme() {
               <T cls="font-semibold text-white">{h.how}</T>
             </P>
           </V>
-          <P onPress={() => router.push('/demo')} cls="mt-3 self-start">
-            <T cls="text-sm font-semibold text-blue-300">{h.demo}</T>
-          </P>
           <V cls="mt-5 flex flex-row flex-wrap gap-x-4 gap-y-2 border-t border-white/[0.07] pt-4">
             {h.benefits.filter((b: string) => !(HIDE_PRICING && /KM/.test(b))).map((b: string) => (
               <V key={b} cls="flex flex-row items-center gap-1.5">
@@ -193,7 +179,6 @@ export default function ZaFirme() {
               </V>
             ))}
           </V>
-          <V cls="mt-8"><DemoVideo /></V>
         </V>
 
         {/* Kako radi */}

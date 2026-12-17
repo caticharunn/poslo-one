@@ -47,7 +47,7 @@ export default function Uslovi() {
           body: (
             <>
               <T>
-                Paketi su opisani na stranici <T>Cjenovnik</T>.
+                Paketi su opisani u aplikaciji POSLO ONE (Moj panel → Paket).
                 Nova firma dobija 30 dana besplatnog korištenja. Nakon toga paket se plaća unaprijed, za 1 mjesec ili za 12
                 mjeseci (godišnje, uz popust). Jednokratna uplata se ne obnavlja automatski; prije isteka šaljemo podsjetnik.
               </T>

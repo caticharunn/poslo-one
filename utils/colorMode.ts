@@ -11,10 +11,10 @@ export const THEME_BG: Record<Resolved, string> = { dark: '#030712', light: '#EE
 
 export function getMode(): ColorMode {
   try {
-    const v = window.localStorage.getItem(MODE_KEY);
-    return v === 'light' || v === 'system' ? v : 'dark';
+    // Web prati samo sistemsku temu (telefon ili računar); ručnog biranja više nema.
+    return 'system';
   } catch {
-    return 'dark';
+    return 'system';
   }
 }
 
@@ -105,4 +105,4 @@ export function watchSystem() {
 }
 
 // Ista logika kao paint(), kao tekst za <head>, da se tema postavi prije prvog prikaza.
-export const THEME_BOOT = `try{(function(){var d=document.documentElement,q=/[?&]tema=(light|dark|system)/.exec(location.search);if(q)localStorage.setItem('${MODE_KEY}',q[1]);var m=localStorage.getItem('${MODE_KEY}');if(m!=='light'&&m!=='system')m='dark';var r=m==='system'?(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m;d.dataset.theme=r;d.style.colorScheme=r;var bg=r==='light'?'${THEME_BG.light}':'${THEME_BG.dark}';d.style.backgroundColor=bg;var tc=function(){var t=document.querySelector('meta[name="theme-color"]');if(t)t.setAttribute('content',bg)};tc();document.addEventListener('DOMContentLoaded',tc);var n=window.PosloNative;if(n&&typeof n.setTheme==='function')n.setTheme(r)})()}catch(e){}`;
+export const THEME_BOOT = `try{(function(){var d=document.documentElement;var m="system";var r=m==='system'?(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m;d.dataset.theme=r;d.style.colorScheme=r;var bg=r==='light'?'${THEME_BG.light}':'${THEME_BG.dark}';d.style.backgroundColor=bg;var tc=function(){var t=document.querySelector('meta[name="theme-color"]');if(t)t.setAttribute('content',bg)};tc();document.addEventListener('DOMContentLoaded',tc);var n=window.PosloNative;if(n&&typeof n.setTheme==='function')n.setTheme(r)})()}catch(e){}`;

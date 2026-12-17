@@ -4,8 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import InstallButton from "./InstallButton";
-import AuthNavButton from "./AuthNavButton";
 import { useLang, useT } from "./site/LangProvider";
 import { useSite } from "./site/siteContext";
 
@@ -79,7 +77,6 @@ export default function Navbar(_props: NavbarProps) {
   };
 
   const isHome = pathname === "/";
-  const isPricing = pathname === "/cjenovnik";
 
   const handleLogoOrHomeClick = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -104,13 +101,12 @@ export default function Navbar(_props: NavbarProps) {
   const mobileItems = [
     { key: "home", href: "/", label: t.home, onClick: handleLogoOrHomeClick, show: true, accent: false },
     { key: "business", href: "/za-firme", label: t.business, onClick: closeSoon, show: pathname !== "/za-firme", accent: false },
-    { key: "pricing", href: "/cjenovnik", label: t.pricing, onClick: closeSoon, show: !isPricing, accent: false },
     { key: "about", href: "/o-nama", label: t.about, onClick: closeSoon, show: pathname !== "/o-nama", accent: false },
     { key: "faq", href: "/faq", label: t.faq, onClick: closeSoon, show: pathname !== "/faq", accent: false },
   ].filter((i) => i.show);
 
   return (
-    <nav className={`fixed left-0 right-0 top-0 z-50 border-b border-white/[0.06] transition-colors duration-300 ${isOpen ? "bg-[#030712]" : "bg-[#030712]/75 backdrop-blur-2xl"}`}>
+    <nav className={`fixed left-0 right-0 top-[var(--bar-h,0px)] z-50 border-b border-white/[0.06] transition-colors duration-300 ${isOpen ? "bg-[#030712]" : "bg-[#030712]/75 backdrop-blur-2xl"}`}>
       <div className="mx-auto flex h-[82px] w-full max-w-[1500px] items-center justify-between gap-3 px-5 sm:px-8 lg:px-12 xl:px-16">
 
         {/* LOGO */}
@@ -136,21 +132,12 @@ export default function Navbar(_props: NavbarProps) {
           <Link href="/za-firme" className="cursor-pointer text-[14px] font-medium leading-none text-slate-400 transition-colors duration-200 hover:text-white">
             {t.business}
           </Link>
-          {!isPricing && (
-            <Link href="/cjenovnik" className="cursor-pointer text-[14px] font-medium leading-none text-slate-400 transition-colors duration-200 hover:text-white">
-              {t.pricing}
-            </Link>
-          )}
           <Link href="/o-nama" className="cursor-pointer text-[14px] font-medium leading-none text-slate-400 transition-colors duration-200 hover:text-white">
             {t.about}
           </Link>
           <Link href="/faq" className="cursor-pointer text-[14px] font-medium leading-none text-slate-400 transition-colors duration-200 hover:text-white">
             {t.faq}
           </Link>
-          <Link href="/dashboard" className="cursor-pointer rounded-xl border border-blue-500/30 bg-blue-500/10 px-4 py-2 text-[14px] font-semibold leading-none text-blue-400 transition-all duration-300 hover:bg-blue-500/20">
-            {t.panel}
-          </Link>
-          <AuthNavButton variant="desktop" />
           <LangSwitch />
           <button
             onClick={() => openContact()}
@@ -181,7 +168,7 @@ export default function Navbar(_props: NavbarProps) {
       {/* MOBILNI MENI (uvijek postoji, samo se glatko pojavi i nestane) */}
       <div
         aria-hidden={!isOpen}
-        className={`fixed inset-x-0 bottom-0 top-[82px] flex flex-col overflow-y-auto overscroll-contain bg-[#030712] px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 transition-[opacity,visibility] duration-300 ease-out lg:hidden ${isOpen ? "visible opacity-100" : "pointer-events-none invisible opacity-0"}`}
+        className={`fixed inset-x-0 bottom-0 top-[calc(82px+var(--bar-h,0px))] flex flex-col overflow-y-auto overscroll-contain bg-[#030712] px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 transition-[opacity,visibility] duration-300 ease-out lg:hidden ${isOpen ? "visible opacity-100" : "pointer-events-none invisible opacity-0"}`}
       >
         <div className="flex flex-col divide-y divide-white/[0.05]">
           {mobileItems.map((item, i) => (
@@ -200,19 +187,6 @@ export default function Navbar(_props: NavbarProps) {
         </div>
 
         <div style={stagger(mobileItems.length)} className={`mt-6 flex flex-col gap-2.5 transition-[opacity,transform] duration-300 ease-out ${itemState}`}>
-          <div className="grid grid-cols-2 gap-2">
-            <Link
-              href="/dashboard"
-              onClick={closeSoon}
-              tabIndex={isOpen ? 0 : -1}
-              className="flex h-12 items-center justify-center rounded-xl border border-blue-500/30 bg-blue-500/10 text-sm font-semibold text-blue-300 hover:bg-blue-500/20"
-            >
-              {t.panel}
-            </Link>
-            <AuthNavButton variant="mobile" onClick={closeSoon} />
-          </div>
-
-          <InstallButton />
 
           <button
             onClick={() => {

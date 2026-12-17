@@ -9,7 +9,6 @@ export const metadata: Metadata = {
   title: "POSLO ONE – online zakazivanje termina za male firme",
   description:
     "POSLO ONE – online zakazivanje termina za male firme u BiH. Klijenti zakazuju sami, ti dobiješ obavijest. 30 dana besplatno.",
-  manifest: "/manifest.json",
   openGraph: {
     title: "POSLO ONE – online zakazivanje termina za male firme",
     description: "Klijenti zakazuju sami, a ti dobiješ obavijest. Za frizere, salone, auto-praonice, apartmane i druge male firme u BiH. 30 dana besplatno.",
@@ -21,11 +20,6 @@ export const metadata: Metadata = {
   },
   // iPhone (Safari): Appleova traka "Otvori / Preuzmi" za aplikaciju na vrhu stranice.
   itunes: { appId: '6845128889' },
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "black-translucent",
-    title: "POSLO ONE",
-  },
 };
 
 export const viewport: Viewport = {
@@ -57,15 +51,10 @@ export default function RootLayout({
             __html: `try{var l=localStorage.getItem('poslo_one_lang');if(l!=='bs'&&l!=='en'){var n=((navigator.languages&&navigator.languages[0])||navigator.language||'').slice(0,2).toLowerCase();l=(n===''||['bs','hr','sr','sh','sl','mk','me','cn'].indexOf(n)>=0)?'bs':'en'}if(l==='en'){var d=document.documentElement;d.classList.add('lang-pending');d.lang='en';setTimeout(function(){d.classList.remove('lang-pending')},1500)}}catch(e){}`,
           }}
         />
-        {/* Prije prvog prikaza: html.app-ui = izgled aplikacije (telefon ili instalirana), html.app-mode = instalirana aplikacija (obavezna prijava, bez kupovine). Računar ostaje stara stranica. */}
+        {/* Potvrda e-maila iz Android aplikacije (/nalog?app=1): vrati korisnika u aplikaciju. */}
         <script
           dangerouslySetInnerHTML={{
             __html: `try{(function(){if(location.pathname!=='/nalog'||!/[?&]app=1(&|$)/.test(location.search)||/PosloOneApp/.test(navigator.userAgent))return;var q=location.search.replace(/([?&])app=1(&|$)/,function(m,a,b){return b?a:''}).replace(/[?&]$/,'');var u=encodeURIComponent((q||'?')+location.hash);var t='intent://auth?u='+u+'#Intent;scheme=one.poslo.app;package=one.poslo.app;end';window.__appReturn=t;location.replace(t);document.addEventListener('DOMContentLoaded',function(){var a=document.createElement('a');a.href=t;a.textContent='Vrati se u aplikaciju POSLO ONE';a.style.cssText='position:fixed;z-index:99999;left:16px;right:16px;bottom:32px;padding:18px;border-radius:16px;background:#2563eb;color:#fff;font:700 17px sans-serif;text-align:center;text-decoration:none';document.body.appendChild(a)})})()}catch(e){}`,
-          }}
-        />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `try{(function(){var d=document.documentElement,ss=window.sessionStorage,mm=window.matchMedia,c=d.classList;function inst(){var tab=!!mm&&(mm('(display-mode: browser)').matches||mm('(display-mode: fullscreen)').matches);if(tab&&!/PosloOneApp/.test(navigator.userAgent)){ss.removeItem('poslo_app');return false}return ss.getItem('poslo_app')==='1'||/[?&]source=(pwa|twa|app)/.test(location.search)||/PosloOneApp/.test(navigator.userAgent)||location.pathname==='/app'||document.referrer.indexOf('android-app://')===0||(!!mm&&mm('(display-mode: standalone)').matches)}var nv=navigator,lite=(nv.deviceMemory&&nv.deviceMemory<=4)||(nv.connection&&nv.connection.saveData)||(!!mm&&mm('(prefers-reduced-motion: reduce)').matches);function apply(){var e=document.documentElement;c=e.classList;if(lite&&!c.contains('lite'))c.add('lite');if(inst()){ss.setItem('poslo_app','1');if(!c.contains('app-mode'))c.add('app-mode');if(!c.contains('app-ui'))c.add('app-ui')}else if(mm){var w=mm('(max-width: 1023px)').matches;if(w!==c.contains('app-ui'))c.toggle('app-ui',w)}}window.__posloApplyMode=apply;apply();if(mm){var q=mm('(max-width: 1023px)');q.addEventListener&&q.addEventListener('change',apply)}if(window.MutationObserver)new MutationObserver(apply).observe(d,{attributes:true,attributeFilter:['class']});var nb;window.addEventListener('popstate',function(){document.documentElement.classList.add('nav-back');clearTimeout(nb);nb=setTimeout(function(){document.documentElement.classList.remove('nav-back')},900)})})()}catch(e){}`,
           }}
         />
       </head>
@@ -87,15 +76,13 @@ export default function RootLayout({
           `}
         </Script>
 
-        {/* Service Worker */}
+        {/* Web više nije aplikacija: stari service worker se odjavljuje. */}
         <script
           dangerouslySetInnerHTML={{
             __html: `
               if ('serviceWorker' in navigator) {
                 window.addEventListener('load', function() {
-                  navigator.serviceWorker.register('/sw.js').catch(function(err) {
-                    console.log('SW registration failed: ', err);
-                  });
+                  navigator.serviceWorker.getRegistrations().then(function(rs) { rs.forEach(function(r) { r.unregister(); }); }).catch(function() {});
                 });
               }
             `,
