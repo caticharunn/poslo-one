@@ -10,6 +10,7 @@ import Icon, { type IconName } from '../../src/Icon';
 import { Input, P, T, V, LG, useC } from '../../src/ui';
 import { Rise, SheetModal } from '../../src/motion';
 import { useLang, useT } from '../../src/lang';
+import { APP_LANGS } from '../../src/i18n';
 import { useAuth } from '../../src/auth';
 import { supabase } from '../../src/supabase';
 import { signOutEverywhere } from '../../src/push';
@@ -78,7 +79,7 @@ const Card = ({ children }: { children: React.ReactNode }) => <V cls="overflow-h
 export default function Profil() {
   const col = useC();
   const t = useT(TEXT);
-  const { lang, setLang } = useLang();
+  const { lang, appLang, setLang } = useLang();
   const { user, session, ready } = useAuth();
   const insets = useSafeAreaInsets();
   const [stats, setStats] = useState<Stats | null>(null);
@@ -313,9 +314,9 @@ export default function Profil() {
             <V cls="h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.05]"><Icon name="message" size={20} color="#93c5fd" /></V>
             <T cls="flex-1 text-[15px] font-semibold text-white">{t.language}</T>
             <V cls="flex flex-row rounded-xl bg-white/[0.05] p-1">
-              {(['bs', 'en'] as const).map((l) => (
-                <P key={l} onPress={() => setLang(l)} cls={`h-8 w-11 items-center justify-center rounded-lg ${lang === l ? 'bg-blue-600' : ''}`}>
-                  <T cls={`text-xs font-bold ${lang === l ? 'text-white' : 'text-slate-400'}`}>{l.toUpperCase()}</T>
+              {APP_LANGS.map(({ code: l, label }) => (
+                <P key={l} onPress={() => setLang(l)} cls={`h-8 w-10 items-center justify-center rounded-lg ${appLang === l ? 'bg-blue-600' : ''}`}>
+                  <T cls={`text-xs font-bold ${appLang === l ? 'text-white' : 'text-slate-400'}`}>{label}</T>
                 </P>
               ))}
             </V>

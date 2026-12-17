@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AppHeader } from '../src/chrome';
 import { P, T, V, useC } from '../src/ui';
-import { useLang } from '../src/lang';
+import { useLang, useT } from '../src/lang';
 import { supabase } from '../src/supabase';
 import { authErrorText } from '../src/shared/authErrors';
 import PasswordInput from '../src/PasswordInput';
@@ -28,7 +28,7 @@ const INPUT = 'w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-
 export default function NewPassword() {
   const col = useC();
   const { lang } = useLang();
-  const t = TEXT[lang];
+  const t = useT(TEXT);
   const params = useLocalSearchParams<{ code?: string; dalje?: string; error_description?: string }>();
   const [ready, setReady] = useState<'checking' | 'ok' | 'invalid'>('checking');
   const [password, setPassword] = useState('');

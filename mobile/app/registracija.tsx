@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import Icon from '../src/Icon';
 import { AppHeader } from '../src/chrome';
 import { Input, P, T, V, useC } from '../src/ui';
-import { useLang } from '../src/lang';
+import { useLang, useT } from '../src/lang';
 import { supabase } from '../src/supabase';
 import { SITE } from '../src/theme';
 import { CATALOG_CATEGORIES, categoryText } from '../src/shared/catalog';
@@ -35,7 +35,7 @@ const Label = ({ children }: { children: React.ReactNode }) => <T cls="mb-2 text
 export default function Registracija() {
   const col = useC();
   const { lang } = useLang();
-  const t = TEXT[lang];
+  const t = useT(TEXT);
   const [ownerName, setOwnerName] = useState('');
   const [businessName, setBusinessName] = useState('');
   const [email, setEmail] = useState('');

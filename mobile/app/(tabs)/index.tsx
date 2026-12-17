@@ -7,7 +7,7 @@ import { router } from 'expo-router';
 import Icon from '../../src/Icon';
 import { Img, Input, P, T, V, LG, useC } from '../../src/ui';
 import { FadeIn } from '../../src/motion';
-import { useLang } from '../../src/lang';
+import { useLang, useT } from '../../src/lang';
 import { useAuth } from '../../src/auth';
 import { getCatalog, logoOf, ownerSummary, type CatalogBusiness, type OwnerSummary } from '../../src/api';
 import { CATALOG_CATEGORIES, categoryBySlug, categoryText } from '../../src/shared/catalog';
@@ -102,7 +102,7 @@ function Choice({ label, on, onPress }: { label: string; on: boolean; onPress: (
 export default function Home() {
   const col = useC();
   const { lang } = useLang();
-  const t = TEXT[lang];
+  const t = useT(TEXT);
   const { user } = useAuth();
   const [businesses, setBusinesses] = useState<CatalogBusiness[]>([]);
   const [failed, setFailed] = useState(false);

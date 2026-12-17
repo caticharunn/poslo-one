@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../src/Icon';
 import { P, T, V } from '../../src/ui';
 import { Item, SheetModal } from '../../src/motion';
-import { useLang } from '../../src/lang';
+import { useLang, useT } from '../../src/lang';
 import { useAuth } from '../../src/auth';
 import { cancelReservation, getCatalog, getMyReservations, logoOf, type CatalogBusiness, type MyReservation } from '../../src/api';
 import { statusText } from '../../src/shared/bookingText';
@@ -80,7 +80,7 @@ function Suggestions({ title, book }: { title: string; book: string }) {
 
 export default function Termini() {
   const { lang } = useLang();
-  const t = TEXT[lang];
+  const t = useT(TEXT);
   const { user, ready } = useAuth();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<'active' | 'past'>('active');

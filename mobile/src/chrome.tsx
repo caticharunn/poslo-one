@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import Icon, { type IconName } from './Icon';
 import { P, T, V } from './ui';
 import { useLang, useT } from './lang';
+import { APP_LANGS } from './i18n';
 import { useAuth } from './auth';
 import { supabase } from './supabase';
 import { SITE } from './theme';
@@ -34,7 +35,7 @@ const LOGO_LIGHT = require('../assets/logo-light.png');
 export function AppHeader({ back = false }: { back?: boolean }) {
   const insets = useSafeAreaInsets();
   const t = useT(TEXT);
-  const { lang, setLang } = useLang();
+  const { lang, appLang, setLang } = useLang();
   const { resolved } = useMode();
   return (
     <V cls="border-b border-white/[0.06] bg-[#030712]/95" style={{ paddingTop: insets.top }}>
@@ -56,9 +57,9 @@ export function AppHeader({ back = false }: { back?: boolean }) {
           </V>
         )}
         <V cls="ml-auto flex rounded-xl border border-white/10 bg-white/[0.04] p-1">
-          {(['bs', 'en'] as const).map((l) => (
-            <P key={l} onPress={() => setLang(l)} cls={`h-7 w-9 items-center justify-center rounded-lg ${lang === l ? 'bg-blue-600' : ''}`}>
-              <T cls={`text-[11px] font-bold ${lang === l ? 'text-white' : 'text-slate-400'}`}>{l.toUpperCase()}</T>
+          {APP_LANGS.map(({ code: l, label }) => (
+            <P key={l} onPress={() => setLang(l)} cls={`h-7 w-8 items-center justify-center rounded-lg ${appLang === l ? 'bg-blue-600' : ''}`}>
+              <T cls={`text-[11px] font-bold ${appLang === l ? 'text-white' : 'text-slate-400'}`}>{label}</T>
             </P>
           ))}
         </V>

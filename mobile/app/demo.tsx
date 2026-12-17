@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import Icon from '../src/Icon';
 import { AppHeader } from '../src/chrome';
 import { Input, LG, P, T, V, useC } from '../src/ui';
-import { useLang } from '../src/lang';
+import { useLang, useT } from '../src/lang';
 
 // Demo stranica izmišljene firme: prepisano iz app/demo/page.tsx. Radi kao prava stranica za zakazivanje, ali ništa ne šalje i ne sprema.
 
@@ -90,7 +90,7 @@ function Step({ n, title }: { n: number; title: string }) {
 export default function Demo() {
   const col = useC();
   const { lang } = useLang();
-  const t = TEXT[lang];
+  const t = useT(TEXT);
   const SERVICES = lang === 'en' ? SERVICES_EN : SERVICES_BS;
   const [service, setService] = useState('');
   const [day, setDay] = useState('');

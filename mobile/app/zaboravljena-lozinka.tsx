@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as ExpoLinking from 'expo-linking';
 import { AppHeader } from '../src/chrome';
 import { Input, P, T, V, useC } from '../src/ui';
-import { useLang } from '../src/lang';
+import { useLang, useT } from '../src/lang';
 import { supabase } from '../src/supabase';
 import { authErrorText } from '../src/shared/authErrors';
 
@@ -31,7 +31,7 @@ const TEXT = {
 export default function ForgotPassword() {
   const col = useC();
   const { lang } = useLang();
-  const t = TEXT[lang];
+  const t = useT(TEXT);
   const { dalje } = useLocalSearchParams<{ dalje?: string }>();
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
