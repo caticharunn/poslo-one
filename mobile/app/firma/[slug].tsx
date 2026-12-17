@@ -10,7 +10,7 @@ import { useAuth } from '../../src/auth';
 import { supabase } from '../../src/supabase';
 import { book, bookStay, cancelAppointment, customerReservations, getBusiness, getTaken, logoOf, type CustomerReservation, type TakenRow } from '../../src/api';
 import { BOOKING_TEXT, statusText } from '../../src/shared/bookingText';
-import { categoryLabel, categoryOf } from '../../src/shared/catalog';
+import { categoryBySlug, categoryLabel, categoryOf } from '../../src/shared/catalog';
 import { dayPart, normalizeSchedule, slotAllowed, slotStep, slotsFor, type Schedule } from '../../src/shared/schedule';
 import { CHECK_OUT_TIME, checkInTime, isStayCategory, nightsBetween, occupiedNights } from '../../src/shared/stay';
 import { statusKind } from '../../src/shared/reservationFlow';
@@ -25,6 +25,9 @@ import { offerFor } from '../../src/shared/employees';
 import EmployeePicker from '../../src/firm/EmployeePicker';
 import type { PublicEmployee } from '../../src/shared/employees';
 import SunSolution, { SUN_SLUG } from '../../src/firm/SunSolution';
+
+// Djelatnosti s malom slikom pored svake usluge (17.12.2026). Apartmani zadržavaju veliku naslovnu sliku.
+const THUMB_CATEGORIES = new Set(['beauty-saloni', 'zdravlje-i-terapije', 'sport-i-rekreacija']);
 
 // Stranica firme i zakazivanje: prepisano iz components/BusinessBookingPage.tsx (isti koraci, tekstovi i pravila).
 
@@ -360,7 +363,7 @@ function FirmaPage() {
             {packages.length === 0 ? (
               <V cls="rounded-2xl border border-white/10 bg-[#0b0f19] p-4"><T cls="text-center text-sm text-gray-400">{t.noServices}</T></V>
             ) : null}
-            <ServiceList layout={layout} packages={packages} selected={selected} onPick={pickPackage} t={t} width={cardW + 48} />
+            <ServiceList layout={layout} packages={packages} selected={selected} onPick={pickPackage} t={t} width={cardW + 48} thumbs={THUMB_CATEGORIES.has(biz.category) ? { logo: logo || undefined, icon: categoryBySlug(biz.category)?.icon || 'scissors' } : null} />
           </V>
 
           {/* 2. Upit ili datum */}

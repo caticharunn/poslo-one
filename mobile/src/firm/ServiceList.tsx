@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import Icon from '../Icon';
+import Icon, { type IconName } from '../Icon';
+import Image from '../CImage';
 import { P, T, V, LG } from '../ui';
 import Photos from './Photos';
 import { splitDesc } from '../shared/serviceDesc';
@@ -24,11 +25,13 @@ export function layoutFor(category: string, isStay: boolean, inquiryOnly: boolea
 type Props = {
   layout: Layout; packages: Pkg[]; selected: Pkg | null; onPick: (p: Pkg) => void;
   t: any; width: number; // širina kartice (ekran minus razmak sa strana)
+  // Frizeri, saloni, terapije: sličica pored svake usluge; bez slike usluge logo firme, bez loga ikonica djelatnosti.
+  thumbs?: { logo?: string; icon: IconName } | null;
 };
 
-export default function ServiceList({ layout, packages, selected, onPick, t, width }: Props) {
+export default function ServiceList({ layout, packages, selected, onPick, t, width, thumbs }: Props) {
   if (layout === 'inquiry') return <InquiryChips packages={packages} selected={selected} onPick={onPick} t={t} width={width} />;
-  if (layout === 'list' || layout === 'courts') return <CompactList packages={packages} selected={selected} onPick={onPick} t={t} width={width} />;
+  if (layout === 'list' || layout === 'courts') return <CompactList packages={packages} selected={selected} onPick={onPick} t={t} width={width} thumbs={thumbs} />;
   return (
     <V cls={layout === 'units' ? 'gap-6' : 'gap-4'}>
       {packages.map((pkg) => <BigCard key={pkg.id} pkg={pkg} on={selected?.id === pkg.id} onPick={onPick} t={t} width={width} stay={layout === 'units'} />)}
@@ -62,8 +65,8 @@ function Items({ items, t, small }: { items: string[]; t: any; small?: boolean }
 // Kompaktni redovi: naziv, trajanje i cijena u jednom redu. Odabrani red se raširi i pokaže opis, stavke i slike.
 // Grupe (npr. Šišanje, Brada): kad postoje bar dvije, gore su dugmad grupa i prikazuju se samo usluge izabrane grupe.
 // Usluge bez grupe idu u "Ostalo". Sa jednom ili bez grupa lista je ista kao prije.
-function CompactList({ packages, selected, onPick, t, width }: { packages: Pkg[]; selected: Pkg | null; onPick: (p: Pkg) => void; t: any; width: number }) {
-  const thumb = 56;
+function CompactList({ packages, selected, onPick, t, width, thumbs }: { packages: Pkg[]; selected: Pkg | null; onPick: (p: Pkg) => void; t: any; width: number; thumbs?: Props['thumbs'] }) {
+  const thumb = thumbs ? 68 : 56;
   const groups = useMemo(() => {
     const names: string[] = [];
     for (const p of packages) { const g = p.group || t.otherGroup; if (!names.includes(g)) names.push(g); }
@@ -98,7 +101,11 @@ function CompactList({ packages, selected, onPick, t, width }: { packages: Pkg[]
         return (
           <P key={pkg.id} onPress={() => onPick(pkg)} pressedCls="opacity-90" cls={`px-4 py-4 ${i > 0 ? 'border-t border-white/10' : ''} ${on ? 'bg-blue-500/10' : ''}`} accessibilityRole="radio" accessibilityState={{ selected: on }}>
             <V cls="flex flex-row items-center gap-3">
-              {pkg.photos.length ? <Photos photos={pkg.photos} width={thumb} compact /> : null}
+              {pkg.photos.length ? (
+                <Photos photos={pkg.photos} width={thumb} compact still={!!thumbs} />
+              ) : thumbs ? (
+                <Fallback logo={thumbs.logo} icon={thumbs.icon} size={thumb} />
+              ) : null}
               <V cls="flex-1">
                 {pkg.badge ? <T cls="mb-0.5 text-[10px] font-bold uppercase tracking-widest text-blue-400">{pkg.badge}</T> : null}
                 <T cls="text-base font-bold text-white" numberOfLines={on ? undefined : 2}>{pkg.name}</T>
@@ -190,6 +197,23 @@ function InquiryChips({ packages, selected, onPick, t, width }: { packages: Pkg[
           <Items items={sel.items} t={t} small />
         </V>
       ) : null}
+    </V>
+  );
+}
+
+// Usluga bez slike: logo firme, a ako ga nema (ili se ne učita), ikonica djelatnosti. Ne otvara se na dodir.
+function Fallback({ logo, icon, size }: { logo?: string; icon: IconName; size: number }) {
+  const [failed, setFailed] = useState(false);
+  if (logo && !failed) {
+    return (
+      <V cls="items-center justify-center overflow-hidden bg-white" style={{ width: size, height: size, borderRadius: 14 }}>
+        <Image source={{ uri: logo }} onError={() => setFailed(true)} style={{ width: size - 12, height: size - 12 }} resizeMode="contain" />
+      </V>
+    );
+  }
+  return (
+    <V cls="items-center justify-center border border-blue-500/30 bg-blue-500/10" style={{ width: size, height: size, borderRadius: 14 }}>
+      <Icon name={icon} size={Math.round(size * 0.4)} color="#60a5fa" />
     </V>
   );
 }

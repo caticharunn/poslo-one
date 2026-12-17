@@ -8,13 +8,18 @@ import { T, V } from '../ui';
 // Slike usluge: listaju se prstom, tačkice pokazuju gdje ste, dodir otvara galeriju preko cijelog ekrana
 // u kojoj se slike i dalje listaju lijevo-desno (kao na Bookingu), s brojačem "2 / 5" i dugmetom za zatvaranje.
 // Bez slika se ne prikazuje ništa. compact: mala sličica u redu liste (dodir otvara istu galeriju).
-export default function Photos({ photos, width, compact }: { photos: string[]; width: number; compact?: boolean }) {
+export default function Photos({ photos, width, compact, still }: { photos: string[]; width: number; compact?: boolean; still?: boolean }) {
   const [failed, setFailed] = useState<string[]>([]);
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
   const list = photos.filter((p) => !failed.includes(p));
   if (!list.length || width <= 0) return null;
   const fail = (p: string) => setFailed((f) => [...f, p]);
+
+  // still: sličica pored usluge bez otvaranja galerije (dodir bira uslugu, kao ostatak reda).
+  if (compact && still) {
+    return <Image source={{ uri: list[0] }} onError={() => fail(list[0])} style={{ width, height: width, borderRadius: 14, backgroundColor: '#030712' }} resizeMode="cover" />;
+  }
 
   if (compact) {
     return (
