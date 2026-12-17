@@ -302,12 +302,7 @@ function FirmaPage() {
       <ScrollView ref={scrollRef} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
         <V cls="space-y-10">
           <V cls="flex flex-wrap items-center gap-2">
-            {activeMine.length > 0 ? (
-              <P onPress={() => setShowMine(true)} cls="flex items-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3.5 py-2.5">
-                <Icon name="calendar" size={16} color="#60a5fa" />
-                <T cls="text-xs font-bold text-blue-400">{t.myBookings} ({activeMine.length})</T>
-              </P>
-            ) : null}
+            {/* "Moji zakazani termini" je uklonjeno s firme (17.12.2026): svi termini i otkazivanje su u donjoj traci Termini. */}
             <V cls="flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-2">
               <V cls="h-2 w-2 rounded-full bg-emerald-400" />
               <T cls="text-xs font-semibold text-emerald-400">{t.slotsAvailable}</T>
