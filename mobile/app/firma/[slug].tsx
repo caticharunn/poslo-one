@@ -5,7 +5,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import Icon from '../../src/Icon';
 import { Input, P, T, V, LG, useC } from '../../src/ui';
 import { AppHeader } from '../../src/chrome';
-import { useLang } from '../../src/lang';
+import { useLang, useT } from '../../src/lang';
 import { useAuth } from '../../src/auth';
 import { supabase } from '../../src/supabase';
 import { book, bookStay, cancelAppointment, customerReservations, getBusiness, getTaken, logoOf, type CustomerReservation, type TakenRow } from '../../src/api';
@@ -72,7 +72,7 @@ function FirmaPage() {
   const { slug: rawSlug, recenzija } = useLocalSearchParams<{ slug: string; recenzija?: string }>();
   const slug = String(rawSlug || '');
   const { lang } = useLang();
-  const t = BOOKING_TEXT[lang] as any;
+  const t = useT(BOOKING_TEXT) as any;
   const { user } = useAuth();
   const { width } = useWindowDimensions();
   const scrollRef = useRef<any>(null);

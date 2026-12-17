@@ -6,7 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import Icon from '../../src/Icon';
 import { P, T, V, useC } from '../../src/ui';
 import { AppHeader } from '../../src/chrome';
-import { useLang } from '../../src/lang';
+import { useLang, useT } from '../../src/lang';
 import { getCatalog, logoOf, type CatalogBusiness } from '../../src/api';
 import { categoryBySlug, categoryOf, categoryText } from '../../src/shared/catalog';
 import { partnerInitials } from '../../src/shared/partnerLogos';
@@ -41,7 +41,7 @@ export default function Djelatnost() {
   const col = useC();
   const { slug, grad } = useLocalSearchParams<{ slug: string; grad?: string }>();
   const { lang } = useLang();
-  const t = TEXT[lang];
+  const t = useT(TEXT);
   const category = categoryBySlug(String(slug));
   const ct = category ? categoryText(category, lang) : null;
   const [businesses, setBusinesses] = useState<CatalogBusiness[]>([]);
