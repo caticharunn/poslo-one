@@ -63,7 +63,6 @@ export default function LegalPage({ title, updated, intro, sections, englishTitl
         <V cls="mt-16 flex flex-row flex-wrap gap-x-6 gap-y-2 border-t border-white/10 pt-6">
           <P onPress={() => router.replace('/uslovi')}><T cls="text-sm text-slate-400">{en ? 'Terms of use' : 'Uslovi korištenja'}</T></P>
           <P onPress={() => router.replace('/privatnost')}><T cls="text-sm text-slate-400">{en ? 'Privacy policy' : 'Politika privatnosti'}</T></P>
-          <P onPress={() => router.replace('/povrat-novca')}><T cls="text-sm text-slate-400">{en ? 'Refunds and cancellation' : 'Povrat novca i otkazivanje'}</T></P>
         </V>
       </ScrollView>
     </View>

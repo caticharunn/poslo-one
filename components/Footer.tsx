@@ -78,9 +78,6 @@ export default function Footer(_props: FooterProps) {
           <Link href="/brisanje-naloga" className="py-2 transition-colors hover:text-white">
             {t.deleteAccount}
           </Link>
-          <Link href="/povrat-novca" className="py-2 transition-colors hover:text-white">
-            {t.refund}
-          </Link>
 
           {/* INSTAGRAM */}
           <a

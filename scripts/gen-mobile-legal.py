@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Pravne stranice za aplikaciju (mobile/src/legal/*.tsx) prave se iz istih fajlova kao na webu
-(app/privatnost, app/uslovi, app/povrat-novca), da tekst bude isti. Pokreni nakon izmjene teksta.
+(app/privatnost, app/uslovi), da tekst bude isti. Pokreni nakon izmjene teksta.
 CI provjerava da su fajlovi u aplikaciji isti kao ono što ova skripta napravi."""
 import re, sys, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PAGES = {'privatnost': 'Privatnost', 'uslovi': 'Uslovi', 'povrat-novca': 'PovratNovca'}
-APP_ROUTES = {'/povrat-novca': '/povrat-novca', '/uslovi': '/uslovi', '/privatnost': '/privatnost'}
+PAGES = {'privatnost': 'Privatnost', 'uslovi': 'Uslovi'}
+APP_ROUTES = {'/uslovi': '/uslovi', '/privatnost': '/privatnost'}
 
 def convert(src: str) -> str:
     start = src.index('<LegalPage')
