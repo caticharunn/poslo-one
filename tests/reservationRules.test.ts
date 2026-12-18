@@ -175,3 +175,37 @@ test('lifecycle: ne dira otkazane, završene ni tuđe statuse', async () => {
   assert.deepEqual({ e: s.expired, r: s.reminded, scanned: s.scanned }, { e: 0, r: 0, scanned: 0 });
   assert.deepEqual(rows.map((r) => r.status), ['Otkazano', 'Završeno']);
 });
+
+import { selectAutoComplete, cancelNoticeMinutes } from '../utils/reservationRules.ts';
+
+test('auto-zavrsavanje: termin prelazi u Završeno kad počne, smještaj kad završi', () => {
+  const now = reservationStartMs('2026-12-18T11:00:00')!;
+  const rows = [
+    { id: 'a', status: 'Potvrđeno', reservation_date: '2026-12-18T11:00:00', duration_minutes: 30 },
+    { id: 'b', status: 'Potvrđeno', reservation_date: '2026-12-18T11:30:00', duration_minutes: 30 },
+    { id: 'c', status: 'Otkazano', reservation_date: '2026-12-18T09:00:00', duration_minutes: 30 },
+    { id: 'd', status: 'Potvrđeno', reservation_date: '2026-12-18T09:00:00', duration_minutes: 1440 },
+  ];
+  assert.deepEqual(selectAutoComplete(rows, now).map((r) => r.id), ['a']);
+});
+
+test('rok otkazivanja: 0-168 sati, inače 2 sata', () => {
+  assert.equal(cancelNoticeMinutes(0), 0);
+  assert.equal(cancelNoticeMinutes(24), 1440);
+  assert.equal(cancelNoticeMinutes(500), 120);
+  assert.equal(cancelNoticeMinutes(undefined), 120);
+});
+
+import { selectSoonReminders, dayWord } from '../utils/reservationRules.ts';
+
+test('push 2 h prije i riječ danas/sutra', () => {
+  const now = reservationStartMs('2026-12-18T10:00:00')!;
+  const rows = [
+    { id: 'a', status: 'Potvrđeno', reservation_date: '2026-12-18T11:30:00', user_id: 'u' },
+    { id: 'b', status: 'Potvrđeno', reservation_date: '2026-12-18T13:00:00', user_id: 'u' },
+    { id: 'c', status: 'Potvrđeno', reservation_date: '2026-12-18T11:00:00' },
+  ];
+  assert.deepEqual(selectSoonReminders(rows, now).map((r) => r.id), ['a']);
+  assert.equal(dayWord('2026-12-18T11:30:00', now), 'danas');
+  assert.equal(dayWord('2026-12-19T11:30:00', now), 'sutra');
+});

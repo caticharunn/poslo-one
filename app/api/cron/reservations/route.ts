@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeCron, withCronLock } from '../../../../utils/cronAuth';
 import { createClient } from '@supabase/supabase-js';
-import { runReservationLifecycle } from '../../../../utils/reservationRules';
+import { runReservationLifecycle, dayWord } from '../../../../utils/reservationRules';
 import { processRebookReminders } from '../../../../utils/growthEmails';
 import { processReviewPrompts } from '../../../../utils/reviewPrompt';
 import { retryFetch } from '../../../../utils/supabaseRetryFetch';
@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
         let nativeSent = 0;
         if (uid) {
           nativeSent = (await sendNativeToUsers(admin, [uid], {
-            title: 'Podsjetnik: termin sutra',
+            title: 'Podsjetnik: termin ' + (dayWord(row.reservation_date, Date.now()) || formatDate(String(row.reservation_date || '')).split(' u ')[0]),
             body: String(row.service_name || 'Termin') + (name ? ' kod ' + name : '') + ', ' + formatDate(String(row.reservation_date || '')),
             url: 'https://poslo.one/termini',
           })).sent;
@@ -64,9 +64,23 @@ export async function GET(request: NextRequest) {
             '<h2 style="color:#2563eb">Podsjetnik na termin</h2>' +
             '<p>Pozdrav' + (row.customer_name ? ' ' + String(row.customer_name) : '') + ', podsjećamo te da imaš termin kod <b>' + (name || 'firme') + '</b>.</p>' +
             '<p><b>Usluga:</b> ' + String(row.service_name || '') + '<br><b>Termin:</b> ' + when + '</p>' +
-            '<p>Termin možeš otkazati putem platforme najkasnije 2 sata prije početka.</p></div>',
+            '<p>Ako ne možeš doći, otkaži termin na vrijeme u aplikaciji POSLO ONE (Termini).</p></div>',
         });
-        return !result.error;
+        return !result.error || nativeSent > 0;
+      }, async (row) => {
+        const uid = String((row as { user_id?: unknown }).user_id || '');
+        let name = row.business_id ? businessNames.get(row.business_id) : undefined;
+        if (name === undefined && row.business_id) {
+          const { data } = await admin.from('businesses').select('name').eq('id', row.business_id).maybeSingle();
+          name = data?.name || '';
+          businessNames.set(row.business_id, name || '');
+        }
+        const time = String(row.reservation_date || '').split('T')[1]?.slice(0, 5) || '';
+        return (await sendNativeToUsers(admin, [uid], {
+          title: 'Uskoro imaš termin u ' + time,
+          body: String(row.service_name || 'Termin') + (name ? ' kod ' + name : '') + '. Vidimo se!',
+          url: 'https://poslo.one/termini',
+        })).sent > 0;
       });
       // Poziv na ponovni termin: greška ovdje ne ruši ostatak crona.
       let rebook: { rebookSent: number } | { rebookError: true } = { rebookSent: 0 };

@@ -259,6 +259,7 @@ export default function SettingsPage() {
       </V>
 
       {mode !== 'poslovi' ? <BookingConfirmCard /> : null}
+      {mode !== 'poslovi' ? <CancelNoticeCard /> : null}
     </ScrollView>
     <UnsavedBar dirty={dirty} saving={saving} onSave={() => void saveBusiness()} onDiscard={() => { loadFromContext(); setSaveMessage(''); setErrorMessage(''); }} />
     </V>
@@ -303,6 +304,46 @@ function BookingConfirmCard() {
                 <T cls="text-sm font-semibold text-white">{o.title}</T>
               </V>
               <T cls="mt-1.5 text-xs leading-relaxed text-slate-400">{o.text}</T>
+            </P>
+          );
+        })}
+      </V>
+      {msg ? <T cls="mt-3 text-sm text-emerald-400">{msg}</T> : null}
+    </V>
+  );
+}
+
+function CancelNoticeCard() {
+  const { business, refresh } = useBusiness();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const choose = async (h: number) => {
+    if (h === business.cancel_notice_hours || busy) return;
+    setBusy(true); setMsg('');
+    try {
+      const res = await dashFetch('/api/dashboard', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cancel_notice_hours: h }) });
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 401) throw new Error('Prijavite se ponovo.');
+      if (!res.ok) throw new Error(json.error || 'Postavka nije sačuvana.');
+      await refresh();
+      setMsg('Sačuvano.');
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'Pokušajte ponovo.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const options = [0, 1, 2, 3, 6, 12, 24, 48];
+  return (
+    <V cls="rounded-[14px] border border-white/[0.06] bg-gray-900 p-4">
+      <T cls="text-base font-semibold text-white">Otkazivanje termina</T>
+      <T cls="mt-1 text-sm text-slate-400">Klijent može sam otkazati termin najkasnije ovoliko sati prije početka.</T>
+      <V cls="mt-4 flex flex-row flex-wrap gap-2">
+        {options.map((h) => {
+          const active = business.cancel_notice_hours === h;
+          return (
+            <P key={h} disabled={busy} onPress={() => void choose(h)} cls={`rounded-[10px] border px-3.5 py-2 ${active ? 'border-blue-500/70 bg-blue-500/10' : 'border-white/[0.08]'} ${busy ? 'opacity-60' : ''}`}>
+              <T cls={`text-sm font-semibold ${active ? 'text-blue-300' : 'text-white'}`}>{h === 0 ? 'Bilo kad' : `${h} h`}</T>
             </P>
           );
         })}

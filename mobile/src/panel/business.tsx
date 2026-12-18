@@ -8,7 +8,7 @@ import { normalizeSchedule, type Schedule } from '../shared/schedule';
 export type DashboardBusiness = {
   id: string; slug: string; name: string; category: string; city: string; address: string; phone: string; owner_email: string;
   work_start: string; work_end: string; work_days: string[]; google_review_url: string; rebook_weeks: number | null;
-  closed_dates: string[]; schedule: Schedule | null; logo_url: string; plan: 'starter' | 'pro'; auto_confirm: boolean;
+  closed_dates: string[]; schedule: Schedule | null; logo_url: string; plan: 'starter' | 'pro'; auto_confirm: boolean; cancel_notice_hours: number;
   jobs_mode: 'on' | 'off' | null; jobs_enabled: boolean; created_at: string;
 };
 
@@ -21,7 +21,7 @@ export function normalizeBusiness(b: Record<string, any> | null | undefined): Da
     google_review_url: str(b?.google_review_url), rebook_weeks: typeof b?.rebook_weeks === 'number' ? b.rebook_weeks : null,
     closed_dates: Array.isArray(b?.closed_dates) ? b!.closed_dates.filter((d: unknown): d is string => typeof d === 'string') : [],
     schedule: normalizeSchedule(b?.schedule), logo_url: str(b?.logo_url), plan: b?.plan === 'starter' ? 'starter' : 'pro',
-    auto_confirm: b?.auto_confirm !== false, jobs_mode: b?.jobs_mode === 'on' || b?.jobs_mode === 'off' ? b.jobs_mode : null,
+    auto_confirm: b?.auto_confirm !== false, cancel_notice_hours: typeof b?.cancel_notice_hours === 'number' ? b.cancel_notice_hours : 2, jobs_mode: b?.jobs_mode === 'on' || b?.jobs_mode === 'off' ? b.jobs_mode : null,
     jobs_enabled: b?.jobs_enabled === true, created_at: str(b?.created_at),
   };
 }

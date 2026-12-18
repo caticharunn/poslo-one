@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
     const { admin, businessId, user } = result.context;
     // scope=business: lagan odgovor bez rezervacija (za layout i postavke).
     const lightweight = request.nextUrl.searchParams.get('scope') === 'business';
-    const [businessResult, reservations, servicesResult, profileResult, scheduleResult] = await Promise.all([
+    const [businessResult, reservations, servicesResult, profileResult, scheduleResult, noticeResult] = await Promise.all([
       admin.from('businesses')
         .select('id, name, slug, category, city, address, phone, owner_email, work_start, work_end, work_days, google_review_url, rebook_weeks, closed_dates, logo_url, plan, plan_until, auto_confirm, jobs_mode, created_at')
         .eq('id', businessId)
@@ -45,6 +45,7 @@ export async function GET(request: NextRequest) {
       admin.from('profiles').select('name').eq('id', user.id).maybeSingle(),
       // Posebno: ako kolona schedule još ne postoji, panel radi kao prije.
       admin.from('businesses').select('schedule').eq('id', businessId).maybeSingle(),
+      admin.from('businesses').select('cancel_notice_hours').eq('id', businessId).maybeSingle(),
     ]);
 
     if (businessResult.error) throw businessResult.error;
@@ -52,7 +53,7 @@ export async function GET(request: NextRequest) {
 
     const services = servicesResult.data || [];
     return NextResponse.json({
-      business: { ...businessResult.data, schedule: scheduleResult.error ? null : normalizeSchedule((scheduleResult.data as { schedule?: unknown } | null)?.schedule), jobs_enabled: jobsEnabled(businessResult.data || {}, services, categoryOf) },
+      business: { ...businessResult.data, cancel_notice_hours: noticeResult.error ? 2 : ((noticeResult.data as { cancel_notice_hours?: number } | null)?.cancel_notice_hours ?? 2), schedule: scheduleResult.error ? null : normalizeSchedule((scheduleResult.data as { schedule?: unknown } | null)?.schedule), jobs_enabled: jobsEnabled(businessResult.data || {}, services, categoryOf) },
       reservations,
       serviceCount: services.length,
       ownerName: typeof profileResult.data?.name === 'string' ? profileResult.data.name : '',
@@ -69,7 +70,7 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const allowedFields = ['name', 'category', 'city', 'address', 'phone', 'owner_email', 'work_start', 'work_end', 'work_days', 'google_review_url', 'rebook_weeks', 'closed_dates', 'auto_confirm', 'jobs_mode', 'schedule'];
+    const allowedFields = ['name', 'category', 'city', 'address', 'phone', 'owner_email', 'work_start', 'work_end', 'work_days', 'google_review_url', 'rebook_weeks', 'closed_dates', 'auto_confirm', 'jobs_mode', 'schedule', 'cancel_notice_hours'];
     const changes = Object.fromEntries(
       Object.entries(body).filter(([key]) => allowedFields.includes(key)),
     );
@@ -112,6 +113,11 @@ export async function PATCH(request: NextRequest) {
       const weeks = Number(changes.rebook_weeks);
       if (!Number.isInteger(weeks) || weeks < 1 || weeks > 52) return NextResponse.json({ error: 'Broj sedmica nije ispravan.' }, { status: 400 });
       changes.rebook_weeks = weeks;
+    }
+    if ('cancel_notice_hours' in changes) {
+      const h = Number(changes.cancel_notice_hours);
+      if (!Number.isInteger(h) || h < 0 || h > 168) return NextResponse.json({ error: 'Broj sati nije ispravan.' }, { status: 400 });
+      changes.cancel_notice_hours = h;
     }
     if ('auto_confirm' in changes) changes.auto_confirm = changes.auto_confirm !== false;
     if ('jobs_mode' in changes && changes.jobs_mode !== null && changes.jobs_mode !== 'on' && changes.jobs_mode !== 'off') {
