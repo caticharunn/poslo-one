@@ -7,6 +7,7 @@ import Icon, { type IconName } from '../../src/Icon';
 import { P, T, V, LG } from '../../src/ui';
 import { dashFetch, useBusiness } from '../../src/panel/business';
 import { panelModeOf } from '../../src/shared/panelMode';
+import { canCompleteNow } from '../../src/shared/reservationFlow';
 import { categoryOf } from '../../src/shared/catalog';
 import { businessLogo } from '../../src/shared/partnerLogos';
 import { longToday, monthShort, shortDateTime, timeOf, weekdayShort } from '../../src/panel/dates';
@@ -327,7 +328,7 @@ export function TerminiHome({ view = 'home' }: { view?: 'home' | 'stats' }) {
           <V cls="mt-3 flex flex-row gap-2">
             {next.customer_phone ? <P onPress={() => Linking.openURL(`tel:${next.customer_phone!.replace(/\s/g, '')}`)} cls="flex-1 items-center rounded-[10px] bg-white/[0.06] py-2.5"><T cls="text-xs font-semibold text-white">Pozovi</T></P> : null}
             {waNumber(next.customer_phone) ? <P onPress={() => Linking.openURL(`https://wa.me/${waNumber(next.customer_phone)}`)} cls="flex-1 items-center rounded-[10px] bg-white/[0.06] py-2.5"><T cls="text-xs font-semibold text-white">WhatsApp</T></P> : null}
-            <P disabled={busyId === next.id} onPress={() => updateStatus(next.id, 'Završeno' as NewStatus)} cls="flex-1 items-center rounded-[10px] py-2.5" style={{ backgroundColor: A.b500 }}><T cls="text-xs font-bold text-white">Završi</T></P>
+            {canCompleteNow(next.reservation_date) ? <P disabled={busyId === next.id} onPress={() => updateStatus(next.id, 'Završeno' as NewStatus)} cls="flex-1 items-center rounded-[10px] py-2.5" style={{ backgroundColor: A.b500 }}><T cls="text-xs font-bold text-white">Završi</T></P> : null}
           </V>
         ) : null}
       </V>

@@ -24,7 +24,7 @@ const ITEMS_EN: FeatureItem[] = [
   },
   {
     title: "Reminders and fair cancellation",
-    desc: "The client gets a reminder 24 hours before. They can cancel up to 2 hours ahead, so the slot opens up for someone else.",
+    desc: "The client gets a reminder 24 hours before. Another push 2 hours before, and they can cancel in time so the slot opens up for someone else.",
   },
 ];
 
@@ -43,7 +43,7 @@ const ITEMS_BS: FeatureItem[] = [
   },
   {
     title: "Podsjetnik i pošteno otkazivanje",
-    desc: "Klijent dobije podsjetnik 24 sata prije termina. Može otkazati najkasnije 2 sata ranije, pa se termin oslobađa za nekog drugog.",
+    desc: "Klijent dobije podsjetnik 24 sata i 2 sata prije termina. Ako ne može doći, otkaže na vrijeme, pa se termin oslobađa za nekog drugog.",
   },
 ];
 

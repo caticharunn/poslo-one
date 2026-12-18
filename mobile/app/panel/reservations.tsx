@@ -8,7 +8,7 @@ import { P, T, V } from '../../src/ui';
 import { DateField, TimeSelect } from '../../src/panel/pickers';
 import { dashFetch, useBusiness } from '../../src/panel/business';
 import { dayMonthTime, fullDate } from '../../src/panel/dates';
-import { BOARD_COLUMNS, TARGET_STATUS, allowedActions, columnOf, localToday, sortForColumn, statusKind, type BoardColumn, type ReservationAction } from '../../src/shared/reservationFlow';
+import { BOARD_COLUMNS, TARGET_STATUS, allowedActions, canCompleteNow, columnOf, localToday, sortForColumn, statusKind, type BoardColumn, type ReservationAction } from '../../src/shared/reservationFlow';
 import { categoryOf } from '../../src/shared/catalog';
 import { isStayCategory } from '../../src/shared/stay';
 import { useAccent } from '../../src/panel/theme';
@@ -141,7 +141,7 @@ export default function Reservations() {
       <>
         {allowed.includes('confirm') ? <P disabled={busy} onPress={() => updateStatus(res.id, 'confirm')} cls={`${BTN} border-emerald-500/30 bg-emerald-600/15`}><T cls="text-xs font-semibold text-emerald-300">Potvrdi</T></P> : null}
         {allowed.includes('reschedule') ? <P disabled={busy} onPress={() => { setRescheduleId(res.id); setRescheduleValue(''); }} cls={`${BTN} border-violet-500/30 bg-violet-600/15`}><T cls="text-xs font-semibold text-violet-300">Dogovori termin</T></P> : null}
-        {allowed.includes('complete') ? <P disabled={busy} onPress={() => updateStatus(res.id, 'complete')} cls={`${BTN} border-blue-500/30 bg-blue-600/15`}><T cls="text-xs font-semibold text-blue-300">Završi</T></P> : null}
+        {allowed.includes('complete') && canCompleteNow(res.reservation_date) ? <P disabled={busy} onPress={() => updateStatus(res.id, 'complete')} cls={`${BTN} border-blue-500/30 bg-blue-600/15`}><T cls="text-xs font-semibold text-blue-300">Završi</T></P> : null}
         {allowed.includes('cancel') ? <P disabled={busy} onPress={() => updateStatus(res.id, 'cancel')} cls={`${BTN} border-red-500/30 bg-red-600/15`}><T cls="text-xs font-semibold text-red-300">Otkaži</T></P> : null}
       </>
     );

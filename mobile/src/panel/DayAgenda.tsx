@@ -4,7 +4,7 @@ import { P, T, V } from '../ui';
 import { SheetModal } from '../motion';
 import { DateField, TimeSelect } from './pickers';
 import { longToday, timeOf, weekdayShort, monthShort } from './dates';
-import { allowedActions, localToday, statusKind, type ReservationAction } from '../shared/reservationFlow';
+import { allowedActions, canCompleteNow, localToday, statusKind, type ReservationAction } from '../shared/reservationFlow';
 import { useAccent } from './theme';
 
 // Termini kao dnevni raspored (nacrt B): traka sa danima u sedmici, termini po vremenu,
@@ -198,7 +198,7 @@ export default function DayAgenda({ reservations, busyId, onAction, highlightId 
                     {allowed.includes('reschedule') ? <P disabled={busy} onPress={() => { setMoving(true); setMoveDate(open.reservation_date ? open.reservation_date.slice(0, 10) : today); }} cls="min-h-11 flex-1 items-center justify-center rounded-xl border border-violet-500/30 bg-violet-500/10"><T cls="text-sm font-semibold text-violet-300">Pomjeri</T></P> : null}
                   </V>
                   <V cls="flex flex-row gap-2">
-                    {allowed.includes('complete') ? <P disabled={busy} onPress={() => act('complete')} cls="min-h-11 flex-1 items-center justify-center rounded-xl" style={{ backgroundColor: A.b500 }}><T cls="text-sm font-bold text-white">Završi</T></P> : null}
+                    {allowed.includes('complete') && canCompleteNow(open.reservation_date) ? <P disabled={busy} onPress={() => act('complete')} cls="min-h-11 flex-1 items-center justify-center rounded-xl" style={{ backgroundColor: A.b500 }}><T cls="text-sm font-bold text-white">Završi</T></P> : null}
                     {allowed.includes('cancel') ? <P disabled={busy} onPress={() => act('cancel')} cls="min-h-11 flex-1 items-center justify-center rounded-xl border border-red-500/30 bg-red-500/10"><T cls="text-sm font-semibold text-red-300">Otkaži</T></P> : null}
                   </V>
                 </V>

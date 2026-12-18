@@ -70,8 +70,24 @@ export function parseAction(value: unknown): ReservationAction | null {
   return value === 'confirm' || value === 'reschedule' || value === 'cancel' || value === 'complete' ? value : null;
 }
 
+// Tekst bez zone je zidno vrijeme firme (Europe/Sarajevo), i na serveru (UTC) i na telefonu.
+const WALL = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?)?$/;
+function sarajevoOffset(utcMs: number) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Sarajevo', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(utcMs));
+  const g = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  return Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'), g('second')) - Math.floor(utcMs / 1000) * 1000;
+}
 export function startMs(date: unknown): number | null {
   if (typeof date !== 'string' || !date) return null;
+  const m = WALL.exec(date.trim());
+  if (m) {
+    try {
+      const wall = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+      let guess = wall - sarajevoOffset(wall);
+      guess = wall - sarajevoOffset(guess);
+      if (Number.isFinite(guess)) return guess;
+    } catch { /* bez Intl: lokalno vrijeme uređaja */ }
+  }
   const ms = new Date(date).getTime();
   return Number.isFinite(ms) ? ms : null;
 }
@@ -183,4 +199,17 @@ export function sortForColumn<T extends { reservation_date: string | null }>(row
 export function localToday(now = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
+
+// "Završi" ima smisla tek na dan termina ili poslije (unaprijed završen termin kvari prihod i statistiku).
+export function sarajevoToday(now = Date.now()): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sarajevo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
+  } catch {
+    return localToday(new Date(now));
+  }
+}
+export function canCompleteNow(date: unknown, now = Date.now()): boolean {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(date)) return true;
+  return date.slice(0, 10) <= sarajevoToday(now);
 }
