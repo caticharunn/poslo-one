@@ -8,6 +8,7 @@ import {
   findConflict,
   buildReservationPayload,
   TARGET_STATUS,
+  startMs,
 } from '../utils/reservationFlow.ts';
 
 test('statusi: zahtjev, potvrđeno, dogovor, završeno, otkazano; stari zapisi su zahtjev', () => {
@@ -53,7 +54,7 @@ const slot = (date: string, minutes: number, status = 'Potvrđeno', id = 'x') =>
 
 test('preklapanje termina se otkriva, otkazani i susjedni termini ne smetaju', () => {
   const others = [slot('2026-10-20T10:00', 120, 'Potvrđeno', 'a'), slot('2026-10-20T14:00', 60, 'Otkazano', 'b')];
-  const t = (iso: string) => new Date(iso).getTime();
+  const t = (iso: string) => startMs(iso)!;
   assert.ok(findConflict({ start: t('2026-10-20T11:00'), durationMinutes: 60 }, others));
   assert.equal(findConflict({ start: t('2026-10-20T12:00'), durationMinutes: 60 }, others), null); // odmah nakon
   assert.equal(findConflict({ start: t('2026-10-20T14:30'), durationMinutes: 60 }, others), null); // otkazani

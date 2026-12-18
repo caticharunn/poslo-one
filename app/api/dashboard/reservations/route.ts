@@ -7,6 +7,7 @@ import {
   isExpiredPending,
   durationOf,
   findConflict,
+  canCompleteNow,
   parseAction,
   startMs,
   statusKind,
@@ -82,6 +83,10 @@ export async function PATCH(request: NextRequest) {
         { error: 'Ovaj zahtjev je istekao (24 sata bez odgovora ili je termin već počeo). Termin je slobodan za druge; dogovorite novi termin s klijentom.', reservation: current },
         { status: 409 }
       );
+    }
+
+    if (action === 'complete' && !canCompleteNow(current.reservation_date)) {
+      return NextResponse.json({ error: 'Termin još nije došao. Sam prelazi u Završeno kad počne.', reservation: current }, { status: 409 });
     }
 
     const update: Record<string, unknown> = { status: TARGET_STATUS[action] };
