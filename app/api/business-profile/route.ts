@@ -38,17 +38,33 @@ export async function GET(request: NextRequest) {
     getCover(admin, business.id),
     admin.from('businesses').select('schedule').eq('id', business.id).maybeSingle(),
     // Uposlenici (samo aktivni, samo ime i zvanje); ako tabela nije dostupna, stranica radi bez izbora uposlenika.
-    admin.from('employees').select('id, name, title').eq('business_id', business.id).eq('active', true).order('sort', { ascending: true }).order('created_at', { ascending: true }),
+    admin.from('employees').select('id, name, title, user_id').eq('business_id', business.id).eq('active', true).order('sort', { ascending: true }).order('created_at', { ascending: true }),
   ]);
+  // Vlasnik i slike (iz "Uredi profil"): greška ovdje ne ruši stranicu, samo nema slike.
+  const staffRows = (staff.error ? [] : staff.data || []) as { id: string; name: string; title: string | null; user_id?: string | null }[];
+  const ownerRow = await admin.from('profiles').select('id, name').eq('business_id', business.id).order('created_at', { ascending: true }).limit(1).maybeSingle();
+  const photoOf = async (uid?: string | null) => {
+    if (!uid) return '';
+    try {
+      const { data } = await admin.auth.admin.getUserById(uid);
+      const m = (data?.user?.user_metadata || {}) as Record<string, unknown>;
+      const url = String(m.poslo_avatar || m.avatar_url || m.picture || '');
+      return url.startsWith('https://') ? url : '';
+    } catch { return ''; }
+  };
+  const [ownerPhoto, ...staffPhotos] = await Promise.all([photoOf(ownerRow.data?.id), ...staffRows.map((e) => photoOf(e.user_id))]);
+  const publicStaff = staffRows.map((e, i) => ({ id: e.id, name: e.name, title: e.title, photo: staffPhotos[i] || null }));
+  const owner = ownerRow.data ? { name: String(ownerRow.data.name || ''), photo: ownerPhoto || null } : null;
   const schedule = sched.error ? null : normalizeSchedule((sched.data as { schedule?: unknown } | null)?.schedule);
   return NextResponse.json({
     business: { ...business, cover_url: cover?.url || '', schedule },
     services: (services || []).map((s) => ({ ...s, photos: (photos[s.id] || []).map((p) => p.url) })),
-    employees: await attachOffers(admin, staff.error ? [] : staff.data || []),
+    employees: await attachOffers(admin, publicStaff),
+    owner,
   });
 }
 // Uz svakog uposlenika: usluge koje radi i njegova cijena/trajanje (prazno = sve usluge po osnovnoj cijeni).
-async function attachOffers(admin: SupabaseClient, staff: { id: string; name: string; title: string | null }[]) {
+async function attachOffers(admin: SupabaseClient, staff: { id: string; name: string; title: string | null; photo?: string | null }[]) {
   if (!staff.length) return staff;
   const { data, error } = await admin.from('employee_services').select('employee_id, service_id, price, duration').in('employee_id', staff.map((e) => e.id));
   if (error || !data) return staff;

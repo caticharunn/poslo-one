@@ -85,7 +85,7 @@ export async function getCatalog() {
 }
 
 export async function getBusiness(slug: string) {
-  return json<{ business: BusinessProfile; services: Service[]; employees?: PublicEmployee[] }>(await net(`${SITE}/api/business-profile?slug=${encodeURIComponent(slug)}`));
+  return json<{ business: BusinessProfile; services: Service[]; employees?: PublicEmployee[]; owner?: { name: string; photo: string | null } | null }>(await net(`${SITE}/api/business-profile?slug=${encodeURIComponent(slug)}`));
 }
 
 export type TakenRow = { reservation_date?: string; duration_minutes?: number; status?: string; service_name?: string };
