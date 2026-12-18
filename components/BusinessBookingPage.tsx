@@ -89,6 +89,7 @@ interface BusinessProfile {
   schedule?: Schedule | null;
   logo_url: string;
   cover_url: string;
+  certified?: boolean;
 }
 
 const supabase = createClient(
@@ -259,6 +260,7 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
           schedule: normalizeSchedule(profile.schedule),
           logo_url: typeof profile.logo_url === 'string' ? profile.logo_url : '',
           cover_url: typeof profile.cover_url === 'string' ? profile.cover_url : '',
+          certified: profile.certified === true,
         });
 
         const services: {
@@ -562,9 +564,11 @@ export default function BusinessBookingPage({ slug, backHref = '/#djelatnosti' }
 
           <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
             <div className="space-y-3">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-bold uppercase tracking-wider">
-                {t.certified}
-              </div>
+              {businessProfile.certified ? (
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-bold uppercase tracking-wider">
+                  {t.certified}
+                </div>
+              ) : null}
               <div className="flex items-center gap-4">
                 {(businessProfile.logo_url || PARTNER_LOGOS[slug]) && (
                   <PartnerLogo slug={slug} name={businessProfile.name} src={businessProfile.logo_url} className="h-16 w-16 md:h-20 md:w-20" />

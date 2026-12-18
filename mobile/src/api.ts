@@ -1,10 +1,11 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { PublicEmployee } from './shared/employees';
 import { SITE } from './theme';
 import { supabase } from './supabase';
 
 // Aplikacija koristi iste API rute kao poslo.one, pa su podaci isti na webu, iOS-u i Androidu.
 
-export type CatalogBusiness = { slug: string; name: string; city: string; category: string; logo_url: string; rating?: number; reviews?: number };
+export type CatalogBusiness = { slug: string; name: string; city: string; category: string; logo_url: string; rating?: number; reviews?: number; certified?: boolean };
 
 export type Service = {
   id: string;
@@ -32,6 +33,7 @@ export type BusinessProfile = {
   logo_url: string | null;
   cover_url: string;
   schedule: any;
+  certified?: boolean;
 };
 
 export type MyReservation = {
@@ -84,8 +86,31 @@ export async function getCatalog() {
   return r.businesses || [];
 }
 
+export type BusinessData = { business: BusinessProfile; services: Service[]; employees?: PublicEmployee[]; owner?: { name: string; photo: string | null } | null };
+// Zadnji učitani profil firme (memorija + telefon): stranica firme se otvori odmah, pa se osvježi sa servera.
+const profileMemory = new Map<string, BusinessData>();
+const profileKey = (slug: string) => `poslo_profile:${slug}`;
 export async function getBusiness(slug: string) {
-  return json<{ business: BusinessProfile; services: Service[]; employees?: PublicEmployee[]; owner?: { name: string; photo: string | null } | null }>(await net(`${SITE}/api/business-profile?slug=${encodeURIComponent(slug)}`));
+  const data = await json<BusinessData>(await net(`${SITE}/api/business-profile?slug=${encodeURIComponent(slug)}`));
+  profileMemory.set(slug, data);
+  AsyncStorage.setItem(profileKey(slug), JSON.stringify(data)).catch(() => {});
+  return data;
+}
+export async function cachedBusiness(slug: string): Promise<BusinessData | null> {
+  const mem = profileMemory.get(slug);
+  if (mem) return mem;
+  try {
+    const raw = await AsyncStorage.getItem(profileKey(slug));
+    if (!raw) return null;
+    const data = JSON.parse(raw) as BusinessData;
+    if (!data?.business) return null;
+    profileMemory.set(slug, data);
+    return data;
+  } catch { return null; }
+}
+// Unaprijed učita profile firmi s liste (bez greške ako ne uspije).
+export function prefetchBusinesses(slugs: string[]) {
+  for (const slug of slugs.slice(0, 8)) if (slug && !profileMemory.has(slug)) getBusiness(slug).catch(() => {});
 }
 
 export type TakenRow = { reservation_date?: string; duration_minutes?: number; status?: string; service_name?: string };

@@ -9,7 +9,7 @@ import { Img, Input, P, T, V, LG, useC } from '../../src/ui';
 import { FadeIn } from '../../src/motion';
 import { useLang, useT } from '../../src/lang';
 import { useAuth } from '../../src/auth';
-import { getCatalog, logoOf, ownerSummary, type CatalogBusiness, type OwnerSummary } from '../../src/api';
+import { getCatalog, logoOf, ownerSummary, prefetchBusinesses, type CatalogBusiness, type OwnerSummary } from '../../src/api';
 import { CATALOG_CATEGORIES, categoryBySlug, categoryText } from '../../src/shared/catalog';
 import { cityCoords, distanceKm } from '../../src/shared/bihCities';
 import { partnerInitials } from '../../src/shared/partnerLogos';
@@ -24,7 +24,7 @@ const TEXT = {
     allCities: 'Svi gradovi', soon: 'Uskoro', one: '1 firma', many: (n: number) => `${n} firmi`,
     city: 'Grad:', view: 'Pregledaj →', firms: 'Firme', inCity: (c: string) => ` u gradu ${c}`, services: 'Usluge', book: 'Zakaži →',
     search: 'Pretraži firmu ili uslugu', noResults: 'Nema firme za ovu pretragu ili filter.', categories: 'Djelatnosti', soonTitle: 'Uskoro na POSLO ONE',
-    all: 'Sve', best: 'Najbolje ocijenjene', near: 'U blizini', nearAsk: 'Tražim lokaciju...', nearNo: 'Lokacija nije dostupna. Izaberite grad.', filters: 'Filteri', clear: 'Očisti', category: 'Djelatnost', allCats: 'Sve djelatnosti', sort: 'Poredaj', sortRec: 'Preporučeno', sortRating: 'Po ocjeni', sortName: 'Po nazivu', results: (n: number) => (n === 1 ? '1 firma' : `${n} firmi`), km: (n: number) => `~${n} km`, noReviews: 'Nova',
+    all: 'Sve', cert: 'Certificirani partneri', noCert: 'Certificirani partneri stižu uskoro.', best: 'Najbolje ocijenjene', near: 'U blizini', nearAsk: 'Tražim lokaciju...', nearNo: 'Lokacija nije dostupna. Izaberite grad.', filters: 'Filteri', clear: 'Očisti', category: 'Djelatnost', allCats: 'Sve djelatnosti', sort: 'Poredaj', sortRec: 'Preporučeno', sortRating: 'Po ocjeni', sortName: 'Po nazivu', results: (n: number) => (n === 1 ? '1 firma' : `${n} firmi`), km: (n: number) => `~${n} km`, noReviews: 'Nova',
     kicker: 'Tvoj biznis', today: (n: number) => (n === 0 ? 'Danas nema termina' : n === 1 ? '1 termin danas' : `${n} termina danas`), inquiries: (n: number) => (n === 1 ? '1 novi upit' : `${n} novih upita`), open: 'Otvori panel',
     offline: 'Nema interneta. Povuci prema dolje za ponovno učitavanje.',
   },
@@ -32,7 +32,7 @@ const TEXT = {
     allCities: 'All cities', soon: 'Coming soon', one: '1 business', many: (n: number) => `${n} businesses`,
     city: 'City:', view: 'View →', firms: 'Businesses', inCity: (c: string) => ` in ${c}`, services: 'Services', book: 'Book →',
     search: 'Search a business or service', noResults: 'No business matches this search or filter.', categories: 'Categories', soonTitle: 'Coming to POSLO ONE',
-    all: 'All', best: 'Top rated', near: 'Nearby', nearAsk: 'Finding your location...', nearNo: 'Location unavailable. Pick a city.', filters: 'Filters', clear: 'Clear', category: 'Category', allCats: 'All categories', sort: 'Sort', sortRec: 'Recommended', sortRating: 'By rating', sortName: 'By name', results: (n: number) => (n === 1 ? '1 business' : `${n} businesses`), km: (n: number) => `~${n} km`, noReviews: 'New',
+    all: 'All', cert: 'Certified partners', noCert: 'Certified partners are coming soon.', best: 'Top rated', near: 'Nearby', nearAsk: 'Finding your location...', nearNo: 'Location unavailable. Pick a city.', filters: 'Filters', clear: 'Clear', category: 'Category', allCats: 'All categories', sort: 'Sort', sortRec: 'Recommended', sortRating: 'By rating', sortName: 'By name', results: (n: number) => (n === 1 ? '1 business' : `${n} businesses`), km: (n: number) => `~${n} km`, noReviews: 'New',
     kicker: 'Your business', today: (n: number) => (n === 0 ? 'No bookings today' : n === 1 ? '1 booking today' : `${n} bookings today`), inquiries: (n: number) => (n === 1 ? '1 new inquiry' : `${n} new inquiries`), open: 'Open panel',
     offline: 'No internet. Pull down to reload.',
   },
@@ -114,7 +114,7 @@ export default function Home() {
 
   const [selectedCity, setSelectedCity] = useState(ALL);
   const [query, setQuery] = useState('');
-  const [mode, setMode] = useState<'all' | 'best' | 'near'>('all');
+  const [mode, setMode] = useState<'all' | 'cert' | 'best' | 'near'>('all');
   const [catFilter, setCatFilter] = useState(ALL);
   const [sortBy, setSortBy] = useState<'rec' | 'rating' | 'name'>('rec');
   const [showFilters, setShowFilters] = useState(false);
@@ -127,6 +127,7 @@ export default function Home() {
       const list = await getCatalog();
       setBusinesses(list);
       setFailed(false);
+      prefetchBusinesses(list.map((b) => b.slug));
       AsyncStorage.setItem('poslo_catalog', JSON.stringify(list)).catch(() => {});
     } catch {
       setFailed(true);
@@ -197,6 +198,7 @@ export default function Home() {
   const results = useMemo(() => {
     let list = catFilter === ALL ? searched : searched.filter((b) => b.category === catFilter);
     if (mode === 'best') list = list.filter((b) => (b.reviews || 0) > 0);
+    if (mode === 'cert') list = list.filter((b) => b.certified === true);
     const byRating = (a: CatalogBusiness, b: CatalogBusiness) => (b.rating || 0) - (a.rating || 0) || (b.reviews || 0) - (a.reviews || 0);
     if (mode === 'near' && here) list = [...list].sort((a, b) => (distOf(a) ?? 99999) - (distOf(b) ?? 99999));
     else if (mode === 'best' || sortBy === 'rating') list = [...list].sort(byRating);
@@ -290,7 +292,7 @@ export default function Home() {
         {t.firms}{selectedCity !== ALL ? t.inCity(selectedCity) : ''}
         <T cls="text-sm font-semibold text-slate-500">{'  '}{t.results(results.length)}</T>
       </T>
-      {results.length > 0 ? firmList : <T cls="mt-4 text-sm text-slate-400">{t.noResults}</T>}
+      {results.length > 0 ? firmList : <T cls="mt-4 text-sm text-slate-400">{mode === 'cert' ? t.noCert : t.noResults}</T>}
     </V>
   );
 
@@ -329,6 +331,7 @@ export default function Home() {
       {/* Brzi filteri */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginTop: 12 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingBottom: 4 }}>
         <P onPress={() => setMode('all')} cls={chip(mode === 'all')}><Icon name="grid" size={16} color={mode === 'all' ? '#fff' : '#cbd5e1'} /><T cls={chipText(mode === 'all')}>{t.all}</T></P>
+        <P onPress={() => setMode(mode === 'cert' ? 'all' : 'cert')} cls={chip(mode === 'cert')}><Icon name="shield" size={16} color={mode === 'cert' ? '#fff' : '#cbd5e1'} /><T cls={chipText(mode === 'cert')}>{t.cert}</T></P>
         <P onPress={() => setMode(mode === 'best' ? 'all' : 'best')} cls={chip(mode === 'best')}><Icon name="star" size={16} color={mode === 'best' ? '#fff' : '#cbd5e1'} /><T cls={chipText(mode === 'best')}>{t.best}</T></P>
         <P onPress={() => (mode === 'near' ? setMode('all') : askNear())} cls={chip(mode === 'near')}><Icon name="mapPin" size={16} color={mode === 'near' ? '#fff' : '#cbd5e1'} /><T cls={chipText(mode === 'near')}>{nearMsg === 'ask' ? t.nearAsk : t.near}</T></P>
         {cities.length > 2 && selectedCity !== ALL ? (
