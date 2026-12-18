@@ -53,10 +53,8 @@ export default function TermsPage() {
                 mjeseci (godišnje, uz popust). Jednokratna uplata se ne obnavlja automatski; prije isteka šaljemo podsjetnik.
               </p>
               <p>
-                Online plaćanje karticom (bez PayPal naloga) i PayPalom obrađuje PayPal. Podatke o kartici ne vidimo i ne čuvamo.
-                Online se naplaćuje u eurima, u iznosu koji odgovara cijeni u KM. Uz PayPal nalog može se uključiti i automatsko
-                mjesečno plaćanje, koje se obnavlja dok ga ne otkažete. Paket se može platiti i uplatnicom na račun naveden na
-                stranici Paket, uz poziv na broj firme.
+                Paket se plaća uplatom na račun, uz poziv na broj firme. Podaci za uplatu i poziv na broj stižu e-mailom
+                odmah nakon registracije i u podsjetnicima prije isteka. Paket aktiviramo kad uplata stigne na račun.
               </p>
               <p>
                 Ako paket nije plaćen, zakazivanje preko stranice firme i panel se privremeno zaključavaju. Podaci se ne brišu
@@ -88,9 +86,8 @@ export default function TermsPage() {
           title: '6. Otkazivanje',
           body: (
             <p>
-              Jednokratna uplata se ne obnavlja sama, pa je ne treba otkazivati. Automatsko mjesečno plaćanje možete otkazati u
-              bilo kojem trenutku; paket vrijedi do kraja plaćenog perioda. Detalji su na stranici{' '}
-              <a className="text-blue-400 hover:text-blue-300" href="/povrat-novca">Povrat novca i otkazivanje</a>.
+              Uplata se ne obnavlja sama, pa je ne treba otkazivati. Ako ne želite nastaviti, jednostavno ne uplatite sljedeći
+              period; paket vrijedi do kraja plaćenog perioda. Za brisanje firme i naloga pišite na info@poslo.one.
             </p>
           ),
         },
@@ -109,7 +106,7 @@ export default function TermsPage() {
       englishSections={[
         { title: 'Service', body: <p>POSLO ONE (poslo.one) is online booking software (SaaS) for small businesses, operated by Harun Ćatić, Mostar, Bosnia and Herzegovina. Businesses get a booking page and a dashboard; their customers book appointments and send inquiries through that page.</p> },
         { title: 'Accounts', body: <p>Businesses are responsible for the accuracy of their data and for keeping their credentials safe. Appointments are agreements between the customer and the business; POSLO ONE is not a party to them.</p> },
-        { title: 'Plans and billing', body: <p>Plans are listed on the Pricing page. New businesses get a 30-day free trial, after which the plan is paid in advance for 1 month or 12 months (yearly, discounted). One-time payments do not renew automatically; we send a reminder before expiry. Card payments (no PayPal account needed) and PayPal payments are processed by PayPal and charged in EUR. With a PayPal account, automatic monthly billing can be enabled and renews until cancelled. Plans can also be paid by bank transfer to the account shown on the Plan page. Unpaid plans are paused (no data is deleted) until payment.</p> },
+        { title: 'Plans and billing', body: <p>Plans are listed on the For businesses page. New businesses get a 30-day free trial, after which the plan is paid in advance for 1 month or 12 months (yearly, discounted) by bank transfer, with the business reference number. Payment details are sent by e-mail after sign-up and in reminders before expiry. Payments do not renew automatically.</p> },
         { title: 'Acceptable use', body: <p>Illegal activity, spam, impersonation, unauthorized access attempts and disrupting the service are prohibited and may lead to suspension.</p> },
         { title: 'Liability', body: <p>The service is provided as is. Our total liability is limited to the amount paid by the business in the last three months.</p> },
         { title: 'Contact', body: <p>info@poslo.one · +387 60 30 50 153</p> },

@@ -68,7 +68,7 @@ export default function CoverManager({ name, slug }: { name: string; slug?: stri
       <V cls="gap-3 p-[22px]">
         <V cls="min-w-0">
           <T cls="font-semibold text-white">Naslovna slika stranice</T>
-          <T cls="mt-0.5 text-xs text-slate-400">Vidi se na vrhu vaše javne stranice{slug ? ` /katalog/${slug}` : ''}, iza naziva firme. Najljepše izgleda položena slika (npr. prostor, apartman, salon).</T>
+          <T cls="mt-0.5 text-xs text-slate-400">Vidi se na vrhu stranice vaše firme u aplikaciji, iza naziva firme. Najljepše izgleda položena slika (npr. prostor, apartman, salon).</T>
           {error ? <T cls="mt-1 text-xs text-red-300">{error}</T> : null}
         </V>
         <V cls="flex flex-row gap-2">

@@ -43,7 +43,7 @@ export default function Privatnost() {
           body: (
             <T>
               Koristimo provjerene servise: Supabase (baza podataka), Vercel (hosting i statistika posjeta), Resend (slanje
-              emailova), PayPal (plaćanje; podatke o kartici vidi samo PayPal) i Google Analytics (statistika posjeta).
+              emailova) i Google Analytics (statistika posjeta).
               Podaci svake firme su odvojeni i firma vidi samo svoje termine i klijente.
             </T>
           ),
@@ -79,7 +79,7 @@ export default function Privatnost() {
       englishSections={[
         { title: 'Data we collect', body: <T>Business details (name, contact, services, prices, hours); customer details needed for bookings (name, phone, email, booked service and time, inquiry text); basic analytics data.</T> },
         { title: 'Purpose', body: <T>To run bookings, send confirmations, reminders and notifications, optional review and rebooking emails enabled by the business, billing and support. We do not sell personal data.</T> },
-        { title: 'Processors', body: <T>Supabase (database), Vercel (hosting, analytics), Resend (email), PayPal (payments, card data handled only by PayPal), Google Analytics.</T> },
+        { title: 'Processors', body: <T>Supabase (database), Vercel (hosting, analytics), Resend (email), Google Analytics.</T> },
         { title: 'Your rights', body: <T>You may request access, correction or deletion of your data at info@poslo.one.</T> },
       ]}
     />

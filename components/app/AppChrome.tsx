@@ -34,7 +34,7 @@ const supabase = createClient(
 );
 
 // U instaliranoj aplikaciji prijava je obavezna; ove stranice su dostupne i bez nje.
-const OPEN_IN_APP = ['/app', '/nalog', '/registracija', '/zaboravljena-lozinka', '/nova-lozinka', '/uslovi', '/privatnost', '/povrat-novca', '/kolacici'];
+const OPEN_IN_APP = ['/app', '/nalog', '/registracija', '/zaboravljena-lozinka', '/nova-lozinka', '/uslovi', '/privatnost', '/kolacici'];
 
 export default function AppChrome() {
   const pathname = usePathname() || '/';
