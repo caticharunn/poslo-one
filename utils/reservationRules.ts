@@ -121,12 +121,39 @@ export function selectReminders(rows: LifecycleRow[], nowMs: number): LifecycleR
   return rows.filter((row) => {
     if (kindOf(row.status) !== 'confirmed') return false;
     if (row.reminder_sent_at) return false;
-    if (typeof row.customer_email !== 'string' || !row.customer_email.includes('@')) return false;
+    const hasEmail = typeof row.customer_email === 'string' && row.customer_email.includes('@');
+    const hasUser = typeof (row as { user_id?: unknown }).user_id === 'string';
+    if (!hasEmail && !hasUser) return false;
     const start = reservationStartMs(row.reservation_date);
     if (start === null) return false;
     const until = start - nowMs;
     return until > 0 && until <= REMINDER_BEFORE_MIN * 60000;
   });
+}
+
+// Kratki push podsjetnik 2 sata prije termina (samo klijentima s aplikacijom).
+export const SOON_BEFORE_MIN = 120;
+export function selectSoonReminders(rows: LifecycleRow[], nowMs: number): LifecycleRow[] {
+  return rows.filter((row) => {
+    if (kindOf(row.status) !== 'confirmed') return false;
+    if (typeof (row as { user_id?: unknown }).user_id !== 'string') return false;
+    const start = reservationStartMs(row.reservation_date);
+    if (start === null) return false;
+    const until = start - nowMs;
+    if (!(until > 0 && until <= SOON_BEFORE_MIN * 60000)) return false;
+    // Ako je dnevni podsjetnik upravo stigao (termin zakazan za par sati), ne šalji drugi.
+    const sentMs = typeof row.reminder_sent_at === 'string' ? new Date(row.reminder_sent_at).getTime() : NaN;
+    return !(Number.isFinite(sentMs) && start - sentMs <= 3 * 3600000);
+  });
+}
+
+// Riječ za dan termina u odnosu na danas (po vremenu firme).
+export function dayWord(value: unknown, nowMs: number, timeZone: string = BUSINESS_TZ): string {
+  const date = typeof value === 'string' ? value.slice(0, 10) : '';
+  const fmt = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+  if (date === fmt(nowMs)) return 'danas';
+  if (date === fmt(nowMs + 86400000)) return 'sutra';
+  return '';
 }
 
 // Zakazani termini koji su počeli: sami prelaze u Završeno (vlasnik ne mora klikati).
@@ -147,8 +174,9 @@ export function selectAutoComplete(rows: LifecycleRow[], nowMs: number): Lifecyc
 type Row = LifecycleRow & { business_id?: string | null; service_name?: string | null; customer_name?: string | null };
 
 export type ReminderSender = (row: Row) => Promise<boolean>;
+export type SoonSender = (row: Row) => Promise<boolean>;
 
-export type LifecycleSummary = { scanned: number; expired: number; reminded: number; reminderFailed: number; completed: number };
+export type LifecycleSummary = { scanned: number; expired: number; reminded: number; reminderFailed: number; completed: number; soon: number };
 
 const TERMINAL = ['otkazano', 'cancelled', 'canceled', 'zavrseno', 'completed', 'finished', 'isteklo', 'expired'];
 const norm = (v: unknown) => String(v ?? '').toLowerCase().replace(/đ/g, 'dj').normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
@@ -156,8 +184,8 @@ const norm = (v: unknown) => String(v ?? '').toLowerCase().replace(/đ/g, 'dj').
 // Jedan prolaz: (1) zahtjevi koji su istekli dobijaju status 'Isteklo' (termin se oslobađa),
 // (2) potvrđenim terminima u narednih 24 h šalje se podsjetnik tačno jednom.
 // Sve izmjene su atomarne (uvjet na stari status / reminder_sent_at), pa istovremeni prolazi ne dupliraju posao.
-export async function runReservationLifecycle(admin: SupabaseClient, nowMs: number, sendReminder: ReminderSender): Promise<LifecycleSummary> {
-  const summary: LifecycleSummary = { scanned: 0, expired: 0, reminded: 0, reminderFailed: 0, completed: 0 };
+export async function runReservationLifecycle(admin: SupabaseClient, nowMs: number, sendReminder: ReminderSender, sendSoon?: SoonSender): Promise<LifecycleSummary> {
+  const summary: LifecycleSummary = { scanned: 0, expired: 0, reminded: 0, reminderFailed: 0, completed: 0, soon: 0 };
   const rows: Row[] = [];
   const pageSize = 1000;
   for (let offset = 0; ; offset += pageSize) {
@@ -213,6 +241,22 @@ export async function runReservationLifecycle(admin: SupabaseClient, nowMs: numb
       summary.reminderFailed += 1;
       // Vrati oznaku da sljedeći prolaz pokuša ponovo.
       await admin.from('reservations').update({ reminder_sent_at: null }).eq('id', row.id);
+    }
+  }
+
+  // Push 2 h prije. Ako kolona soon_reminder_sent_at još ne postoji, ovaj korak se preskače.
+  if (sendSoon) {
+    for (const row of selectSoonReminders(active, nowMs)) {
+      const { data: claimed, error } = await admin.from('reservations')
+        .update({ soon_reminder_sent_at: new Date(nowMs).toISOString() })
+        .eq('id', row.id).is('soon_reminder_sent_at', null).select('id').maybeSingle();
+      if (error) break;
+      if (!claimed) continue;
+      try {
+        if (await sendSoon(row)) summary.soon += 1;
+      } catch (e) {
+        console.error('Push 2 h prije nije poslan:', e);
+      }
     }
   }
   return summary;
