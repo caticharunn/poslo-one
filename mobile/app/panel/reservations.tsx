@@ -1,4 +1,5 @@
 import OwnerQuickEntry from '../../src/panel/OwnerQuickEntry';
+import DayAgenda from '../../src/panel/DayAgenda';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, FlatList, Linking, RefreshControl, ScrollView, useWindowDimensions } from 'react-native';
 import { usePref } from '../../src/panel/prefs';
@@ -15,7 +16,7 @@ import { useAccent } from '../../src/panel/theme';
 // Rezervacije i kalendar: prepisano iz app/dashboard/reservations/page.tsx i Board.tsx (prikaz za mobitel).
 
 const VIEW_KEY = 'poslo-reservations-view';
-type Reservation = { id: string; customer_name: string | null; customer_phone: string | null; service_name: string | null; reservation_date: string | null; price: string | number | null; status: string | null };
+type Reservation = { id: string; customer_name: string | null; customer_phone: string | null; service_name: string | null; reservation_date: string | null; price: string | number | null; status: string | null; duration_minutes?: number | null };
 
 const normalizedStatus = (status: string | null) => (status || 'Aktivno').toLowerCase().replace(/đ/g, 'dj').normalize('NFD').replace(/[̀-ͯ]/g, '');
 const isCancelledKey = (k: string) => ['otkazano', 'cancelled', 'canceled', 'isteklo', 'expired'].includes(k);
@@ -56,13 +57,15 @@ export default function Reservations() {
   const [rescheduleId, setRescheduleId] = useState('');
   const [rescheduleValue, setRescheduleValue] = useState('');
   const [savedView, saveView] = usePref(VIEW_KEY);
-  const view: 'board' | 'list' = savedView === 'list' ? 'list' : 'board';
+  const stayMode = isStayCategory(categoryOf(business.category));
+  // Smještaj zadržava tablu; ostali imaju dnevni kalendar (nacrt B).
+  const view: 'board' | 'list' | 'calendar' = savedView === 'list' ? 'list' : stayMode ? 'board' : 'calendar';
   const [mobileCol, setMobileCol] = useState<BoardColumn>('pending');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const scroller = useRef<any>(null);
   const stay = isStayCategory(categoryOf(business.category));
 
-  const pickView = (v: 'board' | 'list') => saveView(v);
+  const pickView = (v: 'board' | 'list' | 'calendar') => saveView(v);
 
   const fetchReservations = useCallback(async (silent = false) => {
     try {
@@ -247,14 +250,14 @@ export default function Reservations() {
       ListHeaderComponent={
         <V cls="gap-6 pb-3">
       <V>
-        <T display cls="text-3xl font-bold tracking-tight text-white">{stay ? 'Boravci' : 'Rezervacije i kalendar'}</T>
-        <T cls="mt-1 text-sm text-slate-400">{stay ? 'Sve rezervacije smještaja i njihov status. Zauzete noći vidite u "Kalendar zauzetosti".' : 'Automatski pregled svih prijava klijenata, termina i statusa.'}</T>
+        <T display cls="text-3xl font-bold tracking-tight text-white">{stay ? 'Boravci' : 'Termini'}</T>
+        <T cls="mt-1 text-sm text-slate-400">{stay ? 'Sve rezervacije smještaja i njihov status. Zauzete noći vidite u "Kalendar zauzetosti".' : 'Izaberi dan i klikni termin za pozivanje, pomjeranje, završavanje ili otkazivanje. Prošli termini sami prelaze u Završeno.'}</T>
       </V>
       <OwnerQuickEntry onDone={() => { void fetchReservations(true); }} />
 
       <V cls="flex flex-row items-center justify-between gap-3">
         <V cls="flex flex-row rounded-full border border-white/10 bg-gray-900 p-1">
-          {([['board', 'Tabla'], ['list', 'Lista']] as const).map(([id, label]) => (
+          {(stay ? ([['board', 'Tabla'], ['list', 'Lista']] as const) : ([['calendar', 'Kalendar'], ['list', 'Lista']] as const)).map(([id, label]) => (
             <P key={id} onPress={() => pickView(id)} cls={`min-h-9 justify-center rounded-full px-4 ${view === id ? 'bg-blue-500' : ''}`}>
               <T cls={`text-xs font-semibold ${view === id ? 'text-white' : 'text-slate-400'}`}>{label}</T>
             </P>
@@ -263,7 +266,14 @@ export default function Reservations() {
         <T cls="text-xs text-slate-500">{reservations.length} ukupno</T>
       </V>
 
-      {view === 'board' ? (
+      {view === 'calendar' ? (
+        <V cls="gap-3">
+          {error}
+          {loading ? <T cls="py-10 text-center text-sm text-slate-500">Učitavanje termina...</T> : (
+            <DayAgenda reservations={reservations} busyId={busyId} highlightId={highlightId} onAction={(id, action, date) => doUpdate(id, action, date)} />
+          )}
+        </V>
+      ) : view === 'board' ? (
         <V cls="gap-3">
           {error}
           {loading ? <T cls="py-10 text-center text-sm text-slate-500">Učitavanje prijava iz baze...</T> : (

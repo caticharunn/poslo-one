@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { Resend } from 'resend';
 import { buildReservationPayload, statusKind } from '../../../utils/reservationFlow';
-import { customerCancelDecision } from '../../../utils/reservationRules';
+import { cancelNoticeMinutes, customerCancelDecision } from '../../../utils/reservationRules';
 import { notifyBusinessPush } from '../../../utils/pushSender';
 import { retryFetch } from '../../../utils/supabaseRetryFetch';
 
@@ -57,8 +57,14 @@ export async function POST(request: NextRequest) {
                 if (kind === 'completed') {
                     return NextResponse.json({ success: false, error: 'Završen termin se ne može otkazati.' }, { status: 409 });
                 }
-                // Pravilo: najkasnije 2 sata prije početka (vrijeme se tumači u zoni Europe/Sarajevo).
-                const decision = customerCancelDecision(data.reservation_date, Date.now());
+                // Pravilo: najkasnije X sati prije početka (vrijeme se tumači u zoni Europe/Sarajevo).
+                // Rok bira firma (Moj panel → Postavke); ako kolona još ne postoji ili je prazna, vrijede 2 sata.
+                let noticeHours: unknown = null;
+                if (data.business_id) {
+                    const { data: rule } = await supabase.from('businesses').select('cancel_notice_hours').eq('id', data.business_id).maybeSingle();
+                    noticeHours = (rule as { cancel_notice_hours?: unknown } | null)?.cancel_notice_hours ?? null;
+                }
+                const decision = customerCancelDecision(data.reservation_date, Date.now(), cancelNoticeMinutes(noticeHours));
                 if (!decision.ok) {
                     return NextResponse.json({ success: false, error: decision.message, code: decision.code }, { status: 409 });
                 }

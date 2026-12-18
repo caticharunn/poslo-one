@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
             '<h2 style="color:#2563eb">Podsjetnik na termin</h2>' +
             '<p>Pozdrav' + (row.customer_name ? ' ' + String(row.customer_name) : '') + ', podsjećamo te da imaš termin kod <b>' + (name || 'firme') + '</b>.</p>' +
             '<p><b>Usluga:</b> ' + String(row.service_name || '') + '<br><b>Termin:</b> ' + when + '</p>' +
-            '<p>Termin možeš otkazati putem platforme najkasnije 2 sata prije početka.</p></div>',
+            '<p>Ako ne možeš doći, otkaži termin na vrijeme u aplikaciji POSLO ONE (Termini).</p></div>',
         });
         return !result.error;
       });

@@ -51,8 +51,20 @@ export function reservationStartMs(value: unknown, timeZone: string = BUSINESS_T
 
 export type CancelDecision = { ok: true } | { ok: false; code: 'invalid-date' | 'already-started' | 'too-late'; message: string };
 
-// Klijent smije otkazati samo ako do početka ima najmanje CANCEL_MIN_NOTICE_MIN minuta.
-export function customerCancelDecision(reservationDate: unknown, nowMs: number): CancelDecision {
+// Rok za otkazivanje firma bira sama (businesses.cancel_notice_hours); bez toga 2 sata.
+export function cancelNoticeMinutes(hours: unknown): number {
+  const h = Number(hours);
+  return Number.isFinite(h) && h >= 0 && h <= 168 ? Math.round(h * 60) : CANCEL_MIN_NOTICE_MIN;
+}
+const hoursText = (min: number) => {
+  const h = min / 60;
+  if (h === 1) return '1 sat';
+  if (h >= 2 && h <= 4) return `${h} sata`;
+  return `${h} sati`;
+};
+
+// Klijent smije otkazati samo ako do početka ima najmanje noticeMin minuta (0 = do samog početka).
+export function customerCancelDecision(reservationDate: unknown, nowMs: number, noticeMin: number = CANCEL_MIN_NOTICE_MIN): CancelDecision {
   const start = reservationStartMs(reservationDate);
   if (start === null) {
     return { ok: false, code: 'invalid-date', message: 'Termin nema ispravan datum, pa ga nije moguće otkazati. Kontaktirajte firmu.' };
@@ -60,11 +72,11 @@ export function customerCancelDecision(reservationDate: unknown, nowMs: number):
   if (start <= nowMs) {
     return { ok: false, code: 'already-started', message: 'Termin je već počeo ili je prošao i ne može se otkazati.' };
   }
-  if (start - nowMs < CANCEL_MIN_NOTICE_MIN * 60000) {
+  if (start - nowMs < noticeMin * 60000) {
     return {
       ok: false,
       code: 'too-late',
-      message: 'Termin se može otkazati najkasnije 2 sata prije početka. Za hitne promjene kontaktirajte firmu direktno.',
+      message: `Termin se može otkazati najkasnije ${hoursText(noticeMin)} prije početka. Za hitne promjene kontaktirajte firmu direktno.`,
     };
   }
   return { ok: true };
@@ -77,6 +89,7 @@ export type LifecycleRow = {
   created_at?: unknown;
   reminder_sent_at?: unknown;
   customer_email?: unknown;
+  duration_minutes?: unknown;
 };
 
 const kindOf = (status: unknown): 'pending' | 'confirmed' | 'other' => {
@@ -116,12 +129,26 @@ export function selectReminders(rows: LifecycleRow[], nowMs: number): LifecycleR
   });
 }
 
+// Zakazani termini koji su počeli: sami prelaze u Završeno (vlasnik ne mora klikati).
+// Smještaj (boravak 12 h i duže) prelazi tek kad boravak završi.
+export const STAY_MIN = 12 * 60;
+export function selectAutoComplete(rows: LifecycleRow[], nowMs: number): LifecycleRow[] {
+  return rows.filter((row) => {
+    if (kindOf(row.status) !== 'confirmed') return false;
+    const start = reservationStartMs(row.reservation_date);
+    if (start === null) return false;
+    const minutes = Number(row.duration_minutes);
+    const at = Number.isFinite(minutes) && minutes >= STAY_MIN ? start + minutes * 60000 : start;
+    return at <= nowMs;
+  });
+}
+
 // ---------- Životni ciklus (istek i podsjetnici) ----------
 type Row = LifecycleRow & { business_id?: string | null; service_name?: string | null; customer_name?: string | null };
 
 export type ReminderSender = (row: Row) => Promise<boolean>;
 
-export type LifecycleSummary = { scanned: number; expired: number; reminded: number; reminderFailed: number };
+export type LifecycleSummary = { scanned: number; expired: number; reminded: number; reminderFailed: number; completed: number };
 
 const TERMINAL = ['otkazano', 'cancelled', 'canceled', 'zavrseno', 'completed', 'finished', 'isteklo', 'expired'];
 const norm = (v: unknown) => String(v ?? '').toLowerCase().replace(/đ/g, 'dj').normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
@@ -130,13 +157,13 @@ const norm = (v: unknown) => String(v ?? '').toLowerCase().replace(/đ/g, 'dj').
 // (2) potvrđenim terminima u narednih 24 h šalje se podsjetnik tačno jednom.
 // Sve izmjene su atomarne (uvjet na stari status / reminder_sent_at), pa istovremeni prolazi ne dupliraju posao.
 export async function runReservationLifecycle(admin: SupabaseClient, nowMs: number, sendReminder: ReminderSender): Promise<LifecycleSummary> {
-  const summary: LifecycleSummary = { scanned: 0, expired: 0, reminded: 0, reminderFailed: 0 };
+  const summary: LifecycleSummary = { scanned: 0, expired: 0, reminded: 0, reminderFailed: 0, completed: 0 };
   const rows: Row[] = [];
   const pageSize = 1000;
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await admin
       .from('reservations')
-      .select('id, business_id, user_id, status, reservation_date, created_at, reminder_sent_at, customer_email, customer_name, service_name')
+      .select('id, business_id, user_id, status, reservation_date, created_at, reminder_sent_at, customer_email, customer_name, service_name, duration_minutes')
       .order('created_at', { ascending: true })
       .range(offset, offset + pageSize - 1);
     if (error) throw error;
@@ -152,6 +179,14 @@ export async function runReservationLifecycle(admin: SupabaseClient, nowMs: numb
     const { data, error } = await q.select('id').maybeSingle();
     if (error) throw error;
     if (data) summary.expired += 1;
+  }
+
+  // Počeli termini -> Završeno (uslov na stari status, pa ručna izmjena u istom trenutku ne bude pregažena).
+  // Molba za recenziju ide posebno, tek kad termin završi (processReviewPrompts).
+  for (const row of selectAutoComplete(active, nowMs)) {
+    const { data, error } = await admin.from('reservations').update({ status: 'Završeno' }).eq('id', row.id).eq('status', row.status as string).select('id').maybeSingle();
+    if (error) throw error;
+    if (data) summary.completed += 1;
   }
 
   for (const row of selectReminders(active, nowMs)) {
