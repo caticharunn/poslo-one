@@ -32,9 +32,9 @@ export default function LegalBody({ bosnian, english, englishTitle }: { bosnian:
       )}
       <nav className="mt-16 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/10 pt-6 text-sm text-slate-400">
         <Link href="/uslovi" className="hover:text-white">{en ? 'Terms of use' : 'Uslovi korištenja'}</Link>
+        <Link href="/za-firme" className="hover:text-white">{en ? 'Plans' : 'Paketi'}</Link>
         <Link href="/privatnost" className="hover:text-white">{en ? 'Privacy policy' : 'Politika privatnosti'}</Link>
         <Link href="/povrat-novca" className="hover:text-white">{en ? 'Refunds and cancellation' : 'Povrat novca i otkazivanje'}</Link>
-        <Link href="/cjenovnik" className="no-app hover:text-white">{en ? 'Pricing' : 'Cjenovnik'}</Link>
       </nav>
     </>
   );

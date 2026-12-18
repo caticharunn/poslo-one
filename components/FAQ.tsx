@@ -6,7 +6,7 @@ import { useT } from "./site/LangProvider";
 const FAQS_EN = [
   {
     q: "What is POSLO ONE?",
-    a: "POSLO ONE is online appointment booking for small businesses. Your clients choose a service and a free slot on your page themselves, and you get notified and see everything in your panel.",
+    a: "POSLO ONE is online appointment booking for small businesses. Your clients choose a service and a free slot themselves in the POSLO ONE app, and you get notified and see everything in your panel.",
   },
   {
     q: "How can I add my business to the POSLO ONE catalog?",
@@ -14,7 +14,7 @@ const FAQS_EN = [
   },
   {
     q: "How much does it cost?",
-    a: "Starter is 15 KM and Pro is 50 KM per month, or 149 KM / 495 KM per year (10% off). The first 30 days are free on both plans. You pay in advance by card (no PayPal account needed), PayPal or bank transfer, with no automatic charges.",
+    a: "Starter is 15 KM and Pro is 50 KM per month, or 149 KM / 495 KM per year (10% off). The first 30 days are free on both plans. You pay in advance by bank transfer, with no automatic charges. Payment instructions are sent to your e-mail.",
   },
   {
     q: "What do I get with the Pro plan?",
@@ -37,7 +37,7 @@ const FAQS_EN = [
 const FAQS_BS = [
   {
     q: "Šta je POSLO ONE?",
-    a: "POSLO ONE je online zakazivanje termina za male firme. Tvoji klijenti preko tvoje stranice sami biraju uslugu i slobodan termin, a ti dobiješ obavijest i sve vidiš u svom panelu.",
+    a: "POSLO ONE je online zakazivanje termina za male firme. Tvoji klijenti u aplikaciji POSLO ONE sami biraju uslugu i slobodan termin, a ti dobiješ obavijest i sve vidiš u svom panelu.",
   },
   {
     q: "Kako mogu dodati svoj biznis u POSLO ONE katalog?",
@@ -45,7 +45,7 @@ const FAQS_BS = [
   },
   {
     q: "Koliko košta?",
-    a: "Starter je 15 KM, a Pro 50 KM mjesečno, ili 149 KM / 495 KM godišnje (10% popusta). Prvih 30 dana je besplatno za oba paketa. Plaćaš unaprijed karticom (PayPal nalog nije potreban), PayPalom ili uplatnicom, bez automatske naplate.",
+    a: "Starter je 15 KM, a Pro 50 KM mjesečno, ili 149 KM / 495 KM godišnje (10% popusta). Prvih 30 dana je besplatno za oba paketa. Plaćaš unaprijed uplatom na račun, bez automatske naplate. Uputstvo za uplatu dobiješ na e-mail.",
   },
   {
     q: "Šta dobijam sa Pro paketom?",

@@ -45,8 +45,8 @@ export const DEFAULT_SEQUENCES: DefaultSequence[] = [
         heading: 'Dobrodošli u POSLO ONE',
         body:
           'Pozdrav {{ime}},\n\nhvala što ste registrovali **{{firma}}**. Vaš panel je aktivan i prvih 30 dana je besplatno.\n\nDa vam klijenti počnu zakazivati sami, uradite ova tri koraka:\n- Dodajte usluge i cijene\n- Postavite radno vrijeme\n- Podijelite svoj link na Instagramu i WhatsAppu\n\nAko negdje zapne, samo odgovorite na ovaj e-mail ili nazovite 060 30 50 153 i pomoći ćemo vam.',
-        cta_label: 'Otvori moj panel',
-        cta_url: 'https://poslo.one/dashboard',
+        cta_label: 'Otvori aplikaciju POSLO ONE',
+        cta_url: 'https://poslo.one/preuzmi',
       },
       {
         delay_days: 2,
@@ -55,9 +55,9 @@ export const DEFAULT_SEQUENCES: DefaultSequence[] = [
         preheader: 'Jedan link u opisu profila radi umjesto vas.',
         heading: 'Vaš link radi 24 sata dnevno',
         body:
-          'Pozdrav {{ime}},\n\nnajviše rezervacija dolazi kad je link vidljiv tamo gdje vas klijenti već traže:\n- U opisu Instagram profila\n- Kao automatski odgovor na WhatsApp poruke\n- U Google profilu firme\n\nKlijent otvori link, vidi slobodne termine i zakaže bez poziva. Vi dobijete obavijest.',
-        cta_label: 'Kopiraj moj link',
-        cta_url: 'https://poslo.one/dashboard',
+          'Pozdrav {{ime}},\n\nnajviše rezervacija dolazi kad je link vidljiv tamo gdje vas klijenti već traže:\n- U opisu Instagram profila\n- Kao automatski odgovor na WhatsApp poruke\n- U Google profilu firme\n\nKlijent otvori link, preuzme besplatnu aplikaciju POSLO ONE i zakaže bez poziva. Vi dobijete obavijest. Link nađete u aplikaciji: Moj panel.',
+        cta_label: 'Otvori aplikaciju POSLO ONE',
+        cta_url: 'https://poslo.one/preuzmi',
       },
       {
         delay_days: 5,
@@ -66,9 +66,9 @@ export const DEFAULT_SEQUENCES: DefaultSequence[] = [
         preheader: 'Vaš QR poster je već spreman za print.',
         heading: 'QR poster za vašu radnju',
         body:
-          'Pozdrav {{ime}},\n\nu panelu vas čeka gotov QR poster s nazivom {{firma}}. Odštampajte ga i stavite na vrata, pult ili ogledalo.\n\nKlijent skenira kamerom mobitela i odmah vidi slobodne termine, čak i kad ste zauzeti i ne možete se javiti na telefon.',
-        cta_label: 'Preuzmi QR poster',
-        cta_url: 'https://poslo.one/dashboard/qr-poster',
+          'Pozdrav {{ime}},\n\nu aplikaciji (Moj panel → QR poster) vas čeka gotov QR poster s nazivom {{firma}}. Odštampajte ga i stavite na vrata, pult ili ogledalo.\n\nKlijent skenira kamerom mobitela, otvori vašu firmu u aplikaciji i zakaže, čak i kad ste zauzeti i ne možete se javiti na telefon.',
+        cta_label: 'Otvori aplikaciju POSLO ONE',
+        cta_url: 'https://poslo.one/preuzmi',
       },
       {
         delay_days: 10,
@@ -77,9 +77,9 @@ export const DEFAULT_SEQUENCES: DefaultSequence[] = [
         preheader: 'POSLO ONE može sam zamoliti klijenta za recenziju.',
         heading: 'Neka klijenti rade marketing za vas',
         body:
-          'Pozdrav {{ime}},\n\ndvije stvari koje vlasnici najviše vole:\n- **Google recenzije:** kad označite termin kao završen, klijent dobije e-mail s linkom za vašu recenziju.\n- **Povratak klijenata:** nakon par sedmica klijent dobije podsjetnik da zakaže ponovo.\n\nOboje uključite jednom u Podacima o firmi i radi samo.',
-        cta_label: 'Uključi u panelu',
-        cta_url: 'https://poslo.one/dashboard/settings',
+          'Pozdrav {{ime}},\n\ndvije stvari koje vlasnici najviše vole:\n- **Google recenzije:** kad označite termin kao završen, klijent dobije e-mail s linkom za vašu recenziju.\n- **Povratak klijenata:** nakon par sedmica klijent dobije podsjetnik da zakaže ponovo.\n\nOboje uključite jednom u aplikaciji (Moj panel → Postavke) i radi samo.',
+        cta_label: 'Otvori aplikaciju POSLO ONE',
+        cta_url: 'https://poslo.one/preuzmi',
       },
       {
         delay_days: 25,
@@ -88,7 +88,7 @@ export const DEFAULT_SEQUENCES: DefaultSequence[] = [
         preheader: 'Izaberite paket da sve nastavi raditi bez prekida.',
         heading: 'Besplatni period se bliži kraju',
         body:
-          'Pozdrav {{ime}},\n\nza 5 dana ističe vaših 30 dana besplatnog korištenja.\n\nDa vam link, rezervacije i podsjetnici nastave raditi, izaberite paket:\n- **Starter 15 KM mjesečno:** online zakazivanje, obavijesti i panel za termine\n- **Pro 50 KM mjesečno:** sve iz Startera, plus sami uređujete usluge, cijene, radno vrijeme i godišnji odmor\n\nPlaćate karticom, Apple Payom ili Google Payom, a otkazati možete u bilo kojem trenutku. Ako vam plaćanje karticom ne odgovara, javite nam se na 060 30 50 153 ili info@poslo.one i naći ćemo rješenje.',
+          'Pozdrav {{ime}},\n\nza 5 dana ističe vaših 30 dana besplatnog korištenja.\n\nDa vam link, rezervacije i podsjetnici nastave raditi, izaberite paket:\n- **Starter 15 KM mjesečno:** online zakazivanje, obavijesti i panel za termine\n- **Pro 50 KM mjesečno:** sve iz Startera, plus sami uređujete usluge, cijene, radno vrijeme i godišnji odmor\n\nPlaćate uplatom na račun, uputstvo dobijete na e-mail.',
         cta_label: 'Izaberi paket',
         cta_url: 'https://poslo.one/dashboard/paket',
         note: 'Uključite tek kad plaćanje karticom pređe na pravi (Live) način.',
@@ -120,9 +120,9 @@ export const DEFAULT_SEQUENCES: DefaultSequence[] = [
         preheader: 'Kratak demo: kako klijent sam zakaže termin.',
         heading: 'Hvala na upitu',
         body:
-          'Pozdrav {{ime}},\n\nhvala što ste se javili. Dok vam se ne javimo lično, pogledajte kako izgleda kad klijent zakazuje sam:\n- Otvori vaš link i vidi slobodne termine\n- Izabere uslugu i vrijeme\n- Vi dobijete obavijest, a klijent podsjetnik dan prije\n\nBez poziva, bez poruka i bez sveske.',
-        cta_label: 'Pogledaj demo',
-        cta_url: 'https://poslo.one/demo',
+          'Pozdrav {{ime}},\n\nhvala što ste se javili. Dok vam se ne javimo lično, pogledajte kako izgleda kad klijent zakazuje sam:\n- Otvori vašu firmu u aplikaciji POSLO ONE i vidi slobodne termine\n- Izabere uslugu i vrijeme\n- Vi dobijete obavijest, a klijent podsjetnik dan prije\n\nBez poziva, bez poruka i bez sveske.',
+        cta_label: 'Preuzmi aplikaciju',
+        cta_url: 'https://poslo.one/preuzmi',
       },
       {
         delay_days: 3,
@@ -131,7 +131,7 @@ export const DEFAULT_SEQUENCES: DefaultSequence[] = [
         preheader: 'Registracija traje minut i panel se odmah otvori.',
         heading: 'Panel za jedan minut',
         body:
-          'Pozdrav {{ime}},\n\nnajbrže ćete vidjeti da li vam POSLO ONE odgovara ako ga probate:\n- Registracija traje jedan minut\n- Panel se otvori odmah\n- Prvih 30 dana je besplatno\n\nAko vam plaćanje karticom ne odgovara, javite nam se na 060 30 50 153 ili info@poslo.one i naći ćemo rješenje.',
+          'Pozdrav {{ime}},\n\nnajbrže ćete vidjeti da li vam POSLO ONE odgovara ako ga probate:\n- Registracija traje jedan minut\n- Sve vodite iz aplikacije POSLO ONE\n- Prvih 30 dana je besplatno\n\nPaket plaćate uplatom na račun, uputstvo dobijete na e-mail. Pitanja? Javite se na 060 30 50 153 ili info@poslo.one.',
         cta_label: 'Registruj firmu',
         cta_url: 'https://poslo.one/registracija',
       },
@@ -142,7 +142,7 @@ export const DEFAULT_SEQUENCES: DefaultSequence[] = [
         preheader: 'Odgovorite na ovaj e-mail, javljamo se isti dan.',
         heading: 'Tu smo ako treba pomoć',
         body:
-          'Pozdrav {{ime}},\n\nsamo da provjerim da li vam je nešto ostalo nejasno. Najčešća pitanja su:\n- Koliko košta? Starter je 15 KM, a Pro 50 KM mjesečno, uz 30 dana besplatno.\n- Moraju li klijenti instalirati aplikaciju? Ne, zakazuju preko obične stranice.\n- Ko postavlja sve? Vi sami, za par minuta: upišete usluge, cijene i radno vrijeme.\n\nOdgovorite na ovaj e-mail ili nazovite 060 30 50 153.',
+          'Pozdrav {{ime}},\n\nsamo da provjerim da li vam je nešto ostalo nejasno. Najčešća pitanja su:\n- Koliko košta? Starter je 15 KM, a Pro 50 KM mjesečno, uz 30 dana besplatno.\n- Kako klijenti zakazuju? Preko besplatne aplikacije POSLO ONE (Google Play i App Store).\n- Ko postavlja sve? Vi sami, za par minuta: upišete usluge, cijene i radno vrijeme.\n\nOdgovorite na ovaj e-mail ili nazovite 060 30 50 153.',
         cta_label: 'Registruj firmu',
         cta_url: 'https://poslo.one/registracija',
       },

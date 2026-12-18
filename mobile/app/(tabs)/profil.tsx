@@ -153,7 +153,7 @@ export default function Profil() {
   };
   const saveEmail = async () => {
     setBusy('email');
-    const { error } = await supabase.auth.updateUser({ email: email.trim() }, { emailRedirectTo: `${SITE}/profil` });
+    const { error } = await supabase.auth.updateUser({ email: email.trim() }, { emailRedirectTo: `${SITE}/nalog` });
     setBusy('');
     if (error) return setNote({ tone: 'err', text: authErrorText(error, lang, t.failed), at: 'email' });
     setEmail('');
