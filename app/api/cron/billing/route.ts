@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { retryFetch } from '../../../../utils/supabaseRetryFetch';
 import { paypalConfigured } from '../../../../utils/paypal';
 import { settlePendingPayments } from '../../../../utils/paypalOnce';
-import { processBillingReminders, sendPaymentReceipt } from '../../../../utils/billingReminders';
+import { loadBank, processBillingReminders, sendPaymentReceipt } from '../../../../utils/billingReminders';
 import { billingEnforced } from '../../../../utils/billingMode';
 
 export const dynamic = 'force-dynamic';
@@ -32,8 +32,11 @@ export async function GET(request: NextRequest) {
       out.payments = { error: true };
     }
     try {
-      // Podsjetnici tek kad radi plaćanje pravim novcem; prije toga nema smisla tražiti uplatu.
-      out.reminders = billingEnforced() ? await processBillingReminders(admin) : { skipped: 'naplata nije uključena' };
+      // Podsjetnici kad radi plaćanje pravim novcem ILI kad su u master panelu upisani podaci za uplatu na račun.
+      // (Zaključavanje panela ostaje vezano samo za billingEnforced.)
+      const bank = await loadBank(admin);
+      const bankReady = Boolean(bank.recipient && (bank.account || bank.iban));
+      out.reminders = billingEnforced() || bankReady ? await processBillingReminders(admin) : { skipped: 'naplata nije uključena' };
     } catch (e) {
       console.error('Podsjetnici za paket nisu poslani:', e);
       out.reminders = { error: true };
