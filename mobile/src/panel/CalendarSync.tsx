@@ -5,7 +5,7 @@ import { Input, P, T, V } from '../ui';
 import { dashFetch } from './business';
 import { useAccent } from './theme';
 
-// Booking.com / Airbnb: po jedinici naš link (za njih) i njihov link (za nas). Prepisano iz app/dashboard/_components/CalendarSync.tsx.
+// Booking.com: po jedinici naš link (za njih) i njihov link (za nas). Prepisano iz app/dashboard/_components/CalendarSync.tsx.
 type Feed = { id: string; label: string; last_synced_at: string | null; last_error: string | null };
 type Unit = { id: string; name: string; export_url: string | null; feeds: Feed[] };
 
@@ -46,7 +46,7 @@ export default function CalendarSync({ onChanged }: { onChanged?: () => void }) 
 
   return (
     <V cls="rounded-[14px] border border-white/[0.06] bg-gray-900 p-4">
-      <T cls="text-base font-semibold text-white">Booking.com i Airbnb kalendar</T>
+      <T cls="text-base font-semibold text-white">Booking.com kalendar</T>
       <T cls="mt-1 text-sm text-slate-400">Povežite kalendare da se rezervacije ne preklapaju. Prenose se samo zauzeti dani, bez podataka o gostima.</T>
       {err ? <T cls="mt-3 text-sm text-red-300">{err}</T> : null}
       {msg ? <T cls="mt-3 text-sm text-emerald-400">{msg}</T> : null}
@@ -94,7 +94,7 @@ export default function CalendarSync({ onChanged }: { onChanged?: () => void }) 
               <T cls="text-sm font-semibold text-slate-200">{busy === 'sync' ? 'Usklađujem...' : 'Uskladi sada'}</T>
             </P>
           ) : null}
-          <T cls="text-[11px] leading-relaxed text-slate-500">Booking.com (na računaru, admin.booking.com): Cijene i dostupnost → Sinhronizacija kalendara. Tamo kopirate njihov link (izvoz) i zalijepite naš (uvoz). Airbnb: Kalendar → Dostupnost → Poveži kalendare.</T>
+          <T cls="text-[11px] leading-relaxed text-slate-500">Booking.com (na računaru, admin.booking.com): Cijene i dostupnost → Sinhronizacija kalendara. Tamo kopirate njihov link (izvoz) i zalijepite naš (uvoz).</T>
         </V>
       )}
     </V>
