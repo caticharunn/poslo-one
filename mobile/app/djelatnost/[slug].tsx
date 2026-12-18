@@ -7,7 +7,7 @@ import Icon from '../../src/Icon';
 import { P, T, V, useC } from '../../src/ui';
 import { AppHeader } from '../../src/chrome';
 import { useLang, useT } from '../../src/lang';
-import { getCatalog, logoOf, type CatalogBusiness } from '../../src/api';
+import { getCatalog, logoOf, prefetchBusinesses, type CatalogBusiness } from '../../src/api';
 import { categoryBySlug, categoryOf, categoryText } from '../../src/shared/catalog';
 import { partnerInitials } from '../../src/shared/partnerLogos';
 import { SITE } from '../../src/theme';
@@ -53,7 +53,7 @@ export default function Djelatnost() {
       if (!v) return;
       try { setBusinesses(JSON.parse(v)); setLoaded(true); } catch {}
     }).catch(() => {});
-    getCatalog().then((list) => { setBusinesses(list); AsyncStorage.setItem('poslo_catalog', JSON.stringify(list)).catch(() => {}); })
+    getCatalog().then((list) => { setBusinesses(list); prefetchBusinesses(list.filter((b) => b.category === categoryOf(slug)).map((b) => b.slug)); AsyncStorage.setItem('poslo_catalog', JSON.stringify(list)).catch(() => {}); })
       .catch(() => {})
       .finally(() => setLoaded(true));
   }, []);

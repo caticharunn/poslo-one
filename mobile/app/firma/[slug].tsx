@@ -8,7 +8,7 @@ import { AppHeader } from '../../src/chrome';
 import { useLang, useT } from '../../src/lang';
 import { useAuth } from '../../src/auth';
 import { supabase } from '../../src/supabase';
-import { book, bookStay, cancelAppointment, customerReservations, getBusiness, getTaken, logoOf, type CustomerReservation, type TakenRow } from '../../src/api';
+import { book, bookStay, cancelAppointment, cachedBusiness, customerReservations, getBusiness, getTaken, logoOf, type BusinessData, type CustomerReservation, type TakenRow } from '../../src/api';
 import { BOOKING_TEXT, statusText } from '../../src/shared/bookingText';
 import { categoryBySlug, categoryLabel, categoryOf } from '../../src/shared/catalog';
 import { dayPart, normalizeSchedule, slotAllowed, slotStep, slotsFor, type Schedule } from '../../src/shared/schedule';
@@ -31,7 +31,7 @@ const THUMB_CATEGORIES = new Set(['beauty-saloni', 'zdravlje-i-terapije', 'sport
 
 // Stranica firme i zakazivanje: prepisano iz components/BusinessBookingPage.tsx (isti koraci, tekstovi i pravila).
 
-type Profile = { id: string; name: string; category: string; city: string; address: string; phone: string; work_start: string; work_end: string; work_days: string[]; closed_dates: string[]; schedule: Schedule | null; logo_url: string; cover_url: string };
+type Profile = { id: string; name: string; category: string; city: string; address: string; phone: string; work_start: string; work_end: string; work_days: string[]; closed_dates: string[]; schedule: Schedule | null; logo_url: string; cover_url: string; certified: boolean };
 type Busy = { start: number; end: number };
 
 const LEGACY_PACKAGES = [
@@ -125,8 +125,8 @@ function FirmaPage() {
   }, [user]);
 
   useEffect(() => {
-    getBusiness(slug)
-      .then(({ business: p, services, employees: staff, owner: ownerInfo }) => {
+    let fresh = false;
+    const apply = ({ business: p, services, employees: staff, owner: ownerInfo }: BusinessData) => {
         setBoss(ownerInfo && STAFF_PICK_CATEGORIES.has(String(p.category || '')) ? { name: ownerInfo.name || 'Vlasnik', photo: ownerInfo.photo || null } : null);
         const activeStaff = Array.isArray(staff) ? staff.filter((e) => e && typeof e.id === 'string' && typeof e.name === 'string') : [];
         setEmployees(activeStaff);
@@ -134,7 +134,7 @@ function FirmaPage() {
           id: String(p.id || ''), name: p.name || '', category: p.category || '', city: p.city || '', address: p.address || '', phone: p.phone || '',
           work_start: String(p.work_start || '').slice(0, 5), work_end: String(p.work_end || '').slice(0, 5),
           work_days: Array.isArray(p.work_days) ? p.work_days : [], closed_dates: Array.isArray(p.closed_dates) ? p.closed_dates : [],
-          schedule: normalizeSchedule(p.schedule), logo_url: p.logo_url || '', cover_url: p.cover_url || '',
+          schedule: normalizeSchedule(p.schedule), logo_url: p.logo_url || '', cover_url: p.cover_url || '', certified: p.certified === true,
         });
         // Usluga uposlenika (employee_id) vidi se samo dok je on aktivan, s oznakom "Samo kod: Ime".
         const visible = (services || []).filter((s) => !s.employee_id || activeStaff.some((e) => e.id === s.employee_id));
@@ -154,8 +154,12 @@ function FirmaPage() {
             group: String(s.group_name || '').trim(),
           };
         }));
-      })
-      .catch(() => setBiz(null))
+    };
+    // Prvo zadnji spremljeni profil (odmah), pa svjež sa servera.
+    cachedBusiness(slug).then((c) => { if (c && !fresh) { apply(c); setLoaded(true); } }).catch(() => {});
+    getBusiness(slug)
+      .then((d) => { fresh = true; apply(d); })
+      .catch(() => { if (!fresh) cachedBusiness(slug).then((c) => { if (!c) setBiz(null); }); })
       .finally(() => setLoaded(true));
     loadTaken();
   }, [slug, loadTaken]);
@@ -318,9 +322,11 @@ function FirmaPage() {
                 <Image source={{ uri: biz.cover_url }} onError={() => setBiz({ ...biz, cover_url: '' })} style={{ marginHorizontal: -24, marginTop: -24, marginBottom: 20, height: 200 }} resizeMode="cover" />
               ) : null}
               <V cls="space-y-3">
-                <V cls="self-start rounded-full border border-blue-500/20 bg-blue-500/10 px-3 py-1">
-                  <T cls="text-xs font-bold uppercase tracking-wider text-blue-400">{t.certified}</T>
-                </V>
+                {biz.certified ? (
+                  <V cls="self-start rounded-full border border-blue-500/20 bg-blue-500/10 px-3 py-1">
+                    <T cls="text-xs font-bold uppercase tracking-wider text-blue-400">{t.certified}</T>
+                  </V>
+                ) : null}
                 <V cls="flex items-center gap-4">
                   {logo ? <Image source={{ uri: logo }} resizeMode="contain" style={{ width: 64, height: 64, borderRadius: 16 }} /> : null}
                   <V cls="min-w-0 flex-1">
