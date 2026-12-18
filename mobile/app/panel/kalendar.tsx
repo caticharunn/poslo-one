@@ -4,6 +4,7 @@ import Icon from '../../src/Icon';
 import { P, T, V } from '../../src/ui';
 import { useBusiness } from '../../src/panel/business';
 import { OccupancyGrid } from '../../src/panel/homes';
+import CalendarSync from '../../src/panel/CalendarSync';
 import { saveClosedDates, useStayData } from '../../src/panel/stayData';
 import { useAccent } from '../../src/panel/theme';
 import { addDays, dayKey } from '../../src/shared/stayStats';
@@ -64,6 +65,7 @@ export default function StayCalendarPage() {
         {rows === null ? <V cls="h-40 rounded-xl bg-white/[0.03]" /> : <OccupancyGrid rows={rows} units={units} start={start} days={days} closed={business.closed_dates} today={today} onToggleClosed={toggle} />}
         {msg ? <T cls="mt-3 text-sm text-emerald-400">{msg}</T> : null}
       </V>
+      <CalendarSync />
     </ScrollView>
   );
 }
