@@ -44,7 +44,7 @@ function waNumber(phone: string | null) {
   return digits;
 }
 const money = (a: number) => `${a.toLocaleString('bs-BA', { maximumFractionDigits: 2 })} KM`;
-const trendOf = (c: number, p: number) => (p > 0 ? Math.round(((c - p) / p) * 100) : null);
+const trendOf = (c: number, p: number) => (p >= 5 ? Math.round(((c - p) / p) * 100) : null);
 const greeting = () => { const h = new Date().getHours(); return h >= 5 && h < 11 ? 'Dobro jutro' : h >= 11 && h < 18 ? 'Dobar dan' : 'Dobro veče'; };
 // Verzija 2 (odobrena): mirne kartice bez sjaja, tanka crta u boji, brojevi i stupci se pune pri ulasku.
 const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
@@ -148,7 +148,7 @@ type DashData = { business: Record<string, any>; reservations: Res[]; serviceCou
 const dashMemory: Record<string, DashData> = {};
 const dashKey = (id: string) => `poslo-dash-cache:${id}`;
 
-function TerminiHome() {
+export function TerminiHome({ view = 'home' }: { view?: 'home' | 'stats' }) {
   const A = useAccent();
   const entry = useEntry();
   const { business: ctxBiz, ownerName } = useBusiness();
@@ -292,9 +292,9 @@ function TerminiHome() {
   return (
     <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 12 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void load(); }} />}>
       {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-4"><T cls="text-sm text-red-200">{error}</T></V> : null}
-      <OwnerQuickEntry onDone={() => { void load(); }} />
-      {jobsEnabled ? <JobsSummaryCard onRevenue={setJobsRevenue} /> : null}
-      {welcome ? (
+      {view === 'home' ? <OwnerQuickEntry onDone={() => { void load(); }} /> : null}
+      {jobsEnabled && view === 'stats' ? <JobsSummaryCard onRevenue={setJobsRevenue} /> : null}
+      {welcome && view === 'home' ? (
         <V cls="rounded-[14px] border border-emerald-500/30 bg-emerald-500/10 p-4">
           <V cls="flex flex-row items-start justify-between gap-4">
             <V cls="flex-1">
@@ -306,6 +306,7 @@ function TerminiHome() {
         </V>
       ) : null}
 
+      {view === 'home' ? (<>
       {/* Pozdrav */}
       <V cls="px-0.5 pt-1">
         <T cls="text-xs text-slate-500">{todayLabel.charAt(0).toUpperCase() + todayLabel.slice(1)}</T>
@@ -314,7 +315,7 @@ function TerminiHome() {
       </V>
 
       {/* Sljedeći termin */}
-      <V cls={`${PANEL} border-blue-500/40`}>
+      <V cls={PANEL} style={{ borderColor: A.b500 + '66' }}>
         <T cls="text-xs text-slate-500">{next ? `Sljedeći termin${untilText(new Date(next.reservation_date as string))}` : 'Sljedeći termin'}</T>
         {loading ? <V cls="mt-2 h-6 w-40 rounded bg-white/5" /> : next ? (
           <>
@@ -322,12 +323,18 @@ function TerminiHome() {
             <T cls="text-sm text-slate-400" numberOfLines={1}>{next.service_name || 'Usluga'}</T>
           </>
         ) : <T cls="mt-1 text-sm text-slate-400">Nema zakazanih termina. Podijelite link ili QR poster.</T>}
-        <T cls="mt-3 text-xs text-slate-500">Danas: {loading ? '–' : data.today} {data.today === 1 ? 'termin' : 'termina'}</T>
+        {next && !loading ? (
+          <V cls="mt-3 flex flex-row gap-2">
+            {next.customer_phone ? <P onPress={() => Linking.openURL(`tel:${next.customer_phone!.replace(/\s/g, '')}`)} cls="flex-1 items-center rounded-[10px] bg-white/[0.06] py-2.5"><T cls="text-xs font-semibold text-white">Pozovi</T></P> : null}
+            {waNumber(next.customer_phone) ? <P onPress={() => Linking.openURL(`https://wa.me/${waNumber(next.customer_phone)}`)} cls="flex-1 items-center rounded-[10px] bg-white/[0.06] py-2.5"><T cls="text-xs font-semibold text-white">WhatsApp</T></P> : null}
+            <P disabled={busyId === next.id} onPress={() => updateStatus(next.id, 'Završeno' as NewStatus)} cls="flex-1 items-center rounded-[10px] py-2.5" style={{ backgroundColor: A.b500 }}><T cls="text-xs font-bold text-white">Završi</T></P>
+          </V>
+        ) : null}
       </V>
 
       {/* Moj dan */}
       <V cls={PANEL}>
-        <Title title="Moj dan" hint={<T cls="text-xs text-slate-500">{todayLabel}</T>} />
+        <Title title={`Danas · ${loading ? '–' : data.todayList.length} ${data.todayList.length === 1 ? 'termin' : 'termina'}`} hint={<P onPress={() => router.replace('/panel/reservations')}><T cls="text-xs font-semibold" style={{ color: A.b400 }}>Kalendar ›</T></P>} />
         {loading ? <V cls="h-16 rounded-lg bg-white/5" /> : data.todayList.length === 0 ? (
           <V cls="items-center rounded-lg border border-dashed border-white/10 px-4 py-8">
             <T cls="text-center text-sm font-medium text-slate-300">Danas nema zakazanih termina</T>
@@ -360,10 +367,7 @@ function TerminiHome() {
 
       {/* Brze radnje */}
       <V>
-        <P onPress={() => router.replace('/panel/reservations')} cls="flex flex-row items-center justify-center gap-2 rounded-[10px] bg-blue-500 px-4 py-3">
-          <Icon name="plus" size={16} color="#fff" /><T cls="text-sm font-semibold text-white">Upravljaj terminima</T>
-        </P>
-        <V cls="mt-2 flex flex-row gap-2">
+        <V cls="flex flex-row gap-2">
           {quick.map((a) => (
             <P key={a.href} onPress={() => router.replace(a.href as any)} cls="flex-1 items-center gap-1 rounded-[10px] border border-white/10 px-2 py-2.5">
               <Icon name={a.icon} size={16} color={A.b400} /><T cls="text-xs font-medium text-slate-200">{a.label}</T>
@@ -372,18 +376,8 @@ function TerminiHome() {
         </V>
       </V>
 
-      {/* Prihod i rezervacije */}
-      <V cls="flex flex-row gap-3">
-        <V cls={`${PANEL} flex-1`}>
-          <Num label="Prihod ovaj mjesec" value={data.revenueMonth} entry={entry} loading={loading} format={money} size="text-xl" />
-          {!loading ? <Trend value={data.revenueTrend} /> : null}
-        </V>
-        <V cls={`${PANEL} flex-1`}>
-          <Num label="Rezervacije ovaj mjesec" value={data.month} entry={entry} loading={loading} size="text-xl" />
-          {!loading ? <Trend value={data.monthTrend} /> : null}
-        </V>
-      </V>
-
+      </>) : null}
+      {view === 'home' ? (<>
       {/* Lista za početak */}
       {!loading && doneCount < checklist.length ? (
         <V cls={PANEL}>
@@ -413,6 +407,31 @@ function TerminiHome() {
         </V>
       ) : null}
 
+      </>) : null}
+      {view === 'home' ? (
+        <V>
+          <T cls="mb-2 px-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Ovaj mjesec</T>
+          <V cls="flex flex-row gap-2">
+            {[{ l: 'Prihod', v: loading ? '–' : money(data.revenueMonth) }, { l: 'Termini', v: loading ? '–' : String(data.month) }, { l: 'Klijenti', v: loading ? '–' : String(data.customers) }].map((x) => (
+              <V key={x.l} cls={`${PANEL} flex-1 px-3 py-3`}><T cls="text-[11px] text-slate-500">{x.l}</T><T cls="mt-1 text-lg font-bold text-white" numberOfLines={1}>{x.v}</T></V>
+            ))}
+          </V>
+          <P onPress={() => router.push('/panel/statistika' as any)} cls="mt-2 px-0.5 py-1"><T cls="text-xs font-semibold" style={{ color: A.b400 }}>Sva statistika ›</T></P>
+        </V>
+      ) : null}
+      {view === 'stats' ? (<>
+      {/* Prihod i rezervacije */}
+      <V cls="flex flex-row gap-3">
+        <V cls={`${PANEL} flex-1`}>
+          <Num label="Prihod ovaj mjesec" value={data.revenueMonth} entry={entry} loading={loading} format={money} size="text-xl" />
+          {!loading ? <Trend value={data.revenueTrend} /> : null}
+        </V>
+        <V cls={`${PANEL} flex-1`}>
+          <Num label="Rezervacije ovaj mjesec" value={data.month} entry={entry} loading={loading} size="text-xl" />
+          {!loading ? <Trend value={data.monthTrend} /> : null}
+        </V>
+      </V>
+
       {/* Zadnjih 7 dana */}
       <V cls={PANEL}>
         <Title title="Zadnjih 7 dana" hint={
@@ -434,21 +453,6 @@ function TerminiHome() {
           </>
         )}
       </V>
-
-      {/* Nadolazeći termini */}
-      <V cls={PANEL}>
-        <Title title="Nadolazeći termini" hint={<P onPress={() => router.replace('/panel/reservations')}><T cls="text-xs font-medium text-blue-400">Kalendar</T></P>} />
-        {loading ? <V cls="h-24 rounded-lg bg-white/5" /> : data.upcoming.length === 0 ? (
-          <V cls="items-center rounded-lg border border-dashed border-white/10 px-4 py-10">
-            <T cls="text-center text-sm font-medium text-slate-300">Nema nadolazećih termina</T>
-            <T cls="mt-1 text-center text-xs text-slate-500">Novi termini pojavit će se ovdje čim ih klijenti zakažu.</T>
-          </V>
-        ) : <V cls="gap-2.5">{data.upcoming.slice(0, 4).map((r) => <Row key={r.id} res={r} mode="upcoming" busy={busyId === r.id} onStatus={updateStatus} />)}</V>}
-      </V>
-
-      <BookingLinkCard link={bookingLink || (biz.slug || ctxBiz.slug ? `https://poslo.one/katalog/${biz.slug || ctxBiz.slug}` : '')} defaultLink={biz.slug || ctxBiz.slug ? `https://poslo.one/katalog/${biz.slug || ctxBiz.slug}` : ''} onSave={setBookingLink} />
-
-      <MonthlyGoal revenue={jobsEnabled ? data.revenueMonth + jobsRevenue : data.revenueMonth} loading={loading} businessId={ctxBiz.id} />
 
       {/* Poslovanje */}
       <V cls={PANEL}>
@@ -498,32 +502,11 @@ function TerminiHome() {
         )}
       </V>
 
-      {/* Nedavne rezervacije */}
-      <V cls={PANEL}>
-        <Title title="Nedavne rezervacije" hint={<P onPress={() => router.replace('/panel/reservations')}><T cls="text-xs font-medium text-blue-400">Vidi sve</T></P>} />
-        {loading ? <V cls="h-14 rounded-lg bg-white/5" /> : data.recent.length === 0 ? (
-          <V cls="items-center rounded-lg border border-dashed border-white/10 px-4 py-8">
-            <T cls="text-center text-sm font-medium text-slate-300">Još uvijek nema zabilježenih rezervacija</T>
-            <T cls="mt-1 text-center text-xs text-slate-500">Kad klijent zakaže termin, pojavit će se na ovoj listi.</T>
-          </V>
-        ) : data.recent.map((b, i) => {
-          const d = b.reservation_date ? new Date(b.reservation_date) : null;
-          const price = b.price != null && b.price !== '' ? (String(b.price).includes('KM') ? String(b.price) : `${b.price} KM`) : '';
-          return (
-            <V key={b.id} cls={`flex flex-row items-center gap-3 py-2.5 ${i > 0 ? 'border-t border-white/[0.05]' : ''}`}>
-              <V cls="h-11 w-11 items-center justify-center rounded-[10px] bg-white/[0.04]">
-                <T cls="text-[15px] font-bold leading-none text-white">{d ? d.getDate() : '–'}</T>
-                {d ? <T cls="text-[10px] text-slate-500">{monthShort(d)}</T> : null}
-              </V>
-              <V cls="min-w-0 flex-1">
-                <T cls="text-sm font-semibold text-white" numberOfLines={1}>{b.customer_name || 'Klijent'}</T>
-                <T cls="text-xs text-slate-400" numberOfLines={1}>{d ? timeOf(d) : ''}{d ? ' · ' : ''}{b.service_name || 'Usluga'}{price ? ` · ${price}` : ''}</T>
-              </V>
-              <StatusBadge status={b.status || 'Na čekanju'} />
-            </V>
-          );
-        })}
-      </V>
+      <MonthlyGoal revenue={jobsEnabled ? data.revenueMonth + jobsRevenue : data.revenueMonth} loading={loading} businessId={ctxBiz.id} />
+
+      <BookingLinkCard link={bookingLink || (biz.slug || ctxBiz.slug ? `https://poslo.one/katalog/${biz.slug || ctxBiz.slug}` : '')} defaultLink={biz.slug || ctxBiz.slug ? `https://poslo.one/katalog/${biz.slug || ctxBiz.slug}` : ''} onSave={setBookingLink} />
+
+      </>) : null}
     </ScrollView>
   );
 }

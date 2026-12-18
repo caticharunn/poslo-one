@@ -15,6 +15,7 @@ const BOTTOM_NAV: NavItem[] = [
 export const SECTIONS: { title: string; items: NavItem[] }[] = [
   { title: 'Osnovno', items: [
     { href: '/dashboard', label: 'Kontrolna ploča', icon: 'dashboard', exact: true },
+    { href: '/dashboard/statistika', label: 'Statistika', icon: 'dashboard' },
     { href: '/dashboard/reservations', label: 'Rezervacije i kalendar', icon: 'calendar' },
     { href: '/dashboard/services', label: 'Usluge, cijene i slike', icon: 'tag' },
     { href: '/dashboard/uposlenici', label: 'Uposlenici', icon: 'users' },
