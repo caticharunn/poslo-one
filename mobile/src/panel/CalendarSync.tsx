@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
 import { Input, P, T, V } from '../ui';
 import { dashFetch } from './business';
 import { useAccent } from './theme';
 
-// Booking.com: po jedinici naš link (za njih) i njihov link (za nas). Prepisano iz app/dashboard/_components/CalendarSync.tsx.
+// Booking.com → POSLO ONE: po jedinici njihov link (izvoz). Naš link za Booking se namjerno ne nudi (Booking ga čita presporo). Prepisano iz app/dashboard/_components/CalendarSync.tsx.
 type Feed = { id: string; label: string; last_synced_at: string | null; last_error: string | null };
 type Unit = { id: string; name: string; export_url: string | null; feeds: Feed[] };
 
@@ -29,7 +28,6 @@ export default function CalendarSync({ onChanged }: { onChanged?: () => void }) 
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
-  const [copied, setCopied] = useState('');
 
   const load = useCallback(async () => {
     try { setUnits((await call('GET', '/api/dashboard/kalendari')).units || []); } catch (e) { setErr(e instanceof Error ? e.message : 'Greška.'); }
@@ -40,14 +38,11 @@ export default function CalendarSync({ onChanged }: { onChanged?: () => void }) 
     setBusy(key); setErr(''); setMsg('');
     try { setMsg(await fn()); await load(); onChanged?.(); } catch (e) { setErr(e instanceof Error ? e.message : 'Greška.'); } finally { setBusy(''); }
   };
-  const copy = async (text: string, id: string) => {
-    try { await Clipboard.setStringAsync(text); setCopied(id); setTimeout(() => setCopied(''), 2000); } catch { /* nedostupno */ }
-  };
 
   return (
     <V cls="rounded-[14px] border border-white/[0.06] bg-gray-900 p-4">
       <T cls="text-base font-semibold text-white">Booking.com kalendar</T>
-      <T cls="mt-1 text-sm text-slate-400">Povežite kalendare da se rezervacije ne preklapaju. Prenose se samo zauzeti dani, bez podataka o gostima.</T>
+      <T cls="mt-1 text-sm text-slate-400">Rezervacije sa Bookinga se same zatvore u POSLO ONE, svake 2 minute.</T>
       {err ? <T cls="mt-3 text-sm text-red-300">{err}</T> : null}
       {msg ? <T cls="mt-3 text-sm text-emerald-400">{msg}</T> : null}
       {units === null ? <V cls="mt-4 h-20 rounded-xl bg-white/[0.03]" /> : units.length === 0 ? (
@@ -57,7 +52,6 @@ export default function CalendarSync({ onChanged }: { onChanged?: () => void }) 
           {units.map((u) => (
             <V key={u.id} cls="rounded-xl border border-white/[0.07] p-3.5">
               <T cls="font-semibold text-white">{u.name}</T>
-              <T cls="mt-3 text-xs font-semibold text-slate-300">1. Link iz Bookinga zalijepite ovdje</T>
               {u.feeds.map((f) => (
                 <V key={f.id} cls="mt-2 flex flex-row items-center justify-between gap-2 rounded-lg bg-white/[0.03] px-3 py-2">
                   <V cls="min-w-0 flex-1">
@@ -71,7 +65,7 @@ export default function CalendarSync({ onChanged }: { onChanged?: () => void }) 
                 </V>
               ))}
               <V cls="mt-2 flex flex-row gap-2">
-                <Input value={draft[u.id] || ''} onChangeText={(v) => setDraft((d) => ({ ...d, [u.id]: v }))} placeholder="https://... .ics" autoCapitalize="none" autoCorrect={false} keyboardType="url" cls="min-w-0 flex-1 rounded-lg bg-white/[0.05] px-3 py-2 text-sm text-white" />
+                <Input value={draft[u.id] || ''} onChangeText={(v) => setDraft((d) => ({ ...d, [u.id]: v }))} placeholder="Zalijepite link iz Bookinga (.ics)" autoCapitalize="none" autoCorrect={false} keyboardType="url" cls="min-w-0 flex-1 rounded-lg bg-white/[0.05] px-3 py-2 text-sm text-white" />
                 <P disabled={!!busy || !(draft[u.id] || '').trim()} onPress={() => run(`add-${u.id}`, async () => {
                   const r = await call('POST', '/api/dashboard/kalendari', { service_id: u.id, url: (draft[u.id] || '').trim() });
                   setDraft((d) => ({ ...d, [u.id]: '' }));
@@ -80,13 +74,6 @@ export default function CalendarSync({ onChanged }: { onChanged?: () => void }) 
                   <T cls="text-xs font-semibold text-white">{busy === `add-${u.id}` ? '...' : 'Poveži'}</T>
                 </P>
               </V>
-              <T cls="mt-4 text-xs font-semibold text-slate-300">2. Ovaj link zalijepite u Booking (uvoz kalendara)</T>
-              {u.export_url ? (
-                <V cls="mt-1 flex flex-row items-center gap-2">
-                  <T cls="min-w-0 flex-1 rounded-lg bg-white/[0.05] px-3 py-2 text-xs text-slate-300" numberOfLines={1}>{u.export_url}</T>
-                  <P onPress={() => copy(u.export_url || '', u.id)} cls="items-center justify-center rounded-lg bg-white/[0.08] px-3 py-2"><T cls="text-xs font-semibold text-white">{copied === u.id ? 'Kopirano' : 'Kopiraj'}</T></P>
-                </V>
-              ) : <T cls="mt-1 text-xs text-red-300">Link trenutno nije dostupan.</T>}
             </V>
           ))}
           {units.some((u) => u.feeds.length) ? (
@@ -94,9 +81,32 @@ export default function CalendarSync({ onChanged }: { onChanged?: () => void }) 
               <T cls="text-sm font-semibold text-slate-200">{busy === 'sync' ? 'Usklađujem...' : 'Uskladi sada'}</T>
             </P>
           ) : null}
-          <T cls="text-[11px] leading-relaxed text-slate-500">Booking.com (na računaru, admin.booking.com): Cijene i dostupnost → Sinhronizacija kalendara. Tamo kopirate njihov link (izvoz) i zalijepite naš (uvoz).</T>
+          <Guide title="Kako povezati (jednom, na računaru)" items={[
+            '1. Otvorite admin.booking.com i prijavite se.',
+            '2. Cijene i dostupnost → Sinhronizacija kalendara.',
+            '3. Izaberite apartman i kopirajte link za izvoz kalendara (završava na .ics).',
+            '4. Zalijepite ga ovdje kod tog apartmana i stisnite Poveži.',
+          ]} />
+          <Guide title="Šta radi, a šta ne" items={[
+            '• Rezervacija sa Bookinga se ovdje zatvori za oko 2 minute.',
+            '• Prenose se samo zauzeti dani, bez imena gosta i cijene.',
+            '• Otkazano na Bookingu se ovdje samo oslobodi.',
+            '• Rezervacija preko POSLO ONE ne ide sama na Booking.',
+          ]} />
+          <V cls="rounded-xl border border-red-500/30 bg-red-500/10 p-3">
+            <T cls="text-xs leading-relaxed text-red-200"><T cls="text-xs font-bold text-red-300">Važno: </T>kad dobijete rezervaciju preko POSLO ONE, odmah zatvorite te dane i na Bookingu (Booking aplikacija → Kalendar). Inače vas neko može rezervisati i tamo za iste dane.</T>
+          </V>
         </V>
       )}
+    </V>
+  );
+}
+
+function Guide({ title, items }: { title: string; items: string[] }) {
+  return (
+    <V cls="rounded-xl border p-3" style={{ borderColor: 'rgba(212,162,28,0.35)', backgroundColor: 'rgba(212,162,28,0.08)' }}>
+      <T cls="mb-1.5 text-xs font-bold" style={{ color: '#f5d27a' }}>{title}</T>
+      {items.map((x) => <T key={x} cls="mb-1 text-xs leading-relaxed text-slate-300">{x}</T>)}
     </V>
   );
 }
