@@ -38,6 +38,8 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
   const url = cleanFeedUrl(body?.url);
   if (!url) return NextResponse.json({ error: 'Zalijepite ispravan iCal link (počinje s https://).' }, { status: 400 });
+  // Samo Booking.com (Airbnb sinhronizuje presporo, pa bi dupli termini bili česti).
+  if (platformOf(url) !== 'booking') return NextResponse.json({ error: 'Zalijepite link kalendara iz Booking.com-a (Cijene i dostupnost → Sinhronizacija kalendara).' }, { status: 400 });
   const unit = await admin.from('services').select('id').eq('id', String(body?.service_id || '')).eq('business_id', businessId).maybeSingle();
   if (!unit.data) return NextResponse.json({ error: 'Jedinica nije pronađena.' }, { status: 400 });
   const count = await admin.from('stay_ical_feeds').select('id', { count: 'exact', head: true }).eq('service_id', unit.data.id);
