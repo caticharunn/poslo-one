@@ -57,7 +57,7 @@ export function safeUrl(url: string | null | undefined, siteUrl: string): string
 
 // Jednostavan zapis teksta: prazni red = novi pasus, "- " = stavka liste, **riječ** = podebljano.
 export function bodyToHtml(body: string): string {
-  const inline = (s: string) => escapeHtml(s).replace(/\*\*(.+?)\*\*/g, '<strong style="color:#ffffff">$1</strong>');
+  const inline = (s: string) => escapeHtml(s).replace(/\*\*(.+?)\*\*/g, '<strong class="pe-strong" style="color:#0f172a">$1</strong>');
   const blocks = body.replace(/\r\n/g, '\n').split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
   return blocks
     .map((block) => {
@@ -70,11 +70,11 @@ export function bodyToHtml(body: string): string {
       const lines = all;
       if (lines.every((l) => /^\s*[-•]\s+/.test(l))) {
         const items = lines
-          .map((l) => `<tr><td style="padding:0 10px 8px 0;vertical-align:top;color:#60a5fa;font-size:16px;line-height:24px">&#8226;</td><td style="padding:0 0 8px;font-size:16px;line-height:24px;color:#cbd5e1">${inline(l.replace(/^\s*[-•]\s+/, ''))}</td></tr>`)
+          .map((l) => `<tr><td style="padding:0 10px 8px 0;vertical-align:top;color:#60a5fa;font-size:16px;line-height:24px">&#8226;</td><td class="pe-text" style="padding:0 0 8px;font-size:16px;line-height:24px;color:#334155">${inline(l.replace(/^\s*[-•]\s+/, ''))}</td></tr>`)
           .join('');
         return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 18px">${items}</table>`;
       }
-      return `<p style="margin:0 0 18px;font-size:16px;line-height:26px;color:#cbd5e1">${lines.map(inline).join('<br>')}</p>`;
+      return `<p class="pe-text" style="margin:0 0 18px;font-size:16px;line-height:26px;color:#334155">${lines.map(inline).join('<br>')}</p>`;
     })
     .join('');
 }
@@ -93,26 +93,38 @@ export function renderEmail(content: EmailContent, recipient: EmailRecipient, ct
   const ctaLabel = p(content.cta_label);
   const site = ctx.siteUrl.replace(/\/$/, '');
 
-  // Isti izgled kao poslo.one: tamna pozadina, plavo-ljubičasti akcenti, logo kao u meniju sajta.
+  // Prati temu sistema: svijetla podloga po defaultu (Gmail je sam zatamni u tamnom načinu),
+  // a klijenti koji podržavaju prefers-color-scheme (Apple Mail, iOS) dobiju tamnu verziju preko klasa.
   const html = `<!doctype html>
-<html lang="bs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${escapeHtml(subject)}</title></head>
-<body style="margin:0;padding:0;background:#030712;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+<html lang="bs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escapeHtml(subject)}</title>
+<style>
+:root{color-scheme:light dark;supported-color-schemes:light dark}
+@media (prefers-color-scheme: dark){
+.pe-bg{background:#030712!important}
+.pe-card{background:#0b1120!important;border-color:#1e2638!important}
+.pe-title,.pe-strong,.pe-brand{color:#ffffff!important}
+.pe-text{color:#cbd5e1!important}
+.pe-foot{color:#64748b!important}
+.pe-foot a{color:#94a3b8!important}
+}
+</style></head>
+<body class="pe-bg" style="margin:0;padding:0;background:#f1f5f9;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(preheader)}&#8203;</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#030712" style="background:#030712;background-image:radial-gradient(ellipse at top left,rgba(59,130,246,0.18),transparent 55%),radial-gradient(ellipse at top right,rgba(139,92,246,0.16),transparent 55%)"><tr><td align="center" style="padding:30px 14px 36px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="pe-bg" style="background:#f1f5f9"><tr><td align="center" style="padding:30px 14px 36px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
-<tr><td style="padding:0 4px 20px"><a href="${site}" style="text-decoration:none"><img src="${site}/poslo.one.png" width="44" height="44" alt="POSLO ONE" style="display:inline-block;vertical-align:middle;border:0"><span style="display:inline-block;vertical-align:middle;margin-left:10px;font-size:20px;font-weight:800;letter-spacing:-0.3px;color:#ffffff">POSLO ONE</span></a></td></tr>
-<tr><td bgcolor="#0b1120" style="background:#0b1120;border-radius:20px;border:1px solid #1e2638;overflow:hidden">
+<tr><td style="padding:0 4px 20px"><a href="${site}" style="text-decoration:none"><img src="${site}/poslo.one.png" width="44" height="44" alt="POSLO ONE" style="display:inline-block;vertical-align:middle;border:0"><span class="pe-brand" style="display:inline-block;vertical-align:middle;margin-left:10px;font-size:20px;font-weight:800;letter-spacing:-0.3px;color:#0f172a">POSLO ONE</span></a></td></tr>
+<tr><td class="pe-card" style="background:#ffffff;border-radius:20px;border:1px solid #e2e8f0;overflow:hidden">
 <div style="height:4px;background:#3b82f6;background-image:linear-gradient(90deg,#3b82f6,#8b5cf6)"></div>
 <div style="padding:34px 30px 30px">
-${heading ? `<h1 style="margin:0 0 20px;font-size:26px;line-height:32px;font-weight:800;color:#ffffff;letter-spacing:-0.4px">${escapeHtml(heading)}</h1>` : ''}
+${heading ? `<h1 class="pe-title" style="margin:0 0 20px;font-size:26px;line-height:32px;font-weight:800;color:#0f172a;letter-spacing:-0.4px">${escapeHtml(heading)}</h1>` : ''}
 ${bodyToHtml(body)}
-${ctaUrl && ctaLabel ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:10px 0 6px"><tr><td bgcolor="#2563eb" style="border-radius:12px;background:#2563eb"><a href="${escapeHtml(ctaUrl)}" style="display:inline-block;padding:14px 26px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:12px">${escapeHtml(ctaLabel)} &rarr;</a></td></tr></table>` : ''}
-<p style="margin:28px 0 0;font-size:15px;line-height:22px;color:#cbd5e1">Pozdrav,<br><strong style="color:#ffffff">POSLO ONE tim</strong></p>
+${ctaUrl && ctaLabel ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:10px 0 6px"><tr><td style="border-radius:12px;background:#2563eb"><a href="${escapeHtml(ctaUrl)}" style="display:inline-block;padding:14px 26px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:12px">${escapeHtml(ctaLabel)} &rarr;</a></td></tr></table>` : ''}
+<p class="pe-text" style="margin:28px 0 0;font-size:15px;line-height:22px;color:#334155">Pozdrav,<br><strong class="pe-strong" style="color:#0f172a">POSLO ONE tim</strong></p>
 </div></td></tr>
-<tr><td style="padding:22px 10px 0;font-size:12px;line-height:19px;color:#64748b;text-align:center">
+<tr><td class="pe-foot" style="padding:22px 10px 0;font-size:12px;line-height:19px;color:#64748b;text-align:center">
 Ovaj e-mail ste dobili jer ${escapeHtml(ctx.reason)}.<br>
-POSLO ONE &middot; ${escapeHtml(ctx.address)} &middot; <a href="mailto:info@poslo.one" style="color:#94a3b8">info@poslo.one</a><br>
-<a href="${escapeHtml(ctx.unsubscribeUrl)}" style="color:#94a3b8;text-decoration:underline">Odjavi se od ovih e-mailova</a>
+POSLO ONE &middot; ${escapeHtml(ctx.address)} &middot; <a href="mailto:info@poslo.one" style="color:#475569">info@poslo.one</a><br>
+<a href="${escapeHtml(ctx.unsubscribeUrl)}" style="color:#475569;text-decoration:underline">Odjavi se od ovih e-mailova</a>
 </td></tr>
 </table></td></tr></table>
 </body></html>`;
