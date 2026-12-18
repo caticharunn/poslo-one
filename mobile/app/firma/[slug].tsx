@@ -21,7 +21,7 @@ import Inquiry from '../../src/firm/Inquiry';
 import StayPicker from '../../src/firm/StayPicker';
 import ServiceList, { layoutFor, type Pkg } from '../../src/firm/ServiceList';
 import { bookingMinutes } from '../../src/shared/duration';
-import { offerFor } from '../../src/shared/employees';
+import { offerFor, STAFF_PICK_CATEGORIES } from '../../src/shared/employees';
 import EmployeePicker from '../../src/firm/EmployeePicker';
 import type { PublicEmployee } from '../../src/shared/employees';
 import SunSolution, { SUN_SLUG } from '../../src/firm/SunSolution';
@@ -94,6 +94,7 @@ function FirmaPage() {
   const [packages, setPackages] = useState<Pkg[]>([]);
   const [employees, setEmployees] = useState<PublicEmployee[]>([]);
   const [employeeId, setEmployeeId] = useState('');
+  const [boss, setBoss] = useState<{ name: string; photo: string | null } | null>(null);
   const [taken, setTaken] = useState<TakenRow[]>([]);
   const [mine, setMine] = useState<CustomerReservation[]>([]);
   const [selected, setSelected] = useState<Pkg | null>(null);
@@ -125,7 +126,8 @@ function FirmaPage() {
 
   useEffect(() => {
     getBusiness(slug)
-      .then(({ business: p, services, employees: staff }) => {
+      .then(({ business: p, services, employees: staff, owner: ownerInfo }) => {
+        setBoss(ownerInfo && STAFF_PICK_CATEGORIES.has(String(p.category || '')) ? { name: ownerInfo.name || 'Vlasnik', photo: ownerInfo.photo || null } : null);
         const activeStaff = Array.isArray(staff) ? staff.filter((e) => e && typeof e.id === 'string' && typeof e.name === 'string') : [];
         setEmployees(activeStaff);
         setBiz({
@@ -358,6 +360,7 @@ function FirmaPage() {
             {packages.length === 0 ? (
               <V cls="rounded-2xl border border-white/10 bg-[#0b0f19] p-4"><T cls="text-center text-sm text-gray-400">{t.noServices}</T></V>
             ) : null}
+            {boss ? <EmployeePicker employees={employees} value={employeeId} onChange={setEmployeeId} t={t} serviceId={selected?.serviceId || ''} basePrice={selected?.price || ''} owner={selected?.ownerEmployee} boss={boss} /> : null}
             <ServiceList layout={layout} packages={packages} selected={selected} onPick={pickPackage} t={t} width={cardW + 48} thumbs={THUMB_CATEGORIES.has(biz.category) ? { logo: logo || undefined, icon: categoryBySlug(biz.category)?.icon || 'scissors' } : null} />
           </V>
 
@@ -391,7 +394,7 @@ function FirmaPage() {
                     />
                   ) : (
                     <V cls="space-y-4">
-                    <EmployeePicker employees={employees} value={employeeId} onChange={setEmployeeId} t={t} serviceId={selected?.serviceId || ''} basePrice={selected?.price || ''} owner={selected?.ownerEmployee} />
+                    {boss ? null : <EmployeePicker employees={employees} value={employeeId} onChange={setEmployeeId} t={t} serviceId={selected?.serviceId || ''} basePrice={selected?.price || ''} owner={selected?.ownerEmployee} />}
                     <V cls="space-y-6 rounded-3xl border border-white/10 bg-[#0b0f19] p-6">
                       <V cls="flex items-center justify-between">
                         <V>

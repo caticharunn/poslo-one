@@ -6,7 +6,10 @@ export const MAX_EMPLOYEES = 20;
 // Usluga koju uposlenik radi; price/duration null = osnovna cijena/trajanje usluge.
 export type EmployeeOffer = { service_id: string; price: number | null; duration: string | null };
 // services: lista usluga koje radi; null ili prazno = radi sve usluge po osnovnoj cijeni.
-export type PublicEmployee = { id: string; name: string; title: string | null; services?: EmployeeOffer[] | null };
+export type PublicEmployee = { id: string; name: string; title: string | null; photo?: string | null; services?: EmployeeOffer[] | null };
+
+// Djelatnosti gdje klijent bira kod koga ide (izbor stoji iznad usluga, vlasnik je uvijek prvi).
+export const STAFF_PICK_CATEGORIES = new Set(['beauty-saloni', 'dubinsko-ciscenje', 'agencije-za-ciscenje', 'zdravlje-i-terapije']);
 
 // owner: ako je usluga uposlenikova (services.employee_id), radi je samo taj uposlenik, po cijeni usluge.
 export function offerFor(employee: { id?: string; services?: EmployeeOffer[] | null } | null | undefined, serviceId: string, owner?: string | null): { ok: boolean; price: number | null; duration: string | null } {
