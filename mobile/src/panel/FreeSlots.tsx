@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Input, P, T, V } from '../ui';
 import { SheetModal } from '../motion';
 import { dashFetch, useBusiness } from './business';
@@ -24,6 +25,7 @@ const norm = (d: string) => d.normalize('NFD').replace(/[\u0300-\u036f]/g, '').s
 
 export default function FreeSlots({ reservations, onBooked }: { reservations: SlotRes[]; onBooked: () => void }) {
   const A = useAccent();
+  const insets = useSafeAreaInsets();
   const { business } = useBusiness();
   const [open, setOpen] = useState(false);
   const [services, setServices] = useState<Svc[]>([]);
@@ -111,7 +113,11 @@ export default function FreeSlots({ reservations, onBooked }: { reservations: Sl
         <T cls="text-[15px] font-extrabold text-white">Slobodni termini</T>
       </P>
       <SheetModal visible={open} onClose={() => setOpen(false)} keyboard>
+        <View style={{ maxHeight: '90%' }}>
+        <V cls="rounded-t-[22px] border-t border-white/10 bg-gray-900">
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(24, insets.bottom + 12) }}>
         <V cls="gap-3">
+          <V cls="h-1 w-10 self-center rounded-full bg-white/20" />
           <T cls="text-lg font-bold text-white">Slobodni termini</T>
           {services.length > 1 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
@@ -141,7 +147,7 @@ export default function FreeSlots({ reservations, onBooked }: { reservations: Sl
                 <P key={k} onPress={() => { setDay(k); setTime(''); }} cls={`w-14 items-center rounded-xl py-2 ${on ? '' : 'bg-white/[0.05]'}`} style={on ? { backgroundColor: A.b500 } : undefined}>
                   <T cls={`text-[11px] ${on ? 'text-white' : 'text-slate-400'}`}>{SHORT[d.getDay()]}</T>
                   <T cls="text-base font-bold text-white">{d.getDate()}</T>
-                  <T cls={`text-[9px] ${on ? 'text-white' : list ? 'text-emerald-400' : 'text-slate-500'}`}>{list ? `${n} slob.` : 'zatv.'}</T>
+                  <T cls={`text-[9px] ${on ? 'text-white' : list && n > 0 ? 'text-emerald-400' : 'text-slate-500'}`}>{list ? `${n} slob.` : 'zatv.'}</T>
                 </P>
               );
             })}
@@ -150,8 +156,10 @@ export default function FreeSlots({ reservations, onBooked }: { reservations: Sl
           {slots === null ? (
             <T cls="py-6 text-center text-sm text-slate-400">Taj dan ne radite.</T>
           ) : slots.length === 0 ? (
-            <T cls="py-6 text-center text-sm text-slate-400">Za danas više nema termina.</T>
+            <T cls="py-6 text-center text-sm text-slate-400">{day === iso(new Date()) ? 'Za danas više nema termina.' : 'Ova usluga ne stane u radno vrijeme tog dana.'}</T>
           ) : (
+            <V cls="gap-2">
+            {slots.every((x) => !x.free) ? <T cls="text-center text-xs text-slate-400">Sve je zauzeto za ovu uslugu. Probaj drugi dan ili kraću uslugu.</T> : null}
             <V cls="flex-row flex-wrap" style={{ gap: 6 }}>
               {slots.map((x) => {
                 const on = time === x.t;
@@ -162,6 +170,7 @@ export default function FreeSlots({ reservations, onBooked }: { reservations: Sl
                   </P>
                 );
               })}
+            </V>
             </V>
           )}
           {time ? (
@@ -176,6 +185,9 @@ export default function FreeSlots({ reservations, onBooked }: { reservations: Sl
           {msg ? <T cls="text-center text-sm font-semibold text-emerald-400">{msg}</T> : null}
           {err ? <T cls="text-center text-sm text-red-300">{err}</T> : null}
         </V>
+        </ScrollView>
+        </V>
+        </View>
       </SheetModal>
     </>
   );
