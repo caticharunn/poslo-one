@@ -1,4 +1,4 @@
-import OwnerQuickEntry from '../../src/panel/OwnerQuickEntry';
+import FreeSlots, { type SlotRes } from '../../src/panel/FreeSlots';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, RefreshControl, ScrollView } from 'react-native';
@@ -293,7 +293,7 @@ export function TerminiHome({ view = 'home' }: { view?: 'home' | 'stats' }) {
   return (
     <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 12 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void load(); }} />}>
       {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-4"><T cls="text-sm text-red-200">{error}</T></V> : null}
-      {view === 'home' ? <OwnerQuickEntry onDone={() => { void load(); }} /> : null}
+
       {jobsEnabled && view === 'stats' ? <JobsSummaryCard onRevenue={setJobsRevenue} /> : null}
       {welcome && view === 'home' ? (
         <V cls="rounded-[14px] border border-emerald-500/30 bg-emerald-500/10 p-4">
@@ -314,6 +314,8 @@ export function TerminiHome({ view = 'home' }: { view?: 'home' | 'stats' }) {
         <T display cls="text-2xl font-bold tracking-tight text-white">{greetingName ? `${greeting()}, ${greetingName}` : greeting()}</T>
         <T cls="text-sm text-slate-400" numberOfLines={1}>{name}{biz.city ? ` · ${biz.city}` : ''}</T>
       </V>
+
+      <FreeSlots reservations={reservations as unknown as SlotRes[]} onBooked={() => { void load(); }} />
 
       {/* Sljedeći termin */}
       <V cls={PANEL} style={{ borderColor: A.b500 + '66' }}>
