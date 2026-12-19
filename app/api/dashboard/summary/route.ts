@@ -5,9 +5,11 @@ import { statusKind } from '../../../../utils/reservationFlow';
 // Kratki pregled za karticu "Tvoj biznis" na Početnoj aplikacije: današnji termini i novi upiti.
 // Samo za vlasnike (ostali dobiju 401/403 pa se kartica ne prikazuje).
 export async function GET(request: NextRequest) {
-  const owner = await getOwnerContext(request);
+  // Kartica se pokazuje i kad firma čeka odobrenje ili joj je istekla pretplata (uz oznaku); suspendovanoj ne.
+  const owner = await getOwnerContext(request, { allowInactive: true });
   if (owner.response) return owner.response;
-  const { admin, businessId } = owner.context;
+  const { admin, businessId, blocked } = owner.context;
+  if (blocked === 'suspended') return NextResponse.json({ error: 'Vaša firma je suspendovana.', code: 'suspended' }, { status: 403 });
 
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sarajevo' }).format(new Date());
 
@@ -35,6 +37,7 @@ export async function GET(request: NextRequest) {
       slug: biz.data?.slug || '',
       today: todayCount,
       newInquiries: inq.count || 0,
+      state: blocked || 'active',
     },
     { headers: { 'Cache-Control': 'private, no-store' } },
   );

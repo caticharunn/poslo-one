@@ -26,7 +26,7 @@ export function normalizeBusiness(b: Record<string, any> | null | undefined): Da
   };
 }
 
-type Status = 'loading' | 'active' | 'unauthenticated' | 'pending' | 'no-business' | 'error';
+type Status = 'loading' | 'active' | 'unauthenticated' | 'pending' | 'suspended' | 'expired' | 'no-business' | 'error';
 type Ctx = { business: DashboardBusiness; ownerName: string; status: Status; refresh: () => Promise<void> };
 const BusinessCtx = createContext<Ctx | null>(null);
 export const useBusiness = () => {
@@ -63,7 +63,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       const result = await res.json().catch(() => ({}));
       if (res.status === 401 || res.status === 403) await AsyncStorage.removeItem(key).catch(() => {});
       if (res.status === 401) setStatus('unauthenticated');
-      else if (res.status === 403) setStatus(result.code === 'pending' ? 'pending' : 'no-business');
+      else if (res.status === 403) setStatus(['pending', 'suspended', 'expired'].includes(result.code) ? result.code : 'no-business');
       else if (!res.ok) throw new Error(result.error || 'Podatke nije moguće učitati.');
       else {
         const name = typeof result.ownerName === 'string' ? result.ownerName.trim() : '';

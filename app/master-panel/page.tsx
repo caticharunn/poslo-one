@@ -144,14 +144,15 @@ export default function MasterPanelPage() {
     );
   }
 
-  const pending = businesses.filter(b => b.status !== 'active');
+  const pending = businesses.filter(b => b.status !== 'active' && b.status !== 'suspended');
+  const suspended = businesses.filter(b => b.status === 'suspended');
   const active = businesses.filter(b => b.status === 'active');
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 pb-12">
       <div>
         <h2 className="font-display text-3xl font-bold tracking-tight text-white">Biznisi</h2>
-        <p className="mt-1 text-sm text-slate-400">Sve firme na POSLO ONE platformi, odobravanje i suspenzija.</p>
+        <p className="mt-1 text-sm text-slate-400">Sve firme na POSLO ONE platformi: odobravanje, suspenzija i brisanje. Suspendovana firma ne vidi panel i nije u katalogu.</p>
       </div>
 
       <div>
@@ -185,6 +186,36 @@ export default function MasterPanelPage() {
         </div>
       </div>
 
+      {suspended.length > 0 && (
+      <div>
+        <h2 className="text-sm font-bold text-red-400 uppercase tracking-wider mb-3">Suspendovani ({suspended.length})</h2>
+        <div className="space-y-3">
+          {suspended.map((b) => (
+            <div key={b.id} className="p-4 rounded-[var(--po-radius)] bg-gray-900/70 border border-red-500/20">
+              <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="font-bold text-white">{b.name}</p>
+                <p className="text-xs text-slate-400">{b.category} • {b.city} • {b.phone}</p>
+                <p className="text-xs text-slate-500">{b.owner_email}</p>
+              </div>
+              <div className="flex shrink-0 gap-2">
+              <button
+                onClick={() => updateStatus(b.id, 'active')}
+                disabled={updatingId === b.id}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl transition disabled:opacity-50"
+              >
+                {updatingId === b.id ? '...' : 'Aktiviraj'}
+              </button>
+              {deleteButton(b)}
+              </div>
+              </div>
+              {deleteBox(b)}
+            </div>
+          ))}
+        </div>
+      </div>
+      )}
+
       <div>
         <h2 className="text-sm font-bold text-emerald-400 uppercase tracking-wider mb-3">Aktivni biznisi ({active.length})</h2>
         <div className="space-y-3">
@@ -198,7 +229,7 @@ export default function MasterPanelPage() {
               </div>
               <div className="flex shrink-0 gap-2">
               <button
-                onClick={() => updateStatus(b.id, 'pending')}
+                onClick={() => updateStatus(b.id, 'suspended')}
                 disabled={updatingId === b.id}
                 className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-slate-300 text-xs font-bold rounded-xl transition disabled:opacity-50"
               >

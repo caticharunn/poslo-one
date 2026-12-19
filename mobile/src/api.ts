@@ -174,7 +174,7 @@ export function logoOf(url: string | null | undefined, slug?: string | null): st
   return u.startsWith('/') ? `${SITE}${u}` : u;
 }
 
-export type OwnerSummary = { name: string; logo: string | null; slug: string; today: number; newInquiries: number };
+export type OwnerSummary = { name: string; logo: string | null; slug: string; today: number; newInquiries: number; state?: 'active' | 'pending' | 'expired' };
 
 // Kartica "Tvoj biznis" na početnoj (isti API kao na webu); null ako korisnik nema firmu.
 export async function ownerSummary(): Promise<OwnerSummary | null> {

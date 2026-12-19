@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bankReference, hasPaidAccess, requiresPaymentSetup } from '../utils/billingAccess.ts';
+import { bankReference, hasPaidAccess, planExpired, requiresPaymentSetup } from '../utils/billingAccess.ts';
 import { trialDaysLeft, mapDodoStatus, verifyDodoSignature } from '../utils/dodo.ts';
 import crypto from 'node:crypto';
 
@@ -54,4 +54,16 @@ test('Dodo potpis (Standard Webhooks)', () => {
 test('trajno besplatna firma nikad ne mora plaćati', () => {
   assert.equal(hasPaidAccess({ billing_provider: 'free', billing_status: 'active' }), true);
   assert.equal(requiresPaymentSetup({ created_at: '2027-01-01T00:00:00Z', billing_provider: 'free' }, true, Date.parse('2027-03-01T00:00:00Z')), false);
+});
+
+test('planExpired: istekao datum zaključava, besplatne i stare firme ne', () => {
+  const now = Date.parse('2026-12-22T10:00:00Z');
+  assert.equal(planExpired({ created_at: '2026-11-21T10:00:00Z', plan_until: '2026-12-21T22:59:59Z' }, now), true);
+  assert.equal(planExpired({ created_at: '2026-11-21T10:00:00Z', plan_until: '2027-01-21T22:59:59Z' }, now), false);
+  assert.equal(planExpired({ created_at: '2026-12-10T10:00:00Z', plan_until: null }, now), false); // još u 30 dana probe
+  assert.equal(planExpired({ created_at: '2026-11-24T10:00:00Z', plan_until: null }, now), false); // proba do 24.12.
+  assert.equal(planExpired({ created_at: '2026-11-23T10:00:00Z', plan_until: null }, Date.parse('2026-12-24T10:00:00Z')), true);
+  assert.equal(planExpired({ created_at: '2026-09-01T10:00:00Z', plan_until: null }, now), false); // stara firma
+  assert.equal(planExpired({ created_at: '2026-11-21T10:00:00Z', plan_until: '2026-12-01T00:00:00Z', billing_provider: 'free' }, now), false);
+  assert.equal(planExpired({ created_at: '2026-11-21T10:00:00Z', plan_until: '2026-12-01T00:00:00Z', billing_provider: 'dodo', billing_status: 'active' }, now), false);
 });
