@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, BackHandler, PanResponder, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Animated, BackHandler, Linking, PanResponder, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Slot, router, usePathname } from 'expo-router';
 import { Easing } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -114,11 +114,21 @@ function Shell() {
       </View>
     );
   }
-  if (status === 'pending' || status === 'no-business' || status === 'error') {
-    const text = status === 'pending' ? 'Vaša firma čeka odobrenje. Javit ćemo vam se čim bude aktivna.' : status === 'no-business' ? 'Ovaj nalog nema firmu. Registrujte firmu da dobijete panel.' : 'Podatke nije moguće učitati. Provjerite internet i pokušajte ponovo.';
+  if (status === 'pending' || status === 'suspended' || status === 'expired' || status === 'no-business' || status === 'error') {
+    const BLOCK = {
+      pending: { title: 'Firma čeka odobrenje', text: 'Javit ćemo vam se čim bude aktivna.' },
+      suspended: { title: 'Firma je suspendovana', text: 'Panel i vaša stranica u katalogu su privremeno isključeni. Za ponovnu aktivaciju javite se POSLO ONE timu.' },
+      expired: { title: 'Pretplata je istekla', text: 'Uplatite pretplatu ili se javite POSLO ONE timu. Čim uplata bude potvrđena, panel se ponovo otvara i svi podaci su tu.' },
+      'no-business': { title: '', text: 'Ovaj nalog nema firmu. Registrujte firmu da dobijete panel.' },
+      error: { title: '', text: 'Podatke nije moguće učitati. Provjerite internet i pokušajte ponovo.' },
+    } as const;
+    const { title, text } = BLOCK[status];
+    const contact = status === 'suspended' || status === 'expired';
     return (
       <View style={{ flex: 1, backgroundColor: A.g950, paddingTop: insets.top, padding: 24, justifyContent: 'center', gap: 16 }}>
-        <T cls="text-center text-sm text-slate-300">{text}</T>
+        {title ? <T display cls="text-center text-xl font-extrabold text-white">{title}</T> : null}
+        <T cls="text-center text-sm leading-relaxed text-slate-300">{text}</T>
+        {contact ? <P onPress={() => Linking.openURL('mailto:info@poslo.one?subject=' + encodeURIComponent(status === 'expired' ? 'Pretplata POSLO ONE' : 'Suspendovana firma'))} cls="items-center rounded-xl py-3" style={{ backgroundColor: A.b500 }}><T cls="text-sm font-bold text-white">Pišite nam na info@poslo.one</T></P> : null}
         {status === 'no-business' ? <P onPress={() => router.replace('/registracija')} cls="items-center rounded-xl bg-blue-600 py-3"><T cls="text-sm font-bold text-white">Registruj firmu</T></P> : null}
         <P onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} cls="items-center rounded-xl border border-white/10 py-3"><T cls="text-sm font-semibold text-slate-200">Nazad</T></P>
       </View>

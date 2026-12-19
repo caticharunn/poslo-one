@@ -50,6 +50,13 @@ export function requiresPaymentSetup(row: BillingRow, enabled: boolean, now = Da
   return accessUntilMs(row) <= now;
 }
 
+// Pretplata istekla: panel se zaključava dok administrator ne produži plan_until (uplatnica).
+// Trajno besplatne, stare firme (bez datuma) i automatske pretplate se ne zaključavaju.
+export function planExpired(row: BillingRow, now = Date.now()) {
+  if (row.billing_provider === 'free' || isGrandfathered(row) || hasAutoRenewal(row)) return false;
+  return accessUntilMs(row) <= now;
+}
+
 // Podsjetnik pred istek: 7, 3 i 1 dan prije, i na dan isteka (do 3 dana poslije).
 export type ReminderKind = 'd7' | 'd3' | 'd1' | 'd0';
 export const REMINDER_RANK: Record<ReminderKind, number> = { d7: 1, d3: 2, d1: 3, d0: 4 };

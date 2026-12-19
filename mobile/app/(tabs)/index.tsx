@@ -3,7 +3,7 @@ import { RefreshControl, ScrollView } from 'react-native';
 import Image from '../../src/CImage';
 import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import Icon from '../../src/Icon';
 import { Img, Input, P, T, V, LG, useC } from '../../src/ui';
 import { FadeIn } from '../../src/motion';
@@ -25,7 +25,7 @@ const TEXT = {
     city: 'Grad:', view: 'Pregledaj →', firms: 'Firme', inCity: (c: string) => ` u gradu ${c}`, services: 'Usluge', book: 'Zakaži →',
     search: 'Pretraži firmu ili uslugu', noResults: 'Nema firme za ovu pretragu ili filter.', categories: 'Djelatnosti', soonTitle: 'Uskoro na POSLO ONE',
     all: 'Sve', cert: 'Certificirani partneri', noCert: 'Certificirani partneri stižu uskoro.', best: 'Najbolje ocijenjene', near: 'U blizini', nearAsk: 'Tražim lokaciju...', nearNo: 'Lokacija nije dostupna. Izaberite grad.', filters: 'Filteri', clear: 'Očisti', category: 'Djelatnost', allCats: 'Sve djelatnosti', sort: 'Poredaj', sortRec: 'Preporučeno', sortRating: 'Po ocjeni', sortName: 'Po nazivu', results: (n: number) => (n === 1 ? '1 firma' : `${n} firmi`), km: (n: number) => `~${n} km`, noReviews: 'Nova',
-    kicker: 'Tvoj biznis', today: (n: number) => (n === 0 ? 'Danas nema termina' : n === 1 ? '1 termin danas' : `${n} termina danas`), inquiries: (n: number) => (n === 1 ? '1 novi upit' : `${n} novih upita`), open: 'Otvori panel',
+    kicker: 'Tvoj biznis', today: (n: number) => (n === 0 ? 'Danas nema termina' : n === 1 ? '1 termin danas' : `${n} termina danas`), inquiries: (n: number) => (n === 1 ? '1 novi upit' : `${n} novih upita`), open: 'Otvori panel', waiting: 'Čeka odobrenje', expired: 'Pretplata je istekla',
     offline: 'Nema interneta. Povuci prema dolje za ponovno učitavanje.',
   },
   en: {
@@ -33,7 +33,7 @@ const TEXT = {
     city: 'City:', view: 'View →', firms: 'Businesses', inCity: (c: string) => ` in ${c}`, services: 'Services', book: 'Book →',
     search: 'Search a business or service', noResults: 'No business matches this search or filter.', categories: 'Categories', soonTitle: 'Coming to POSLO ONE',
     all: 'All', cert: 'Certified partners', noCert: 'Certified partners are coming soon.', best: 'Top rated', near: 'Nearby', nearAsk: 'Finding your location...', nearNo: 'Location unavailable. Pick a city.', filters: 'Filters', clear: 'Clear', category: 'Category', allCats: 'All categories', sort: 'Sort', sortRec: 'Recommended', sortRating: 'By rating', sortName: 'By name', results: (n: number) => (n === 1 ? '1 business' : `${n} businesses`), km: (n: number) => `~${n} km`, noReviews: 'New',
-    kicker: 'Your business', today: (n: number) => (n === 0 ? 'No bookings today' : n === 1 ? '1 booking today' : `${n} bookings today`), inquiries: (n: number) => (n === 1 ? '1 new inquiry' : `${n} new inquiries`), open: 'Open panel',
+    kicker: 'Your business', today: (n: number) => (n === 0 ? 'No bookings today' : n === 1 ? '1 booking today' : `${n} bookings today`), inquiries: (n: number) => (n === 1 ? '1 new inquiry' : `${n} new inquiries`), open: 'Open panel', waiting: 'Awaiting approval', expired: 'Subscription expired',
     offline: 'No internet. Pull down to reload.',
   },
 };
@@ -75,11 +75,18 @@ function OwnerCard({ data, t }: { data: OwnerSummary; t: (typeof TEXT)['bs'] }) 
           </V>
         </V>
         <V cls="mt-3 flex flex-wrap gap-2">
+          {data.state === 'pending' || data.state === 'expired' ? (
+            <V cls="flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1.5">
+              <Icon name="clock" size={14} color="#fcd34d" />
+              <T cls="text-xs font-semibold text-amber-300">{data.state === 'pending' ? t.waiting : t.expired}</T>
+            </V>
+          ) : (
           <V cls="flex items-center gap-1.5 rounded-full bg-white/[0.07] px-3 py-1.5">
             <Icon name="calendar" size={14} color="#e2e8f0" />
             <T cls="text-xs font-semibold text-slate-200">{t.today(data.today)}</T>
           </V>
-          {data.newInquiries > 0 ? (
+          )}
+          {data.state !== 'pending' && data.state !== 'expired' && data.newInquiries > 0 ? (
             <V cls="flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1.5">
               <Icon name="message" size={14} color="#fcd34d" />
               <T cls="text-xs font-semibold text-amber-300">{t.inquiries(data.newInquiries)}</T>
@@ -160,6 +167,18 @@ export default function Home() {
       AsyncStorage.setItem(key, JSON.stringify(v)).catch(() => {});
     }).catch(() => { fresh = true; setOwner((cur) => (cur === undefined ? null : cur)); });
   }, [user]);
+
+  // Pri svakom povratku na Početnu kartica se osvježi (npr. firma je u međuvremenu odobrena ili suspendovana).
+  const seen = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (!seen.current) { seen.current = true; return; }
+    if (!user) return;
+    ownerSummary().then((v) => {
+      ownerMemory[user.id] = v;
+      setOwner(v);
+      AsyncStorage.setItem(`poslo-dash-cache:owner:${user.id}`, JSON.stringify(v)).catch(() => {});
+    }).catch(() => {});
+  }, [user]));
 
   const askNear = async () => {
     if (here) return setMode('near');

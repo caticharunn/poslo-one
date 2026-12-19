@@ -50,7 +50,7 @@ export async function PATCH(request: NextRequest) {
   const result = await requireAdmin(request);
   if (!result.admin) return result.response;
   const body = await request.json().catch(() => null);
-  if (!body || typeof body.id !== 'string' || !['active', 'pending'].includes(body.status)) {
+  if (!body || typeof body.id !== 'string' || !['active', 'pending', 'suspended'].includes(body.status)) {
     return NextResponse.json({ error: 'Neispravan zahtjev.' }, { status: 400 });
   }
   const { data, error } = await result.admin
