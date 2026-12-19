@@ -84,9 +84,11 @@ export async function notifyClientStatus(
       return false;
     }
     let partnerName = 'POSLO ONE';
+    let ownerEmail = '';
     if (typeof row.business_id === 'string') {
-      const { data } = await admin.from('businesses').select('name').eq('id', row.business_id).maybeSingle();
+      const { data } = await admin.from('businesses').select('name, owner_email').eq('id', row.business_id).maybeSingle();
       if (data?.name) partnerName = String(data.name);
+      if (typeof data?.owner_email === 'string' && data.owner_email.includes('@')) ownerEmail = data.owner_email.trim();
     }
     const { subject, html } = buildClientMessage(kind, partnerName, row);
     const { Resend } = await import('resend');
@@ -94,6 +96,8 @@ export async function notifyClientStatus(
     const result = await resend.emails.send({
       from: `${partnerName.replace(/[<>"]/g, '')} <${FROM_ADDRESS}>`,
       to,
+      // Odgovor klijenta ide vlasniku firme, ne na info@poslo.one.
+      ...(ownerEmail ? { replyTo: ownerEmail } : {}),
       subject,
       html,
     });
