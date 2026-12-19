@@ -13,6 +13,9 @@ export default function MasterPanelPage() {
   const [businesses, setBusinesses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
+  const [typed, setTyped] = useState('');
+  const [deleteError, setDeleteError] = useState('');
 
   const authHeader = async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -57,6 +60,74 @@ export default function MasterPanelPage() {
     setUpdatingId(null);
   };
 
+  const askDelete = (b: { id: string; name: string }) => {
+    setDeleting({ id: b.id, name: b.name || '' });
+    setTyped('');
+    setDeleteError('');
+  };
+
+  const removeBusiness = async () => {
+    if (!deleting) return;
+    setUpdatingId(deleting.id);
+    setDeleteError('');
+    const headers = await authHeader();
+    const response = headers
+      ? await fetch('/api/master/businesses', {
+          method: 'DELETE',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: deleting.id, confirm: typed }),
+        })
+      : null;
+    const result = response ? await response.json().catch(() => ({})) : {};
+    if (!response?.ok) {
+      setDeleteError(result.error || 'Brisanje nije uspjelo.');
+      setUpdatingId(null);
+      return;
+    }
+    setDeleting(null);
+    await loadBusinesses();
+    setUpdatingId(null);
+  };
+
+  const deleteBox = (b: { id: string; name: string }) =>
+    deleting?.id === b.id ? (
+      <div className="mt-3 space-y-2 rounded-xl border border-red-500/30 bg-red-500/[0.06] p-3">
+        <p className="text-xs leading-relaxed text-red-200">
+          Briše se zauvijek: firma, usluge, svi termini, uposlenici, recenzije i plaćanja. Vlasnikov račun ostaje, ali bez firme.
+          Za potvrdu upiši tačno ime firme: <span className="font-bold text-white">{b.name}</span>
+        </p>
+        <input
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          placeholder={b.name}
+          className="w-full rounded-lg border border-white/10 bg-gray-950 px-3 py-2 text-sm text-white outline-none focus:border-red-400"
+        />
+        {deleteError && <p className="text-xs text-red-300">{deleteError}</p>}
+        <div className="flex gap-2">
+          <button
+            onClick={removeBusiness}
+            disabled={typed.trim() !== (b.name || '').trim() || updatingId === b.id}
+            className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-red-500 disabled:opacity-40"
+          >
+            {updatingId === b.id ? 'Brišem...' : 'Obriši zauvijek'}
+          </button>
+          <button onClick={() => setDeleting(null)} className="rounded-xl bg-gray-800 px-4 py-2 text-xs font-bold text-slate-300 hover:bg-gray-700">
+            Odustani
+          </button>
+        </div>
+      </div>
+    ) : null;
+
+  const deleteButton = (b: { id: string; name: string }) => (
+    <button
+      onClick={() => askDelete(b)}
+      disabled={updatingId === b.id}
+      className="px-4 py-2 bg-red-600/15 hover:bg-red-600/25 text-red-300 text-xs font-bold rounded-xl transition disabled:opacity-50"
+    >
+      Obriši
+    </button>
+  );
+
   if (authorized === null || loading) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center text-sm text-gray-400">
@@ -90,12 +161,14 @@ export default function MasterPanelPage() {
             <p className="text-slate-500 text-sm">Nema zahtjeva na čekanju.</p>
           )}
           {pending.map((b) => (
-            <div key={b.id} className="flex items-center justify-between p-4 rounded-[var(--po-radius)] bg-gray-900/70 border border-amber-500/20">
+            <div key={b.id} className="p-4 rounded-[var(--po-radius)] bg-gray-900/70 border border-amber-500/20">
+              <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="font-bold text-white">{b.name}</p>
                 <p className="text-xs text-slate-400">{b.category} • {b.city} • {b.phone}</p>
                 <p className="text-xs text-slate-500">{b.owner_email}</p>
               </div>
+              <div className="flex shrink-0 gap-2">
               <button
                 onClick={() => updateStatus(b.id, 'active')}
                 disabled={updatingId === b.id}
@@ -103,6 +176,10 @@ export default function MasterPanelPage() {
               >
                 {updatingId === b.id ? '...' : 'Odobri'}
               </button>
+              {deleteButton(b)}
+              </div>
+              </div>
+              {deleteBox(b)}
             </div>
           ))}
         </div>
@@ -112,12 +189,14 @@ export default function MasterPanelPage() {
         <h2 className="text-sm font-bold text-emerald-400 uppercase tracking-wider mb-3">Aktivni biznisi ({active.length})</h2>
         <div className="space-y-3">
           {active.map((b) => (
-            <div key={b.id} className="flex items-center justify-between p-4 rounded-[var(--po-radius)] bg-gray-900/70 border border-white/[0.07]">
+            <div key={b.id} className="p-4 rounded-[var(--po-radius)] bg-gray-900/70 border border-white/[0.07]">
+              <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="font-bold text-white">{b.name}</p>
                 <p className="text-xs text-slate-400">{b.category} • {b.city} • {b.phone}</p>
                 <p className="text-xs text-slate-500">{b.owner_email}</p>
               </div>
+              <div className="flex shrink-0 gap-2">
               <button
                 onClick={() => updateStatus(b.id, 'pending')}
                 disabled={updatingId === b.id}
@@ -125,6 +204,10 @@ export default function MasterPanelPage() {
               >
                 Suspenduj
               </button>
+              {deleteButton(b)}
+              </div>
+              </div>
+              {deleteBox(b)}
             </div>
           ))}
         </div>
