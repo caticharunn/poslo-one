@@ -158,8 +158,8 @@ export async function POST(request: NextRequest) {
                     '<p style="font-size:14px;margin:0 0 16px 0;">Postovani ' + reservation.clientName + ', vas termin je uspjesno otkazan.</p>' +
                     '<p style="font-size:14px;margin:0 0 4px 0;"><b>Usluga:</b> ' + reservation.partnerName + ' - ' + reservation.packageName + ' (' + reservation.price + ')</p>' +
                     '<p style="font-size:14px;margin:0 0 16px 0;"><b>Otkazani termin:</b> ' + displayDate + ' u ' + reservation.time + '</p>' +
-                    '<p style="font-size:14px;margin:0 0 16px 0;">Ukoliko zelis, mozes zakazati novi termin bilo kada preko nase platforme.</p>' +
-                    '<p style="font-size:13px;color:#6b7280;margin:0;">S postovanjem,<br>' + reservation.partnerName + ' & POSLO ONE</p>' +
+                    '<p style="font-size:14px;margin:0 0 16px 0;">Novi termin možeš zakazati bilo kada u aplikaciji POSLO ONE.</p>' +
+                    '<p style="font-size:13px;color:#6b7280;margin:0;">S poštovanjem,<br>' + reservation.partnerName + ' & POSLO ONE</p>' +
                     '</td></tr></table>';
 
                 // Mail vlasniku
@@ -188,6 +188,7 @@ export async function POST(request: NextRequest) {
                     const clientResult = await resend.emails.send({
                         from: FROM_EMAIL,
                         to: reservation.clientEmail,
+                        ...(reservation.ownerEmail ? { replyTo: reservation.ownerEmail } : {}),
                         subject: 'Otkazan termin - ' + reservation.partnerName,
                         html: clientHtml
                     });

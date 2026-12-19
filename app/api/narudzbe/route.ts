@@ -402,14 +402,16 @@ export async function POST(request: NextRequest) {
                         '<p style="font-size:14px;margin:0 0 4px 0;"><b>' + (en ? 'Service' : 'Usluga') + ':</b> ' + h(partnerName) + ' - ' + h(packageName) + ' (' + h(en && price === 'Na upit' ? 'On request' : price) + ')</p>' +
                         whenHtml +
                         '<p style="font-size:14px;margin:0 0 16px 0;">' + (en
-                            ? 'See you soon! If you need to change or cancel, you can do it directly on our platform.'
-                            : 'Vidimo se u dogovoreno vrijeme! Ako budes zelio pomjeriti ili otkazati termin, mozes to uciniti direktno preko nase platforme.') + '</p>' +
-                        '<p style="font-size:13px;color:#6b7280;margin:0;">' + (en ? 'Kind regards,' : 'S postovanjem,') + '<br>' + h(partnerName) + ' & POSLO ONE</p>' +
+                            ? 'See you soon! If you cannot come, you can cancel in the POSLO ONE app (Bookings). You can also reply to this e-mail, it goes straight to the business.'
+                            : 'Vidimo se u dogovoreno vrijeme! Ako ne možeš doći, termin možeš otkazati u aplikaciji POSLO ONE (Termini). Na ovaj e-mail možeš i odgovoriti, poruka ide direktno firmi.') + '</p>' +
+                        '<p style="font-size:13px;color:#6b7280;margin:0;">' + (en ? 'Kind regards,' : 'S poštovanjem,') + '<br>' + h(partnerName) + ' & POSLO ONE</p>' +
                         '</td></tr></table>';
 
                     const clientResult = await resend.emails.send({
                         from: fromHeader,
                         to: clientEmail,
+                        // Odgovor klijenta ide vlasniku firme, ne na info@poslo.one.
+                        ...(business.owner_email ? { replyTo: String(business.owner_email) } : {}),
                         subject: en
                             ? (autoConfirm ? 'Booking confirmed - ' : 'Booking request sent - ') + partnerName
                             : (autoConfirm ? 'Termin potvrđen - ' : 'Zahtjev za termin poslan - ') + partnerName,
