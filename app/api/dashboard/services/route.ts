@@ -4,6 +4,7 @@ import { parseServicePrice } from '../../../../utils/servicePrice';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { canEditCatalogData, PLAN_LOCK_MESSAGE } from '../../../../utils/plan';
 import { MEDIA_BUCKET, listServicePhotos, servicesFolder } from '../../../../utils/gallery';
+import { normalizeDetails } from '../../../../utils/amenities';
 
 // Starter paket ne mijenja usluge i cijene (to radi POSLO ONE za njih).
 async function planLocked(admin: SupabaseClient, businessId: string) {
@@ -25,6 +26,8 @@ function serviceFields(body: Record<string, unknown>) {
     ...priceFields,
     // Grupa (npr. "Šišanje") se mijenja samo ako je poslana, da stariji klijenti ne obrišu grupu.
     ...('group_name' in body ? { group_name: typeof body.group_name === 'string' ? body.group_name.trim().replace(/\s+/g, ' ').slice(0, 40) || null : null } : {}),
+    // Sadržaji (WiFi, parking...) i za smještaj kvadratura, osobe i kreveti; mijenjaju se samo ako su poslani.
+    ...('details' in body ? { details: normalizeDetails(body.details) } : {}),
   };
 }
 
@@ -37,8 +40,11 @@ export async function GET(request: NextRequest) {
     .eq('business_id', result.context.businessId)
     .order('created_at', { ascending: false });
   if (error) return NextResponse.json({ error: 'Usluge nije moguće učitati.' }, { status: 500 });
+  // Sadržaji se čitaju posebno: ako kolona još ne postoji, usluge rade kao prije.
+  const extra = await result.context.admin.from('services').select('id, details').eq('business_id', result.context.businessId);
+  const details = new Map((extra.error ? [] : extra.data || []).map((r) => [String(r.id), r.details || {}]));
   // Usluge koje su uposlenici sami dodali dobiju ime uposlenika (vlasnik ih vidi i može urediti ili obrisati).
-  const list = data || [];
+  const list = (data || []).map((s) => ({ ...s, details: details.get(String(s.id)) || {} }));
   if (!list.some((s) => s.employee_id)) return NextResponse.json({ services: list });
   const staff = await result.context.admin.from('employees').select('id, name').eq('business_id', result.context.businessId);
   const names = new Map((staff.data || []).map((e) => [String(e.id), String(e.name)]));

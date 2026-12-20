@@ -3,16 +3,18 @@ import Icon, { type IconName } from '../Icon';
 import Image from '../CImage';
 import { P, T, V, LG } from '../ui';
 import Photos from './Photos';
-import { splitDesc } from '../shared/serviceDesc';
+import { Amenities, Description, Facts } from './ServiceInfo';
+import type { AmenityIcon, ServiceDetails } from '../shared/amenities';
 
 // Izgled liste usluga ovisi o djelatnosti, da firma s puno usluga (npr. frizer s 15 usluga) ne traži dugo listanje:
 // list     = kompaktni redovi, dodir otvara detalje (frizeri i beauty, zdravlje, ostale usluge)
 // courts   = isti kompaktni redovi, naslov "Izaberite teren" (sport i rekreacija)
-// packages = kartice paketa sa stavkama "Uključeno" (autopraonice i dubinsko, agencije za čišćenje)
+// packages = kartice paketa sa sadržajima "Uključeno" (autopraonice i dubinsko, agencije za čišćenje)
 // units    = velike kartice sa slikama, cijena po noći (vile i apartmani)
 // inquiry  = dugmad s nazivima usluga, bez termina (građevina, solarni sistemi, sve "na upit")
 export type Layout = 'list' | 'courts' | 'packages' | 'units' | 'inquiry';
-export type Pkg = { id: string; serviceId: string; name: string; price: string; duration: string; durationMinutes: number; badge?: string; desc: string; features: string[]; photos: string[]; group?: string; ownerEmployee?: string };
+export type Pkg = { id: string; serviceId: string; name: string; price: string; duration: string; durationMinutes: number; badge?: string; desc: string; features: string[]; photos: string[]; group?: string; ownerEmployee?: string;
+  amenities?: { label: string; icon: AmenityIcon }[]; details?: ServiceDetails };
 
 export function layoutFor(category: string, isStay: boolean, inquiryOnly: boolean): Layout {
   if (isStay) return 'units';
@@ -43,21 +45,6 @@ function Radio({ on }: { on: boolean }) {
   return (
     <V cls={`h-6 w-6 items-center justify-center rounded-full border ${on ? 'border-blue-500 bg-blue-500' : 'border-white/20'}`}>
       {on ? <T cls="text-xs font-bold text-white">✓</T> : null}
-    </V>
-  );
-}
-
-function Items({ items, t, small }: { items: string[]; t: any; small?: boolean }) {
-  if (!items.length) return null;
-  return (
-    <V cls={small ? 'mt-3 space-y-1.5' : 'space-y-2 border-t border-white/5 pt-4'}>
-      {!small ? <T cls="mb-1 text-[10px] font-bold uppercase tracking-widest text-gray-500">{t.included}</T> : null}
-      {items.map((f, i) => (
-        <V key={`${i}-${f}`} cls="flex flex-row items-start gap-2">
-          <T cls="text-xs font-bold text-blue-400">✓</T>
-          <T cls="flex-1 text-xs leading-relaxed text-gray-300">{f}</T>
-        </V>
-      ))}
     </V>
   );
 }
@@ -96,8 +83,8 @@ function CompactList({ packages, selected, onPick, t, width, thumbs }: { package
     <V cls="overflow-hidden rounded-3xl border border-white/10 bg-[#0b0f19]">
       {shown.map((pkg, i) => {
         const on = selected?.id === pkg.id;
-        const { intro, items } = splitDesc(pkg.desc, pkg.features);
-        const hasMore = !!intro || items.length > 0;
+        const amenities = pkg.amenities || [];
+        const hasMore = !!pkg.desc.trim() || amenities.length > 0;
         return (
           <P key={pkg.id} onPress={() => onPick(pkg)} pressedCls="opacity-90" cls={`px-4 py-4 ${i > 0 ? 'border-t border-white/10' : ''} ${on ? 'bg-blue-500/10' : ''}`} accessibilityRole="radio" accessibilityState={{ selected: on }}>
             <V cls="flex flex-row items-center gap-3">
@@ -122,8 +109,8 @@ function CompactList({ packages, selected, onPick, t, width, thumbs }: { package
             </V>
             {on && hasMore ? (
               <V cls="mt-3">
-                {intro ? <T cls="text-xs leading-relaxed text-gray-400">{intro}</T> : null}
-                <Items items={items} t={t} small />
+                <Description desc={pkg.desc} small />
+                <Amenities items={amenities} small />
               </V>
             ) : null}
           </P>
@@ -136,7 +123,6 @@ function CompactList({ packages, selected, onPick, t, width, thumbs }: { package
 
 // Velika kartica: paketi (autopraonice, čišćenje) i smještaj (slike na vrhu, cijena po noći).
 function BigCard({ pkg, on, onPick, t, width, stay }: { pkg: Pkg; on: boolean; onPick: (p: Pkg) => void; t: any; width: number; stay: boolean }) {
-  const { intro, items } = splitDesc(pkg.desc, pkg.features);
   const pad = stay ? 24 : 20;
   return (
     <P onPress={() => onPick(pkg)} pressedCls="opacity-90" cls={`overflow-hidden rounded-3xl border ${on ? 'border-blue-500' : 'border-white/10'}`} accessibilityRole="radio" accessibilityState={{ selected: on }}>
@@ -163,8 +149,9 @@ function BigCard({ pkg, on, onPick, t, width, stay }: { pkg: Pkg; on: boolean; o
             {stay && pkg.price !== 'Na upit' ? <T cls="text-[11px] font-semibold text-gray-400">{t.perNight}</T> : null}
           </V>
         </V>
-        {intro ? <T cls="mb-4 text-xs leading-relaxed text-gray-400">{intro}</T> : null}
-        <Items items={items} t={t} />
+        {stay && pkg.details ? <V cls="mb-3"><Facts details={pkg.details} /></V> : null}
+        {pkg.desc.trim() ? <V cls="mb-4"><Description desc={pkg.desc} /></V> : null}
+        <Amenities items={pkg.amenities || []} stay={stay} />
         <V cls="mt-5 flex flex-row items-center justify-between border-t border-white/5 pt-4">
           <T cls="text-xs font-semibold text-gray-400">{on ? t.selected : t.clickToSelect}</T>
           <Radio on={on} />
@@ -176,7 +163,8 @@ function BigCard({ pkg, on, onPick, t, width, stay }: { pkg: Pkg; on: boolean; o
 
 // Upit: usluge kao dugmad u redovima (bez dugih kartica), ispod opis odabrane usluge.
 function InquiryChips({ packages, selected, onPick, t, width }: { packages: Pkg[]; selected: Pkg | null; onPick: (p: Pkg) => void; t: any; width: number }) {
-  const sel = selected ? splitDesc(selected.desc, selected.features) : null;
+  // Izabrana usluga dolazi iz stanja stranice; sadržaji na jeziku aplikacije su u listi.
+  const selAmenities = packages.find((p) => p.id === selected?.id)?.amenities || [];
   return (
     <V cls="rounded-3xl border border-white/10 bg-[#0b0f19] p-5">
       <V cls="flex flex-row flex-wrap gap-2">
@@ -190,11 +178,11 @@ function InquiryChips({ packages, selected, onPick, t, width }: { packages: Pkg[
           );
         })}
       </V>
-      {selected && sel && (sel.intro || sel.items.length) ? (
+      {selected && (selected.desc.trim() || selAmenities.length || selected.photos.length) ? (
         <V cls="mt-4 border-t border-white/10 pt-4">
           {selected.photos.length ? <Photos photos={selected.photos} width={width - 40} /> : null}
-          {sel.intro ? <T cls="text-xs leading-relaxed text-gray-400">{sel.intro}</T> : null}
-          <Items items={sel.items} t={t} small />
+          <Description desc={selected.desc} small />
+          <Amenities items={selAmenities} small />
         </V>
       ) : null}
     </V>

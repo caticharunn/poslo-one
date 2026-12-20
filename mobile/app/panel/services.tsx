@@ -9,14 +9,18 @@ import { formatServicePrice } from '../../src/shared/servicePrice';
 import { canEditCatalogData, setupEndsAt } from '../../src/shared/plan';
 import ServicePhotos, { type ServicePhoto } from '../../src/panel/ServicePhotos';
 import CoverManager from '../../src/panel/CoverManager';
+import AmenityPicker from '../../src/panel/AmenityPicker';
+import { normalizeDetails, type ServiceDetails } from '../../src/shared/amenities';
+import { categoryOf } from '../../src/shared/catalog';
+import { isStayCategory } from '../../src/shared/stay';
 
 // Usluge i cijene: prepisano iz app/dashboard/services/page.tsx.
 
 const MONTHS_GEN = ['januara', 'februara', 'marta', 'aprila', 'maja', 'juna', 'jula', 'augusta', 'septembra', 'oktobra', 'novembra', 'decembra'];
 const fmtDay = (t: number) => { const d = new Date(t); return `${d.getDate()}. ${MONTHS_GEN[d.getMonth()]}`; };
-type Service = { id: string; name: string; description: string | null; duration: string | null; price: number | null; price_on_request?: boolean | null; group_name?: string | null; employee_name?: string | null };
-type Draft = { id: string; name: string; description: string; duration: string; price: string; priceOnRequest: boolean; group: string };
-const EMPTY: Draft = { id: '', name: '', description: '', duration: '', price: '', priceOnRequest: false, group: '' };
+type Service = { id: string; name: string; description: string | null; duration: string | null; price: number | null; price_on_request?: boolean | null; group_name?: string | null; employee_name?: string | null; details?: unknown };
+type Draft = { id: string; name: string; description: string; duration: string; price: string; priceOnRequest: boolean; group: string; details: ServiceDetails };
+const EMPTY: Draft = { id: '', name: '', description: '', duration: '', price: '', priceOnRequest: false, group: '', details: {} };
 const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
 const INPUT = 'mt-2 w-full rounded-[8px] bg-white/[0.05] px-3 py-2.5 text-base text-white';
 
@@ -74,7 +78,7 @@ export default function ServicesPage() {
     try {
       const response = await dashFetch('/api/dashboard/services', {
         method: draft.id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...(draft.id ? { id: draft.id } : {}), name: draft.name.trim(), description: draft.description.trim(), duration: draft.duration.trim() || null, group_name: draft.group.trim() || null, ...(draft.priceOnRequest ? { price_on_request: true } : { price, price_on_request: false }) }),
+        body: JSON.stringify({ ...(draft.id ? { id: draft.id } : {}), name: draft.name.trim(), description: draft.description.trim(), duration: draft.duration.trim() || null, group_name: draft.group.trim() || null, details: draft.details, ...(draft.priceOnRequest ? { price_on_request: true } : { price, price_on_request: false }) }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Uslugu nije moguće sačuvati.');
@@ -147,7 +151,8 @@ export default function ServicesPage() {
             ) : null}
             <T cls="mt-1 text-[11px] text-slate-500">Kad usluge imaju bar dvije grupe, kupci ih vide razvrstane, bez dugog listanja.</T>
           </V>
-          <V><T cls="text-xs font-medium text-slate-300">Opis</T><Input cls={`${INPUT} min-h-[110px]`} multiline textAlignVertical="top" maxLength={1000} placeholder={"Kratak opis usluge\n- Prva stavka\n- Druga stavka"} value={draft.description} onChangeText={(v) => setDraft({ ...draft, description: v })} /><T cls="mt-1 text-[11px] text-slate-500">Svaku stavku napišite u novom redu (npr. „- Usisavanje”). Kupci je vide kao listu s kvačicama.</T></V>
+          <V><T cls="text-xs font-medium text-slate-300">Opis</T><Input cls={`${INPUT} min-h-[110px]`} multiline textAlignVertical="top" maxLength={1000} placeholder="Kratak opis usluge, npr. 5 minuta hoda do Starog mosta." value={draft.description} onChangeText={(v) => setDraft({ ...draft, description: v })} /><T cls="mt-1 text-[11px] text-slate-500">Prva rečenica se ističe. Sadržaje (WiFi, parking...) birajte ispod, ne u opisu.</T></V>
+          <AmenityPicker category={categoryOf(business.category)} stay={isStayCategory(categoryOf(business.category))} value={draft.details} onChange={(d) => setDraft({ ...draft, details: d })} />
           <V>
             <T cls="text-xs font-medium text-slate-300">Cijena</T>
             <V cls="mt-2 flex flex-row gap-4">
@@ -181,7 +186,7 @@ export default function ServicesPage() {
               </V>
               {!locked ? (
                 <V cls="flex flex-row gap-2">
-                  <P onPress={() => { setError(''); setMessage(''); setDraft({ id: service.id, name: service.name, description: service.description || '', duration: service.duration || '', price: service.price != null ? String(service.price) : '', priceOnRequest: !!service.price_on_request, group: service.group_name || '' }); }} cls="min-h-10 justify-center rounded-lg border border-white/10 px-3">
+                  <P onPress={() => { setError(''); setMessage(''); setDraft({ id: service.id, name: service.name, description: service.description || '', duration: service.duration || '', price: service.price != null ? String(service.price) : '', priceOnRequest: !!service.price_on_request, group: service.group_name || '', details: normalizeDetails(service.details) }); }} cls="min-h-10 justify-center rounded-lg border border-white/10 px-3">
                     <T cls="text-xs font-semibold text-slate-200">Uredi</T>
                   </P>
                   <P onPress={() => remove(service)} cls="min-h-10 justify-center rounded-lg border border-red-500/30 px-3"><T cls="text-xs font-semibold text-red-300">Obriši</T></P>
