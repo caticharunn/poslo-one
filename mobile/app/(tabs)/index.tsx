@@ -9,7 +9,7 @@ import { Img, Input, P, T, V, LG, useC } from '../../src/ui';
 import { FadeIn } from '../../src/motion';
 import { useLang, useT } from '../../src/lang';
 import { useAuth } from '../../src/auth';
-import { getCatalog, logoOf, ownerSummary, prefetchBusinesses, type CatalogBusiness, type OwnerSummary } from '../../src/api';
+import { getCatalog, lastMinuteOffers, logoOf, ownerSummary, prefetchBusinesses, type CatalogBusiness, type LastMinuteOffer, type OwnerSummary } from '../../src/api';
 import { CATALOG_CATEGORIES, categoryBySlug, categoryText } from '../../src/shared/catalog';
 import { cityCoords, distanceKm } from '../../src/shared/bihCities';
 import { partnerInitials } from '../../src/shared/partnerLogos';
@@ -25,7 +25,7 @@ const TEXT = {
     city: 'Grad:', view: 'Pregledaj →', firms: 'Firme', inCity: (c: string) => ` u gradu ${c}`, services: 'Usluge', book: 'Zakaži →',
     search: 'Pretraži firmu ili uslugu', noResults: 'Nema firme za ovu pretragu ili filter.', categories: 'Djelatnosti', soonTitle: 'Uskoro na POSLO ONE',
     all: 'Sve', cert: 'Certificirani partneri', noCert: 'Certificirani partneri stižu uskoro.', best: 'Najbolje ocijenjene', near: 'U blizini', nearAsk: 'Tražim lokaciju...', nearNo: 'Lokacija nije dostupna. Izaberite grad.', filters: 'Filteri', clear: 'Očisti', category: 'Djelatnost', allCats: 'Sve djelatnosti', sort: 'Poredaj', sortRec: 'Preporučeno', sortRating: 'Po ocjeni', sortName: 'Po nazivu', results: (n: number) => (n === 1 ? '1 firma' : `${n} firmi`), km: (n: number) => `~${n} km`, noReviews: 'Nova',
-    kicker: 'Tvoj biznis', today: (n: number) => (n === 0 ? 'Danas nema termina' : n === 1 ? '1 termin danas' : `${n} termina danas`), inquiries: (n: number) => (n === 1 ? '1 novi upit' : `${n} novih upita`), open: 'Otvori panel', waiting: 'Čeka odobrenje', expired: 'Pretplata je istekla',
+    kicker: 'Tvoj biznis', today: (n: number) => (n === 0 ? 'Danas nema termina' : n === 1 ? '1 termin danas' : `${n} termina danas`), inquiries: (n: number) => (n === 1 ? '1 novi upit' : `${n} novih upita`), open: 'Otvori panel', lastMinute: 'Last minute danas', lastMinuteSub: 'Slobodni termini za danas, zakaži odmah', waiting: 'Čeka odobrenje', expired: 'Pretplata je istekla',
     offline: 'Nema interneta. Povuci prema dolje za ponovno učitavanje.',
   },
   en: {
@@ -33,7 +33,7 @@ const TEXT = {
     city: 'City:', view: 'View →', firms: 'Businesses', inCity: (c: string) => ` in ${c}`, services: 'Services', book: 'Book →',
     search: 'Search a business or service', noResults: 'No business matches this search or filter.', categories: 'Categories', soonTitle: 'Coming to POSLO ONE',
     all: 'All', cert: 'Certified partners', noCert: 'Certified partners are coming soon.', best: 'Top rated', near: 'Nearby', nearAsk: 'Finding your location...', nearNo: 'Location unavailable. Pick a city.', filters: 'Filters', clear: 'Clear', category: 'Category', allCats: 'All categories', sort: 'Sort', sortRec: 'Recommended', sortRating: 'By rating', sortName: 'By name', results: (n: number) => (n === 1 ? '1 business' : `${n} businesses`), km: (n: number) => `~${n} km`, noReviews: 'New',
-    kicker: 'Your business', today: (n: number) => (n === 0 ? 'No bookings today' : n === 1 ? '1 booking today' : `${n} bookings today`), inquiries: (n: number) => (n === 1 ? '1 new inquiry' : `${n} new inquiries`), open: 'Open panel', waiting: 'Awaiting approval', expired: 'Subscription expired',
+    kicker: 'Your business', today: (n: number) => (n === 0 ? 'No bookings today' : n === 1 ? '1 booking today' : `${n} bookings today`), inquiries: (n: number) => (n === 1 ? '1 new inquiry' : `${n} new inquiries`), open: 'Open panel', lastMinute: 'Last minute today', lastMinuteSub: 'Free slots for today, book now', waiting: 'Awaiting approval', expired: 'Subscription expired',
     offline: 'No internet. Pull down to reload.',
   },
 };
@@ -56,6 +56,45 @@ const ownerMemory: Record<string, OwnerSummary | null | undefined> = {};
 /** Mjesto za karticu dok prvi put stižu podaci (iste visine, pa ekran ne skače). */
 function OwnerSkeleton() {
   return <V cls="mb-6 h-[84px] rounded-3xl border border-white/[0.06] bg-white/[0.04]" />;
+}
+
+// "Last minute danas": ponude firmi za danas (najbliža vremena), dodir otvara firmu s tim terminom.
+function LastMinuteStrip({ offers, t }: { offers: LastMinuteOffer[]; t: (typeof TEXT)['bs'] }) {
+  if (!offers.length) return null;
+  return (
+    <V cls="mt-6">
+      <T display cls="text-xl font-bold tracking-tight text-white">{t.lastMinute}</T>
+      <T cls="mb-3 mt-0.5 text-xs text-slate-400">{t.lastMinuteSub}</T>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
+        {offers.map((o) => (
+          <P key={o.id} onPress={() => router.push({ pathname: '/firma/[slug]', params: { slug: o.business.slug, lm: o.id } })} cls="w-60 rounded-2xl border border-amber-500/25 bg-white/[0.04] p-3.5">
+            <V cls="flex-row items-center gap-2.5">
+              <V cls="h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-white/10">
+                {o.business.logo_url ? <Img uri={logoOf(o.business.logo_url, o.business.slug)} cls="h-full w-full object-cover" /> : <T cls="text-sm font-bold text-white">{partnerInitials(o.business.name)}</T>}
+              </V>
+              <V cls="min-w-0 flex-1">
+                <T cls="text-sm font-bold text-white" numberOfLines={1}>{o.business.name}</T>
+                <T cls="text-xs text-slate-400" numberOfLines={1}>{o.service_name}{o.business.city ? ` · ${o.business.city}` : ''}</T>
+              </V>
+              {o.discount_pct ? <V cls="rounded-full bg-red-500/15 px-2 py-1"><T cls="text-[11px] font-bold text-red-300">-{o.discount_pct}%</T></V> : null}
+            </V>
+            <V cls="mt-2.5 flex-row flex-wrap" style={{ gap: 5 }}>
+              {o.times.slice(0, 4).map((tm) => (
+                <V key={tm} cls="rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-2 py-1"><T cls="text-xs font-bold text-emerald-300">{tm}</T></V>
+              ))}
+              {o.times.length > 4 ? <T cls="self-center text-xs text-slate-400">+{o.times.length - 4}</T> : null}
+            </V>
+            {o.price !== null && o.new_price !== null ? (
+              <V cls="mt-2 flex-row items-center gap-2">
+                {o.discount_pct ? <T cls="text-xs text-slate-500 line-through">{o.price} KM</T> : null}
+                <T cls="text-sm font-extrabold text-white">{o.new_price} KM</T>
+              </V>
+            ) : null}
+          </P>
+        ))}
+      </ScrollView>
+    </V>
+  );
 }
 
 function OwnerCard({ data, t }: { data: OwnerSummary; t: (typeof TEXT)['bs'] }) {
@@ -113,6 +152,8 @@ export default function Home() {
   const { user } = useAuth();
   const [businesses, setBusinesses] = useState<CatalogBusiness[]>([]);
   const [failed, setFailed] = useState(false);
+  const [lastMinute, setLastMinute] = useState<LastMinuteOffer[]>([]);
+  const loadLastMinute = useCallback(() => { lastMinuteOffers().then(setLastMinute).catch(() => {}); }, []);
   const [refreshing, setRefreshing] = useState(false);
   // Kartica "Tvoj biznis" se pamti na telefonu: pri svakom ulasku stoji odmah, bez treptanja.
   // Samo prvi put poslije prijave čeka siva kartica dok stignu podaci (briše se pri odjavi).
@@ -141,7 +182,8 @@ export default function Home() {
     } finally {
       setRefreshing(false);
     }
-  }, []);
+    loadLastMinute();
+  }, [loadLastMinute]);
   useEffect(() => {
     AsyncStorage.getItem('poslo_catalog').then((v) => {
       if (!v) return;
@@ -172,13 +214,14 @@ export default function Home() {
   const seen = useRef(false);
   useFocusEffect(useCallback(() => {
     if (!seen.current) { seen.current = true; return; }
+    loadLastMinute();
     if (!user) return;
     ownerSummary().then((v) => {
       ownerMemory[user.id] = v;
       setOwner(v);
       AsyncStorage.setItem(`poslo-dash-cache:owner:${user.id}`, JSON.stringify(v)).catch(() => {});
     }).catch(() => {});
-  }, [user]));
+  }, [user, loadLastMinute]));
 
   const askNear = async () => {
     if (here) return setMode('near');
@@ -402,7 +445,8 @@ export default function Home() {
           firms
         ) : (
           <>
-            <T display cls="mb-6 text-xl font-bold tracking-tight text-white">{t.categories}</T>
+            <LastMinuteStrip offers={selectedCity === ALL ? lastMinute : lastMinute.filter((o) => o.business.city.trim() === selectedCity)} t={t} />
+            <T display cls="mb-6 mt-6 text-xl font-bold tracking-tight text-white">{t.categories}</T>
             {categoryCards}
             <V cls="mt-12">{firms}</V>
           </>

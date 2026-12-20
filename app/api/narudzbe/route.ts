@@ -10,6 +10,7 @@ import { CHECK_OUT_TIME, isStayCategory, nightsOf, planStay } from '../../../uti
 import { retryFetch } from '../../../utils/supabaseRetryFetch';
 import { isDemoBlocked, DEMO_BLOCK_MESSAGE } from '../../../utils/demoAccount';
 import { sendNativeToUsers } from '../../../utils/fcm';
+import { discountedPrice, offerApplies, serviceMatches } from '../../../utils/waitlistRules';
 import { isValidName, isValidPhone, normalizePhone, profileContact } from '../../../utils/customerContact';
 import { normalizeSchedule, slotAllowed } from '../../../utils/schedule';
 import { offerFor, pickEmployeeId } from '../../../utils/employees';
@@ -177,6 +178,19 @@ export async function POST(request: NextRequest) {
             }
         }
 
+        // Last minute: termin iz današnje ponude firme dobija popust (server računa, ne aplikacija).
+        if (!stayPlan && !serviceResult.data.price_on_request) {
+            const lm = await supabase.from('last_minute_offers')
+                .select('service_id, offer_date, times, discount_pct, removed_at')
+                .eq('business_id', business.id).eq('service_id', serviceResult.data.id).eq('offer_date', datePart).maybeSingle();
+            const offer = lm.data && !lm.data.removed_at ? { ...lm.data, service_id: String(lm.data.service_id) } : null;
+            if (offer && offer.discount_pct && offerApplies(offer, String(serviceResult.data.id), datePart, time)) {
+                const base = Number(String(price).replace(/[^0-9.,]/g, '').replace(',', '.'));
+                const cut = discountedPrice(base, offer.discount_pct);
+                if (cut !== null) price = cut + ' KM';
+            }
+        }
+
         // Kontakt se uzima ISKLJUČIVO iz profila prijavljenog korisnika (user_id iz tokena), ne iz onoga što pošalje preglednik.
         // Prijelaz: stara otvorena stranica još šalje ime/telefon; ako ih profil nema, prvo se spreme u profil pa koriste.
         const profile = profileContact(authData.user);
@@ -323,6 +337,14 @@ export async function POST(request: NextRequest) {
                 when: displayDate + ' ' + time,
             }));
         }
+
+        // Klijent je zakazao: njegovi upisi na listi čekanja za taj dan (i tu uslugu) više ne trebaju.
+        try {
+            const { data: waits } = await supabase.from('waitlist_entries').select('id, service_name, date_from, date_to')
+                .eq('business_id', business.id).eq('user_id', authData.user.id).lte('date_from', datePart).gte('date_to', datePart);
+            const done = (waits || []).filter((w) => serviceMatches(w.service_name, packageName)).map((w) => w.id);
+            if (done.length) await supabase.from('waitlist_entries').delete().in('id', done);
+        } catch (e) { console.error('waitlist: upis nije uklonjen', e); }
 
         // Prava obavijest klijentu u aplikaciji (uz e-mail).
         await sendNativeToUsers(supabase, [authData.user.id], {

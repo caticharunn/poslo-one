@@ -251,3 +251,32 @@ export async function setAnnouncementPrefs(businessId: string, prefs: { push_ena
     body: JSON.stringify({ business_id: businessId, ...prefs }),
   }, false));
 }
+
+// Last minute ponude za danas (Početna i stranica firme).
+export type LastMinuteOffer = {
+  id: string; service_id: string; service_name: string; discount_pct: number | null; price: number | null; new_price: number | null; times: string[];
+  business: { name: string; slug: string; city: string; logo_url: string | null };
+};
+export async function lastMinuteOffers(slug?: string): Promise<LastMinuteOffer[]> {
+  const r = await json<{ offers: LastMinuteOffer[] }>(await net(`${SITE}/api/last-minute${slug ? `?slug=${encodeURIComponent(slug)}` : ''}`));
+  return Array.isArray(r.offers) ? r.offers : [];
+}
+
+// Lista čekanja ("Javi mi kad se oslobodi").
+export type WaitlistEntry = { id: string; service_name: string | null; date_from: string; date_to: string };
+export async function myWaitlist(slug: string): Promise<WaitlistEntry[]> {
+  const headers = await authHeader();
+  if (!headers.Authorization) return [];
+  const r = await json<{ entries: WaitlistEntry[] }>(await net(`${SITE}/api/waitlist?slug=${encodeURIComponent(slug)}`, { headers }));
+  return Array.isArray(r.entries) ? r.entries : [];
+}
+export async function joinWaitlist(input: { slug: string; serviceName: string | null; from: string; to: string }) {
+  return json<{ success: boolean; entry?: WaitlistEntry }>(await net(`${SITE}/api/waitlist`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+    body: JSON.stringify({ business_slug: input.slug, service_name: input.serviceName, date_from: input.from, date_to: input.to }),
+  }, false));
+}
+export async function leaveWaitlist(id: string) {
+  return json<{ success: boolean }>(await net(`${SITE}/api/waitlist?id=${encodeURIComponent(id)}`, { method: 'DELETE', headers: await authHeader() }, false));
+}

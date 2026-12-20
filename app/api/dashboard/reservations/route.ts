@@ -17,6 +17,7 @@ import { notifyClientStatus, type ClientNotifyKind } from '../../../../utils/cli
 import { sendReviewPrompt } from '../../../../utils/reviewPrompt';
 import { withEmployeeNames } from '../../../../utils/employees';
 import { createManualEntry } from '../../../../utils/manualEntry';
+import { notifyWaitlist } from '../../../../utils/waitlistNotify';
 
 const reservationFields = 'id, business_id, user_id, customer_name, customer_phone, customer_email, service_name, reservation_date, status, created_at, price, duration_minutes, employee_id';
 
@@ -136,6 +137,10 @@ export async function PATCH(request: NextRequest) {
       : action === 'cancel' ? (statusKind(current.status) === 'pending' ? 'declined' : 'cancelled')
       : null;
     if (notifyKind) notified = await notifyClientStatus(admin, notifyKind, updated);
+    // Otkazan, odbijen ili pomjeren termin oslobađa staro vrijeme: javi onima na listi čekanja.
+    if (action === 'cancel' || (action === 'reschedule' && current.reservation_date !== updated.reservation_date)) {
+      await notifyWaitlist(admin, businessId, { reservation_date: current.reservation_date, duration_minutes: current.duration_minutes, service_name: current.service_name, user_id: current.user_id, employee_id: current.employee_id });
+    }
     // Završen termin: klijent odmah dobije molbu za recenziju (jednom po rezervaciji; inače je šalje cron kad termin prođe).
     const reviewRequested = action === 'complete' ? (await sendReviewPrompt(admin, updated)) === 'sent' : false;
     return NextResponse.json({ success: true, reservation: updated, clientNotified: notified, reviewRequested });

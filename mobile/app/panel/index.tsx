@@ -1,4 +1,5 @@
 import FreeSlots, { type SlotRes } from '../../src/panel/FreeSlots';
+import LastMinute from '../../src/panel/LastMinute';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, RefreshControl, ScrollView } from 'react-native';
@@ -316,6 +317,7 @@ export function TerminiHome({ view = 'home' }: { view?: 'home' | 'stats' }) {
       </V>
 
       <FreeSlots reservations={reservations as unknown as SlotRes[]} onBooked={() => { void load(); }} />
+      <LastMinute reservations={reservations as unknown as SlotRes[]} />
 
       {/* Sljedeći termin */}
       <V cls={PANEL} style={{ borderColor: A.b500 + '66' }}>
