@@ -52,15 +52,16 @@ const snapshotOf = (business: object, schedule: Schedule, ownerName: string) => 
 
 export default function SettingsPage() {
   const { business: ctx, ownerName: ctxOwnerName, refresh } = useBusiness();
-  const [business, setBusiness] = useState({ id: '', name: '', city: '', category: '', phone: '', owner_email: '', address: '', work_start: '', work_end: '', work_days: [] as string[], google_review_url: '', rebook_weeks: null as number | null, closed_dates: [] as string[] });
-  const [schedule, setScheduleState] = useState<Schedule>({});
+  // Forma odmah iz podataka firme (bez praznog okvira pri otvaranju).
+  const [business, setBusiness] = useState({ id: ctx.id, name: ctx.name, city: ctx.city, category: ctx.category, phone: ctx.phone, owner_email: ctx.owner_email, address: ctx.address, work_start: ctx.work_start, work_end: ctx.work_end, work_days: ctx.work_days as string[], google_review_url: ctx.google_review_url, rebook_weeks: ctx.rebook_weeks as number | null, closed_dates: ctx.closed_dates as string[] });
+  const [schedule, setScheduleState] = useState<Schedule>(ctx.schedule || {});
   const setSchedule = (fn: (s: Schedule) => Schedule) => setScheduleState((s) => fn(s));
   const [newClosed, setNewClosed] = useState('');
   const [closedTo, setClosedTo] = useState('');
   const [logoBusy, setLogoBusy] = useState(false);
   const [logoMessage, setLogoMessage] = useState('');
-  const [ownerName, setOwnerName] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [ownerName, setOwnerName] = useState(ctxOwnerName);
+  const [loading, setLoading] = useState(!ctx.id);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');

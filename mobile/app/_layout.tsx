@@ -1,7 +1,7 @@
 import '../src/formFetch';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image as RNImage, Platform, View } from 'react-native';
+import { Animated, Easing, Image as RNImage, Platform, View, useColorScheme } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -28,12 +28,14 @@ export default function RootLayout() {
     BricolageGrotesque_400Regular, BricolageGrotesque_500Medium, BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold,
   });
   const ready = loaded || Boolean(error);
+  // Dok se fontovi učitaju, izbor teme iz aplikacije još nije poznat: prati sistem (isto kao ekran za pokretanje).
+  const scheme = useColorScheme();
   // Ekran za pokretanje skida Root tek kad zna koji je prvi ekran (bez kratkog bljeska Početne prije starta).
   useEffect(() => {
     const t = setTimeout(() => SplashScreen.hideAsync().catch(() => {}), 4000);
     return () => clearTimeout(t);
   }, []);
-  if (!ready) return <View style={{ flex: 1, backgroundColor: '#030712' }} />;
+  if (!ready) return <View style={{ flex: 1, backgroundColor: scheme === 'light' ? '#ffffff' : '#030712' }} />;
 
   return (
     <SafeAreaProvider>
@@ -91,7 +93,7 @@ function Root() {
         <Stack.Screen name="panel" options={{ gestureEnabled: false }} />
         <Stack.Screen name="start" options={{ gestureEnabled: false, animation: 'none' }} />
       </Stack>
-      <LaunchLogo go={launch} />
+      <LaunchLogo go={launch} light={resolved === 'light'} />
     </ThemeProvider>
   );
 }
@@ -99,7 +101,8 @@ function Root() {
 // Ulazak u aplikaciju (verzija C): ista ikona kao ekran za pokretanje stoji kratko, pa se poveća i nestane,
 // a prvi ekran izroni iza nje. Sve se vrti na telefonu (native driver), samo pri pokretanju.
 const LAUNCH_ICON = require('../assets/splash-icon.png');
-function LaunchLogo({ go }: { go: boolean }) {
+// Svijetla tema: bijela pozadina, isti logo; tamna: kao do sada.
+function LaunchLogo({ go, light }: { go: boolean; light: boolean }) {
   const [done, setDone] = useState(false);
   const icon = useRef(new Animated.Value(0)).current;
   const bg = useRef(new Animated.Value(1)).current;
@@ -113,7 +116,7 @@ function LaunchLogo({ go }: { go: boolean }) {
   if (done) return null;
   return (
     <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#030712', opacity: bg }} />
+      <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: light ? '#ffffff' : '#030712', opacity: bg }} />
       <Animated.View style={{ opacity: icon.interpolate({ inputRange: [0, 0.25, 1], outputRange: [1, 1, 0] }), transform: [{ scale: icon.interpolate({ inputRange: [0, 1], outputRange: [1, 2.6] }) }] }}>
         <RNImage source={LAUNCH_ICON} style={{ width: 160, height: 160 }} resizeMode="contain" fadeDuration={0} />
       </Animated.View>
