@@ -339,7 +339,7 @@ export default function Profil() {
         </P>
       </ScrollView>
 
-      <SheetModal visible={confirmDelete} dim={0.7} onClose={() => setConfirmDelete(false)}>
+      <SheetModal visible={confirmDelete} dim={0.7} fill="#0a0f1e" onClose={() => setConfirmDelete(false)}>
           <V cls="w-full rounded-t-[28px] border border-white/10 bg-[#0a0f1e] p-6" style={{ paddingBottom: 24 + insets.bottom }}>
             <T display cls="text-xl font-extrabold text-white">{t.deleteTitle}</T>
             <T cls="mt-2 text-sm leading-relaxed text-slate-400">{t.deleteText}</T>
