@@ -3,7 +3,7 @@ import { FlatList, Linking, Modal, Pressable, ScrollView, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../src/Icon';
 import { Input, P, T, V } from '../../src/ui';
-import { dashFetch } from '../../src/panel/business';
+import { cachedJson, dashFetch } from '../../src/panel/business';
 import { fullDate } from '../../src/panel/dates';
 import { useAccent } from '../../src/panel/theme';
 
@@ -43,14 +43,36 @@ function tagsOf(c: Customer) {
 const Tag = ({ t }: { t: ReturnType<typeof tagsOf>[number] }) => <V cls={`rounded-full border px-2 py-0.5 ${t.tone}`}><T cls={`text-[10px] font-semibold ${t.text}`}>{t.label}</T></V>;
 const INPUT = 'w-full rounded-[8px] bg-white/[0.05] px-3 py-2.5 text-base text-white';
 
+// Klijenti iz rezervacija (grupisano po nalogu, e-mailu, telefonu ili imenu).
+function groupCustomers(rows: unknown): Customer[] {
+  const grouped = new Map<string, Customer>();
+  for (const r of (Array.isArray(rows) ? rows : []) as any[]) {
+    const email = String(r.customer_email || '').trim();
+    const phone = String(r.customer_phone || '').trim();
+    const name = String(r.customer_name || 'Klijent').trim();
+    const key = r.user_id || email.toLocaleLowerCase('bs') || phone || name.toLocaleLowerCase('bs');
+    const cur: Customer = grouped.get(key) || { key, name, email, phone, visits: [], completed: 0, cancelled: 0, lastReservation: '', totalSpent: 0 };
+    const bookedAt = String(r.reservation_date || r.created_at || '');
+    cur.visits.push({ id: String(r.id), date: bookedAt, service: String(r.service_name || 'Usluga'), price: r.price != null && r.price !== '' ? (String(r.price).includes('KM') ? String(r.price) : `${r.price} KM`) : '-', status: String(r.status || 'Aktivno') });
+    if (bookedAt > cur.lastReservation) cur.lastReservation = bookedAt;
+    if (isCompleted(r.status)) { cur.completed += 1; cur.totalSpent += parsePrice(r.price); }
+    if (isCancelled(r.status)) cur.cancelled += 1;
+    if (!cur.email && email) cur.email = email;
+    if (!cur.phone && phone) cur.phone = phone;
+    if (cur.name === 'Klijent' && name !== 'Klijent') cur.name = name;
+    grouped.set(key, cur);
+  }
+  return [...grouped.values()];
+}
+
 export default function Customers() {
   const A = useAccent();
   const insets = useSafeAreaInsets();
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [customers, setCustomers] = useState<Customer[]>(() => groupCustomers(cachedJson<{ reservations?: unknown }>('/api/dashboard')?.reservations));
+  const [notes, setNotes] = useState<Record<string, string>>(() => Object.fromEntries((cachedJson<{ notes?: { customer_key: string; note: string }[] }>('/api/dashboard/customer-notes')?.notes || []).map((x) => [x.customer_key, x.note])));
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortMode>('last');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !cachedJson('/api/dashboard'));
   const [error, setError] = useState('');
   const [selectedKey, setSelectedKey] = useState('');
   const [draft, setDraft] = useState('');
@@ -64,24 +86,7 @@ export default function Customers() {
         const result = await response.json();
         if (response.status === 401) throw new Error('Prijavite se ponovo za pregled klijenata.');
         if (!response.ok) throw new Error(result.error || 'Klijente nije moguće učitati.');
-        const grouped = new Map<string, Customer>();
-        for (const r of result.reservations || []) {
-          const email = String(r.customer_email || '').trim();
-          const phone = String(r.customer_phone || '').trim();
-          const name = String(r.customer_name || 'Klijent').trim();
-          const key = r.user_id || email.toLocaleLowerCase('bs') || phone || name.toLocaleLowerCase('bs');
-          const cur: Customer = grouped.get(key) || { key, name, email, phone, visits: [], completed: 0, cancelled: 0, lastReservation: '', totalSpent: 0 };
-          const bookedAt = String(r.reservation_date || r.created_at || '');
-          cur.visits.push({ id: String(r.id), date: bookedAt, service: String(r.service_name || 'Usluga'), price: r.price != null && r.price !== '' ? (String(r.price).includes('KM') ? String(r.price) : `${r.price} KM`) : '-', status: String(r.status || 'Aktivno') });
-          if (bookedAt > cur.lastReservation) cur.lastReservation = bookedAt;
-          if (isCompleted(r.status)) { cur.completed += 1; cur.totalSpent += parsePrice(r.price); }
-          if (isCancelled(r.status)) cur.cancelled += 1;
-          if (!cur.email && email) cur.email = email;
-          if (!cur.phone && phone) cur.phone = phone;
-          if (cur.name === 'Klijent' && name !== 'Klijent') cur.name = name;
-          grouped.set(key, cur);
-        }
-        setCustomers([...grouped.values()]);
+        setCustomers(groupCustomers(result.reservations));
         try {
           const nr = await dashFetch('/api/dashboard/customer-notes');
           if (nr.ok) { const n = await nr.json(); setNotes(Object.fromEntries((n.notes || []).map((x: { customer_key: string; note: string }) => [x.customer_key, x.note]))); }

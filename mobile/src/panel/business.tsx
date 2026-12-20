@@ -3,6 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../supabase';
 import { SITE } from '../theme';
 import { normalizeSchedule, type Schedule } from '../shared/schedule';
+import { forgetJson, rememberJson, setCacheUser, warmCache } from '../cache';
+export { cachedJson } from '../cache';
 
 // Podaci firme za panel: prepisano iz app/dashboard/_lib/business-context.tsx i layout.tsx (loadBusiness).
 export type DashboardBusiness = {
@@ -27,7 +29,7 @@ export function normalizeBusiness(b: Record<string, any> | null | undefined): Da
 }
 
 type Status = 'loading' | 'active' | 'unauthenticated' | 'pending' | 'suspended' | 'expired' | 'no-business' | 'error';
-type Ctx = { business: DashboardBusiness; ownerName: string; status: Status; refresh: () => Promise<void> };
+type Ctx = { business: DashboardBusiness; ownerName: string; status: Status; ready: boolean; refresh: () => Promise<void> };
 const BusinessCtx = createContext<Ctx | null>(null);
 export const useBusiness = () => {
   const v = useContext(BusinessCtx);
@@ -39,26 +41,52 @@ export async function token() {
   return (await supabase.auth.getSession()).data.session?.access_token ?? null;
 }
 
+// Isti GET koji je već na putu (npr. usluge traže tri kartice odjednom) ide na server samo jednom.
+const inflight = new Map<string, Promise<Response>>();
+
 // Poziv API-ja panela s prijavom (isti /api/dashboard... kao na webu).
+// Uspješan GET se pamti na telefonu: ekran ga sljedeći put pokaže odmah (cachedJson), dok svjež stiže.
 export async function dashFetch(path: string, init: RequestInit = {}) {
-  const t = await token();
-  return fetch(`${SITE}${path}`, { ...init, headers: { ...(init.headers || {}), ...(t ? { Authorization: `Bearer ${t}` } : {}) } });
+  const method = (init.method || 'GET').toUpperCase();
+  if (method !== 'GET' || init.body) {
+    const t = await token();
+    const res = await fetch(`${SITE}${path}`, { ...init, headers: { ...(init.headers || {}), ...(t ? { Authorization: `Bearer ${t}` } : {}) } });
+    if (res.ok && method !== 'GET') forgetJson(path.split('?')[0]);
+    return res;
+  }
+  let p = inflight.get(path);
+  if (!p) {
+    p = (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) setCacheUser(session.user.id);
+      const res = await fetch(`${SITE}${path}`, { ...init, headers: { ...(init.headers || {}), ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}) } });
+      if (res.ok) res.clone().json().then((j) => rememberJson(path, j)).catch(() => {});
+      return res;
+    })();
+    inflight.set(path, p);
+    const clear = () => { if (inflight.get(path) === p) inflight.delete(path); };
+    p.then(clear, clear);
+  }
+  return (await p).clone();
 }
 
 export function BusinessProvider({ children }: { children: React.ReactNode }) {
   const [business, setBusiness] = useState(normalizeBusiness(null));
   const [ownerName, setOwnerName] = useState('');
   const [status, setStatus] = useState<Status>('loading');
+  // Spremljeni podaci su učitani u memoriju (par milisekundi): tek onda se crta ekran, da odmah ima podatke.
+  const [ready, setReady] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) { setStatus('unauthenticated'); return; }
+      if (!session) { setReady(true); setStatus('unauthenticated'); return; }
       const key = `dash:${session.user.id}`;
-      const cached = await AsyncStorage.getItem(key).catch(() => null);
+      const [, cached] = await Promise.all([warmCache(session.user.id), AsyncStorage.getItem(key).catch(() => null)]);
       if (cached) {
         try { const c = JSON.parse(cached); setBusiness(normalizeBusiness(c.business)); setOwnerName(c.ownerName || ''); setStatus('active'); } catch {}
       }
+      setReady(true);
       const res = await fetch(`${SITE}/api/dashboard?scope=business`, { headers: { Authorization: `Bearer ${session.access_token}` } });
       const result = await res.json().catch(() => ({}));
       if (res.status === 401 || res.status === 403) await AsyncStorage.removeItem(key).catch(() => {});
@@ -73,10 +101,11 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
         setStatus('active');
       }
     } catch {
+      setReady(true);
       setStatus((s) => (s === 'active' ? s : 'error'));
     }
   }, []);
   useEffect(() => { void refresh(); void import('./prefs').then((m) => m.pullPrefs()); }, [refresh]);
 
-  return <BusinessCtx.Provider value={{ business, ownerName, status, refresh }}>{children}</BusinessCtx.Provider>;
+  return <BusinessCtx.Provider value={{ business, ownerName, status, ready, refresh }}>{children}</BusinessCtx.Provider>;
 }

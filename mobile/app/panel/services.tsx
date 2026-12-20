@@ -4,7 +4,7 @@ import { Alert, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import Icon from '../../src/Icon';
 import { Input, P, T, V } from '../../src/ui';
-import { dashFetch, useBusiness } from '../../src/panel/business';
+import { cachedJson, dashFetch, useBusiness } from '../../src/panel/business';
 import { formatServicePrice } from '../../src/shared/servicePrice';
 import { canEditCatalogData, setupEndsAt } from '../../src/shared/plan';
 import ServicePhotos, { type ServicePhoto } from '../../src/panel/ServicePhotos';
@@ -33,15 +33,17 @@ export default function ServicesPage() {
   const { business } = useBusiness();
   const locked = !canEditCatalogData(business.plan, business.created_at);
   const setupUntil = business.plan === 'starter' && !locked ? setupEndsAt(business.created_at) : 0;
-  const [services, setServices] = useState<Service[]>([]);
+  const cachedSvc = cachedJson<{ services?: Service[] }>('/api/dashboard/services');
+  const cachedPhotos = cachedJson<{ photos?: Record<string, ServicePhoto[]>; max?: number }>('/api/dashboard/service-photos');
+  const [services, setServices] = useState<Service[]>(Array.isArray(cachedSvc?.services) ? cachedSvc!.services! : []);
   const groups = Array.from(new Set(services.map((x) => (x.group_name || '').trim()).filter(Boolean)));
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedSvc);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [photos, setPhotos] = useState<Record<string, ServicePhoto[]>>({});
-  const [photoMax, setPhotoMax] = useState(50);
+  const [photos, setPhotos] = useState<Record<string, ServicePhoto[]>>(cachedPhotos?.photos || {});
+  const [photoMax, setPhotoMax] = useState(cachedPhotos?.max || 50);
 
   const load = useCallback(async () => {
     try {

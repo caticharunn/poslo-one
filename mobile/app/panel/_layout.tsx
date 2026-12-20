@@ -24,7 +24,7 @@ function Shell() {
   const A = useAccent();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
-  const { business, ownerName, status, refresh } = useBusiness();
+  const { business, ownerName, status, ready, refresh } = useBusiness();
   const { user } = useAuth();
   const logo = logoOf(business.logo_url, business.slug);
   const [menu, setMenu] = useState(false);
@@ -164,7 +164,7 @@ function Shell() {
 
       <View style={{ flex: 1 }}>
         <Animated.View style={{ flex: 1, backgroundColor: A.g950, transform: [{ translateX: slide }] }}>
-          <Slot />
+          {ready ? <Slot /> : null}
         </Animated.View>
       </View>
 

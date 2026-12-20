@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { Input, P, T, V } from '../../src/ui';
-import { dashFetch } from '../../src/panel/business';
+import { cachedJson, dashFetch } from '../../src/panel/business';
 import { ANNOUNCEMENT_KINDS, KIND_LABELS, periodText, type AnnouncementKind } from '../../src/shared/announcements';
 
 // Obavijesti klijentima: isto kao app/dashboard/obavijesti/page.tsx (isti API).
@@ -31,7 +31,7 @@ async function call(method: 'GET' | 'POST', body?: unknown) {
 }
 
 export default function AnnouncementsScreen() {
-  const [data, setData] = useState<Overview | null>(null);
+  const [data, setData] = useState<Overview | null>(() => cachedJson<Overview>('/api/dashboard/announcements') || null);
   const [error, setError] = useState('');
   const [kind, setKind] = useState<AnnouncementKind>('vacation');
   const [title, setTitle] = useState(KIND_LABELS.vacation.title);

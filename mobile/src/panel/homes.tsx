@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import Icon from '../Icon';
 import { P, T, V, LG } from '../ui';
 import { hexA } from '../tw';
-import { dashFetch, useBusiness } from './business';
+import { cachedJson, dashFetch, useBusiness } from './business';
 import { usePref } from './prefs';
 import { useAccent } from './theme';
 import { useStayData } from './stayData';
@@ -70,7 +70,10 @@ function ago(iso?: string | null) {
 export function JobsHome() {
   const A = useAccent();
   const { business, ownerName } = useBusiness();
-  const [jobs, setJobs] = useState<Job[] | null>(null);
+  const [jobs, setJobs] = useState<Job[] | null>(() => {
+    const c = cachedJson<{ inquiries?: Job[] }>('/api/dashboard/inquiries');
+    return Array.isArray(c?.inquiries) ? c!.inquiries! : null;
+  });
   const [error, setError] = useState('');
   React.useEffect(() => {
     let stop = false;

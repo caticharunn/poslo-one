@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, RefreshControl, ScrollView } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { P, T, V } from '../../src/ui';
-import { dashFetch, useBusiness } from '../../src/panel/business';
+import { cachedJson, dashFetch, useBusiness } from '../../src/panel/business';
 import JobsBoard, { type Job } from '../../src/panel/JobsBoard';
 import { useAccent } from '../../src/panel/theme';
 
@@ -16,8 +16,9 @@ export default function Inquiries() {
   const params = useLocalSearchParams<{ id?: string }>();
   const highlight = typeof params.id === 'string' ? params.id : null;
   const [modeBusy, setModeBusy] = useState(false);
-  const [items, setItems] = useState<Job[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedInq = cachedJson<{ inquiries?: Job[] }>('/api/dashboard/inquiries');
+  const [items, setItems] = useState<Job[]>(Array.isArray(cachedInq?.inquiries) ? cachedInq!.inquiries! : []);
+  const [loading, setLoading] = useState(!cachedInq);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [updating, setUpdating] = useState('');
