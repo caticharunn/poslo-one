@@ -5,7 +5,7 @@ import { supabase } from './supabase';
 
 // Aplikacija koristi iste API rute kao poslo.one, pa su podaci isti na webu, iOS-u i Androidu.
 
-export type CatalogBusiness = { slug: string; name: string; city: string; category: string; logo_url: string; rating?: number; reviews?: number; certified?: boolean };
+export type CatalogBusiness = { slug: string; name: string; city: string; category: string; logo_url: string; rating?: number; reviews?: number; certified?: boolean; sponsored?: boolean };
 
 export type Service = {
   id: string;
