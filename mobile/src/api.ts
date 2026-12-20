@@ -16,6 +16,7 @@ export type Service = {
   price_on_request: boolean | null;
   group_name?: string | null;
   employee_id?: string | null;
+  details?: unknown; // sadržaji (WiFi, parking...) i podaci smještaja
   photos: string[];
 };
 

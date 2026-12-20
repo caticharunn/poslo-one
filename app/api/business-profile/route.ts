@@ -33,14 +33,17 @@ export async function GET(request: NextRequest) {
 
   // Slike usluga i naslovna slika: dva poziva storageu, paralelno.
   // Raspored (pauze, sati po danima) se čita posebno: ako kolona još ne postoji, stranica radi kao prije.
-  const [photos, cover, sched, certRow, staff] = await Promise.all([
+  const [photos, cover, sched, certRow, staff, extra] = await Promise.all([
     listServicePhotos(admin, business.id),
     getCover(admin, business.id),
     admin.from('businesses').select('schedule').eq('id', business.id).maybeSingle(),
     admin.from('businesses').select('certified').eq('id', business.id).maybeSingle(),
     // Uposlenici (samo aktivni, samo ime i zvanje); ako tabela nije dostupna, stranica radi bez izbora uposlenika.
     admin.from('employees').select('id, name, title, user_id').eq('business_id', business.id).eq('active', true).order('sort', { ascending: true }).order('created_at', { ascending: true }),
+    // Sadržaji usluga (WiFi, parking...): ako kolona još ne postoji, stranica radi bez njih.
+    admin.from('services').select('id, details').eq('business_id', business.id),
   ]);
+  const details = new Map((extra.error ? [] : extra.data || []).map((r) => [String(r.id), r.details || {}]));
   // Vlasnik i slike (iz "Uredi profil"): greška ovdje ne ruši stranicu, samo nema slike.
   const staffRows = (staff.error ? [] : staff.data || []) as { id: string; name: string; title: string | null; user_id?: string | null }[];
   const ownerRow = await admin.from('profiles').select('id, name').eq('business_id', business.id).order('created_at', { ascending: true }).limit(1).maybeSingle();
@@ -59,7 +62,7 @@ export async function GET(request: NextRequest) {
   const schedule = sched.error ? null : normalizeSchedule((sched.data as { schedule?: unknown } | null)?.schedule);
   return NextResponse.json({
     business: { ...business, cover_url: cover?.url || '', schedule, certified: !certRow.error && (certRow.data as { certified?: boolean } | null)?.certified === true },
-    services: (services || []).map((s) => ({ ...s, photos: (photos[s.id] || []).map((p) => p.url) })),
+    services: (services || []).map((s) => ({ ...s, details: details.get(String(s.id)) || {}, photos: (photos[s.id] || []).map((p) => p.url) })),
     employees: await attachOffers(admin, publicStaff),
     owner,
   });

@@ -15,6 +15,8 @@ import { dayPart, normalizeSchedule, slotAllowed, slotStep, slotsFor, type Sched
 import { CHECK_OUT_TIME, checkInTime, isStayCategory, nightsBetween, occupiedNights } from '../../src/shared/stay';
 import { sarajevoToday, statusKind } from '../../src/shared/reservationFlow';
 import { discountedPrice } from '../../src/shared/waitlistRules';
+import { amenityList, normalizeDetails } from '../../src/shared/amenities';
+import { convertDeep } from '../../src/i18n';
 import { isValidName, isValidPhone, normalizePhone, profileContact } from '../../src/shared/customerContact';
 import { PARTNER_LOGOS } from '../../src/shared/partnerLogos';
 import Reviews from '../../src/firm/Reviews';
@@ -77,7 +79,7 @@ function FirmaPage() {
   const col = useC();
   const { slug: rawSlug, recenzija, lm } = useLocalSearchParams<{ slug: string; recenzija?: string; lm?: string }>();
   const slug = String(rawSlug || '');
-  const { lang } = useLang();
+  const { lang, appLang } = useLang();
   const t = useT(BOOKING_TEXT) as any;
   const { user } = useAuth();
   const { width } = useWindowDimensions();
@@ -157,7 +159,8 @@ function FirmaPage() {
             price: s.price_on_request ? 'Na upit' : `${Number.isFinite(price) ? price.toLocaleString('bs-BA') : '0'} KM`,
             duration: duration || '2h',
             durationMinutes: bookingMinutes(duration, legacy?.durationMinutes || 120),
-            desc: s.description || legacy?.desc || '', features: legacy?.features || [], badge: owner ? `${t.onlyWith}: ${owner.name.split(' ')[0]}` : legacy?.badge,
+            // Stare stavke s kvačicama (LEGACY_PACKAGES.features) se više ne prikazuju: firma bira sadržaje u panelu.
+            desc: s.description || legacy?.desc || '', features: [], details: normalizeDetails(s.details), badge: owner ? `${t.onlyWith}: ${owner.name.split(' ')[0]}` : legacy?.badge,
             ownerEmployee: owner?.id,
             photos: (s.photos || []).filter((u) => typeof u === 'string' && u.startsWith('https://')),
             group: String(s.group_name || '').trim(),
@@ -183,6 +186,11 @@ function FirmaPage() {
   const isStay = isStayCategory(category);
   const inquiryOnly = !isStay && (['gradjevina-i-radovi', 'solarni-sistemi'].includes(category) || (packages.length > 0 && packages.every((p) => p.price === 'Na upit')));
   const layout = layoutFor(category, isStay, inquiryOnly);
+  // Sadržaji na jeziku aplikacije (mijenja se i kad korisnik promijeni jezik na ovom ekranu).
+  const shownPackages = useMemo(() => packages.map((p) => {
+    const items = amenityList(p.details, biz?.category, appLang === 'en');
+    return { ...p, amenities: appLang === 'hr' || appLang === 'sr' ? convertDeep(items, appLang) : items };
+  }), [packages, biz?.category, appLang]);
   const stayCheckInAt = checkInTime(biz?.work_start);
   const occupied = useMemo(() => (selected ? occupiedNights(taken, selected.name) : new Set<string>()), [taken, selected]);
   const busy = useMemo<Busy[]>(() => taken
@@ -411,7 +419,7 @@ function FirmaPage() {
               <V cls="rounded-2xl border border-white/10 bg-[#0b0f19] p-4"><T cls="text-center text-sm text-gray-400">{t.noServices}</T></V>
             ) : null}
             {boss ? <EmployeePicker employees={employees} value={employeeId} onChange={setEmployeeId} t={t} serviceId={selected?.serviceId || ''} basePrice={selected?.price || ''} owner={selected?.ownerEmployee} boss={boss} /> : null}
-            <ServiceList layout={layout} packages={packages} selected={selected} onPick={pickPackage} t={t} width={cardW + 48} thumbs={THUMB_CATEGORIES.has(biz.category) ? { logo: logo || undefined, icon: categoryBySlug(biz.category)?.icon || 'scissors' } : null} />
+            <ServiceList layout={layout} packages={shownPackages} selected={selected} onPick={pickPackage} t={t} width={cardW + 48} thumbs={THUMB_CATEGORIES.has(biz.category) ? { logo: logo || undefined, icon: categoryBySlug(biz.category)?.icon || 'scissors' } : null} />
           </V>
 
           {/* 2. Upit ili datum */}
