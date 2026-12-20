@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HIDE_PRICING } from '../../src/store';
-import { Alert, ScrollView } from 'react-native';
+import { Alert, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import Icon from '../../src/Icon';
 import { Input, P, T, V } from '../../src/ui';
 import { cachedJson, dashFetch, useBusiness } from '../../src/panel/business';
+import { rememberJson } from '../../src/cache';
 import { formatServicePrice } from '../../src/shared/servicePrice';
 import { canEditCatalogData, setupEndsAt } from '../../src/shared/plan';
 import ServicePhotos, { type ServicePhoto } from '../../src/panel/ServicePhotos';
@@ -68,6 +69,31 @@ export default function ServicesPage() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
+  // Redoslijed: strelica pomjeri uslugu odmah, a čuva se pola sekunde poslije zadnjeg klika (jedan zahtjev).
+  const orderTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const move = (index: number, dir: -1 | 1) => {
+    const to = index + dir;
+    if (to < 0 || to >= services.length) return;
+    const next = [...services];
+    [next[index], next[to]] = [next[to], next[index]];
+    setServices(next);
+    setError(''); setMessage('');
+    if (orderTimer.current) clearTimeout(orderTimer.current);
+    orderTimer.current = setTimeout(async () => {
+      orderTimer.current = null;
+      try {
+        const res = await dashFetch('/api/dashboard/services', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ order: next.map((x) => x.id) }) });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error || 'Redoslijed nije sačuvan.');
+        rememberJson('/api/dashboard/services', { services: next });
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Redoslijed nije sačuvan.');
+        void load();
+      }
+    }, 500);
+  };
+  useEffect(() => () => { if (orderTimer.current) clearTimeout(orderTimer.current); }, []);
+
   const save = async () => {
     if (!draft || saving) return;
     setError(''); setMessage('');
@@ -110,7 +136,7 @@ export default function ServicesPage() {
       <V cls="gap-3">
         <V>
           <T display cls="text-3xl font-bold tracking-tight text-white">Usluge i cijene</T>
-          <T cls="mt-1 text-sm text-slate-400">Usluge se prikazuju na javnom profilu{business.slug ? ` /katalog/${business.slug}` : ''}. Svakoj usluzi možete dodati slike.</T>
+          <T cls="mt-1 text-sm text-slate-400">Klijenti vide usluge ovim redom. Strelicama ih poredajte, a svakoj usluzi možete dodati slike.</T>
         </V>
         {!draft && !locked ? (
           <P onPress={() => { setError(''); setMessage(''); setDraft(EMPTY); }} cls="min-h-10 flex-row items-center gap-2 self-start rounded-[10px] bg-blue-500 px-4">
@@ -184,6 +210,17 @@ export default function ServicesPage() {
                 <T cls="mt-1 text-xs text-blue-300">{price}{price && service.duration ? ' · ' : ''}{service.duration || ''}</T>
                 <ServicePhotos serviceId={service.id} photos={photos[service.id] || []} max={photoMax} onChange={(list) => setPhotos((prev) => ({ ...prev, [service.id]: list }))} />
               </V>
+              <V cls="flex flex-row items-center gap-2">
+                {services.length > 1 ? (
+                  <>
+                    <P disabled={i === 0} onPress={() => move(i, -1)} accessibilityLabel={`Pomjeri gore: ${service.name}`} cls={`h-10 w-10 items-center justify-center rounded-lg border border-white/10 ${i === 0 ? 'opacity-30' : ''}`}>
+                      <View style={{ transform: [{ rotate: '180deg' }] }}><Icon name="chevron" size={18} color="#cbd5e1" /></View>
+                    </P>
+                    <P disabled={i === services.length - 1} onPress={() => move(i, 1)} accessibilityLabel={`Pomjeri dolje: ${service.name}`} cls={`h-10 w-10 items-center justify-center rounded-lg border border-white/10 ${i === services.length - 1 ? 'opacity-30' : ''}`}>
+                      <Icon name="chevron" size={18} color="#cbd5e1" />
+                    </P>
+                  </>
+                ) : null}
               {!locked ? (
                 <V cls="flex flex-row gap-2">
                   <P onPress={() => { setError(''); setMessage(''); setDraft({ id: service.id, name: service.name, description: service.description || '', duration: service.duration || '', price: service.price != null ? String(service.price) : '', priceOnRequest: !!service.price_on_request, group: service.group_name || '', details: normalizeDetails(service.details) }); }} cls="min-h-10 justify-center rounded-lg border border-white/10 px-3">
@@ -192,6 +229,7 @@ export default function ServicesPage() {
                   <P onPress={() => remove(service)} cls="min-h-10 justify-center rounded-lg border border-red-500/30 px-3"><T cls="text-xs font-semibold text-red-300">Obriši</T></P>
                 </V>
               ) : null}
+              </V>
             </V>
           );
         })}

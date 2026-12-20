@@ -20,6 +20,8 @@ function load() {
   if (!loaded) loaded = AsyncStorage.getItem(STORE).then((s) => { try { cache = { ...JSON.parse(s || '{}'), ...cache }; } catch { /* prazno */ } emit(); }).catch(() => {});
   return loaded;
 }
+/** Postavke s telefona u memoriju (panel čeka ovo prije prvog prikaza, da ništa ne iskoči). */
+export const loadPrefs = () => load();
 const persist = () => AsyncStorage.setItem(STORE, JSON.stringify(cache)).catch(() => {});
 
 async function flush() {

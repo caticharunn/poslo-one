@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { canEditCatalogData, PLAN_LOCK_MESSAGE } from '../../../../utils/plan';
 import { MEDIA_BUCKET, listServicePhotos, servicesFolder } from '../../../../utils/gallery';
 import { normalizeDetails } from '../../../../utils/amenities';
+import { applyServiceOrder, parseServiceOrder, SERVICE_ORDER_KEY } from '../../../../utils/serviceOrder';
 
 // Starter paket ne mijenja usluge i cijene (to radi POSLO ONE za njih).
 async function planLocked(admin: SupabaseClient, businessId: string) {
@@ -38,13 +39,18 @@ export async function GET(request: NextRequest) {
     .from('services')
     .select('id, name, description, duration, price, price_on_request, group_name, employee_id, created_at')
     .eq('business_id', result.context.businessId)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: true });
   if (error) return NextResponse.json({ error: 'Usluge nije moguće učitati.' }, { status: 500 });
-  // Sadržaji se čitaju posebno: ako kolona još ne postoji, usluge rade kao prije.
-  const extra = await result.context.admin.from('services').select('id, details').eq('business_id', result.context.businessId);
+  // Sadržaji i vlasnikov redoslijed se čitaju posebno: ako nisu dostupni, usluge rade kao prije.
+  const [extra, prefs] = await Promise.all([
+    result.context.admin.from('services').select('id, details').eq('business_id', result.context.businessId),
+    result.context.admin.from('businesses').select('dashboard_prefs').eq('id', result.context.businessId).maybeSingle(),
+  ]);
   const details = new Map((extra.error ? [] : extra.data || []).map((r) => [String(r.id), r.details || {}]));
+  const order = prefs.error ? '' : ((prefs.data?.dashboard_prefs as Record<string, string> | null) || {})[SERVICE_ORDER_KEY];
+  // Isti redoslijed kao kod klijenata: vlasnikov, a nove usluge na kraj.
   // Usluge koje su uposlenici sami dodali dobiju ime uposlenika (vlasnik ih vidi i može urediti ili obrisati).
-  const list = (data || []).map((s) => ({ ...s, details: details.get(String(s.id)) || {} }));
+  const list = applyServiceOrder((data || []).map((s) => ({ ...s, details: details.get(String(s.id)) || {} })), order);
   if (!list.some((s) => s.employee_id)) return NextResponse.json({ services: list });
   const staff = await result.context.admin.from('employees').select('id, name').eq('business_id', result.context.businessId);
   const names = new Map((staff.data || []).map((e) => [String(e.id), String(e.name)]));
@@ -131,4 +137,24 @@ export async function DELETE(request: NextRequest) {
     console.error('Usluga nije obrisana:', error);
     return NextResponse.json({ error: 'Uslugu nije moguće obrisati.' }, { status: 500 });
   }
+}
+// Redoslijed usluga (vlasnik ga sam postavi strelicama). Šalje se cijeli niz id-eva; prihvataju se samo usluge ove firme.
+export async function PUT(request: NextRequest) {
+  const result = await getOwnerContext(request);
+  if (result.response) return result.response;
+  const { admin, businessId } = result.context;
+  const body = await request.json().catch(() => null);
+  if (!body || !Array.isArray(body.order)) return NextResponse.json({ error: 'Neispravan zahtjev.' }, { status: 400 });
+  const wanted = parseServiceOrder(body.order);
+  const [{ data: own, error: ownError }, { data: biz, error: bizError }] = await Promise.all([
+    admin.from('services').select('id').eq('business_id', businessId),
+    admin.from('businesses').select('dashboard_prefs').eq('id', businessId).maybeSingle(),
+  ]);
+  if (ownError || bizError) return NextResponse.json({ error: 'Redoslijed nije sačuvan.' }, { status: 500 });
+  const mine = new Set((own || []).map((s) => String(s.id).toLowerCase()));
+  const order = wanted.filter((id) => mine.has(id));
+  const prefs = { ...((biz?.dashboard_prefs as Record<string, string> | null) || {}), [SERVICE_ORDER_KEY]: order.join(',') };
+  const { error } = await admin.from('businesses').update({ dashboard_prefs: prefs }).eq('id', businessId);
+  if (error) return NextResponse.json({ error: 'Redoslijed nije sačuvan.' }, { status: 500 });
+  return NextResponse.json({ success: true });
 }
