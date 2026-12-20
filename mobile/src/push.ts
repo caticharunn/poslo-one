@@ -131,6 +131,9 @@ export function routeFor(url: unknown): string {
   // Molba za recenziju: /katalog/<firma>?recenzija=1 otvara firmu na dijelu s recenzijama.
   const firm = review ? path.match(/^\/katalog\/([a-z0-9-]+)\/?$/) : null;
   if (firm) return `/firma/${firm[1]}?recenzija=1`;
+  // Lista čekanja i last minute: /katalog/<firma> otvara stranicu firme u aplikaciji.
+  const page = path.match(/^\/katalog\/([a-z0-9-]+)\/?$/);
+  if (page) return `/firma/${page[1]}`;
   if (path === '/termini' || path.startsWith('/termini/')) return '/termini';
   if (path === '/obavijesti' || path === '/obavijesti/') return '/obavijesti';
   if (path === '/dashboard' || path === '/dashboard/') return '/panel';

@@ -5,6 +5,7 @@ import { buildReservationPayload, statusKind } from '../../../utils/reservationF
 import { cancelNoticeMinutes, customerCancelDecision } from '../../../utils/reservationRules';
 import { notifyBusinessPush } from '../../../utils/pushSender';
 import { retryFetch } from '../../../utils/supabaseRetryFetch';
+import { notifyWaitlist } from '../../../utils/waitlistNotify';
 
 // Posiljalac mora biti na domeni koja je verifikovana u Resendu
 const FROM_EMAIL = 'POSLO ONE <info@poslo.one>';
@@ -109,6 +110,8 @@ export async function POST(request: NextRequest) {
                 if (!cancelResult.data) {
                     return NextResponse.json({ success: false, error: 'Termin je u međuvremenu promijenjen. Osvježite prikaz.' }, { status: 409 });
                 }
+                // Oslobođen termin: javi onima na listi čekanja (ne i klijentu koji je otkazao).
+                await notifyWaitlist(supabase, data.business_id, { reservation_date: data.reservation_date, duration_minutes: data.duration_minutes, service_name: data.service_name, user_id: data.user_id, employee_id: data.employee_id });
                 if (data.business_id) {
                     await notifyBusinessPush(supabase, data.business_id, buildReservationPayload({
                         reservationId: String(data.id),

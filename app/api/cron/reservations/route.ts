@@ -6,6 +6,8 @@ import { processRebookReminders } from '../../../../utils/growthEmails';
 import { processReviewPrompts } from '../../../../utils/reviewPrompt';
 import { retryFetch } from '../../../../utils/supabaseRetryFetch';
 import { sendNativeToUsers } from '../../../../utils/fcm';
+import { notifyWaitlist } from '../../../../utils/waitlistNotify';
+import { sarajevoToday } from '../../../../utils/reservationFlow';
 
 export const dynamic = 'force-dynamic';
 
@@ -81,7 +83,13 @@ export async function GET(request: NextRequest) {
           body: String(row.service_name || 'Termin') + (name ? ' kod ' + name : '') + '. Vidimo se!',
           url: 'https://poslo.one/termini',
         })).sent > 0;
-      });
+      }, (row) => notifyWaitlist(admin, row.business_id, { reservation_date: row.reservation_date, duration_minutes: row.duration_minutes, service_name: row.service_name, user_id: (row as { user_id?: unknown }).user_id, employee_id: (row as { employee_id?: unknown }).employee_id }));
+      // Stari upisi na listi čekanja (prošli datumi) se brišu; greška ne ruši cron.
+      try {
+        await admin.from('waitlist_entries').delete().lt('date_to', sarajevoToday());
+      } catch (e) {
+        console.error('Lista čekanja nije očišćena:', e);
+      }
       // Poziv na ponovni termin: greška ovdje ne ruši ostatak crona.
       let rebook: { rebookSent: number } | { rebookError: true } = { rebookSent: 0 };
       try {

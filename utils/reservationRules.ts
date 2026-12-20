@@ -184,14 +184,14 @@ const norm = (v: unknown) => String(v ?? '').toLowerCase().replace(/đ/g, 'dj').
 // Jedan prolaz: (1) zahtjevi koji su istekli dobijaju status 'Isteklo' (termin se oslobađa),
 // (2) potvrđenim terminima u narednih 24 h šalje se podsjetnik tačno jednom.
 // Sve izmjene su atomarne (uvjet na stari status / reminder_sent_at), pa istovremeni prolazi ne dupliraju posao.
-export async function runReservationLifecycle(admin: SupabaseClient, nowMs: number, sendReminder: ReminderSender, sendSoon?: SoonSender): Promise<LifecycleSummary> {
+export async function runReservationLifecycle(admin: SupabaseClient, nowMs: number, sendReminder: ReminderSender, sendSoon?: SoonSender, onFreed?: (row: Row) => Promise<unknown>): Promise<LifecycleSummary> {
   const summary: LifecycleSummary = { scanned: 0, expired: 0, reminded: 0, reminderFailed: 0, completed: 0, soon: 0 };
   const rows: Row[] = [];
   const pageSize = 1000;
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await admin
       .from('reservations')
-      .select('id, business_id, user_id, status, reservation_date, created_at, reminder_sent_at, customer_email, customer_name, service_name, duration_minutes')
+      .select('id, business_id, user_id, status, reservation_date, created_at, reminder_sent_at, customer_email, customer_name, service_name, duration_minutes, employee_id')
       .order('created_at', { ascending: true })
       .range(offset, offset + pageSize - 1);
     if (error) throw error;
@@ -206,7 +206,11 @@ export async function runReservationLifecycle(admin: SupabaseClient, nowMs: numb
     q = row.status === null || row.status === undefined ? q.is('status', null) : q.eq('status', row.status as string);
     const { data, error } = await q.select('id').maybeSingle();
     if (error) throw error;
-    if (data) summary.expired += 1;
+    if (data) {
+      summary.expired += 1;
+      // Istekao zahtjev oslobađa termin: lista čekanja (greška ne ruši ostatak prolaza).
+      if (onFreed) await onFreed(row).catch(() => {});
+    }
   }
 
   // Počeli termini -> Završeno (uslov na stari status, pa ručna izmjena u istom trenutku ne bude pregažena).

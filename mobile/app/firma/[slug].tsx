@@ -8,12 +8,13 @@ import { AppHeader } from '../../src/chrome';
 import { useLang, useT } from '../../src/lang';
 import { useAuth } from '../../src/auth';
 import { supabase } from '../../src/supabase';
-import { book, bookStay, cancelAppointment, cachedBusiness, customerReservations, getBusiness, getTaken, logoOf, type BusinessData, type CustomerReservation, type TakenRow } from '../../src/api';
+import { book, bookStay, cancelAppointment, cachedBusiness, customerReservations, getBusiness, getTaken, lastMinuteOffers, logoOf, type BusinessData, type CustomerReservation, type LastMinuteOffer, type TakenRow } from '../../src/api';
 import { BOOKING_TEXT, statusText } from '../../src/shared/bookingText';
 import { categoryBySlug, categoryLabel, categoryOf } from '../../src/shared/catalog';
 import { dayPart, normalizeSchedule, slotAllowed, slotStep, slotsFor, type Schedule } from '../../src/shared/schedule';
 import { CHECK_OUT_TIME, checkInTime, isStayCategory, nightsBetween, occupiedNights } from '../../src/shared/stay';
-import { statusKind } from '../../src/shared/reservationFlow';
+import { sarajevoToday, statusKind } from '../../src/shared/reservationFlow';
+import { discountedPrice } from '../../src/shared/waitlistRules';
 import { isValidName, isValidPhone, normalizePhone, profileContact } from '../../src/shared/customerContact';
 import { PARTNER_LOGOS } from '../../src/shared/partnerLogos';
 import Reviews from '../../src/firm/Reviews';
@@ -25,6 +26,8 @@ import { offerFor, STAFF_PICK_CATEGORIES } from '../../src/shared/employees';
 import EmployeePicker from '../../src/firm/EmployeePicker';
 import type { PublicEmployee } from '../../src/shared/employees';
 import SunSolution, { SUN_SLUG } from '../../src/firm/SunSolution';
+import LastMinuteCard from '../../src/firm/LastMinuteCard';
+import Waitlist from '../../src/firm/Waitlist';
 
 // Djelatnosti s malom slikom pored svake usluge (17.12.2026). Apartmani zadržavaju veliku naslovnu sliku.
 const THUMB_CATEGORIES = new Set(['beauty-saloni', 'zdravlje-i-terapije', 'sport-i-rekreacija']);
@@ -72,7 +75,7 @@ export default function Firma() {
 
 function FirmaPage() {
   const col = useC();
-  const { slug: rawSlug, recenzija } = useLocalSearchParams<{ slug: string; recenzija?: string }>();
+  const { slug: rawSlug, recenzija, lm } = useLocalSearchParams<{ slug: string; recenzija?: string; lm?: string }>();
   const slug = String(rawSlug || '');
   const { lang } = useLang();
   const t = useT(BOOKING_TEXT) as any;
@@ -88,6 +91,12 @@ function FirmaPage() {
     reviewsScrolled.current = true;
     setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, reviewsY.current - 12), animated: true }), 400);
   }, [recenzija]);
+
+  // Last minute ponuda s Početne (?lm=id): kad se ponude učitaju, ekran se pomjeri na njih.
+  const lmY = useRef(0);
+  const lmScrolled = useRef(false);
+  const [lmOffers, setLmOffers] = useState<LastMinuteOffer[]>([]);
+  const loadOffers = useCallback(() => { lastMinuteOffers(slug).then(setLmOffers).catch(() => {}); }, [slug]);
 
   const [loaded, setLoaded] = useState(false);
   const [biz, setBiz] = useState<Profile | null>(null);
@@ -162,7 +171,8 @@ function FirmaPage() {
       .catch(() => { if (!fresh) cachedBusiness(slug).then((c) => { if (!c) setBiz(null); }); })
       .finally(() => setLoaded(true));
     loadTaken();
-  }, [slug, loadTaken]);
+    loadOffers();
+  }, [slug, loadTaken, loadOffers]);
   useEffect(() => {
     loadMine();
     if (account) { setClientName((c) => account.name || c); setClientPhone((c) => account.phone || c); }
@@ -182,7 +192,14 @@ function FirmaPage() {
   // Izabrani uposlenik može imati svoju cijenu i trajanje za ovu uslugu (vlasnik ih postavlja u panelu).
   const chosen = employees.find((e) => e.id === employeeId);
   const offer = selected && chosen ? offerFor(chosen, selected.serviceId, selected.ownerEmployee) : null;
-  const shownPrice = selected ? (offer?.price != null && selected.price !== 'Na upit' ? `${offer.price.toLocaleString('bs-BA')} KM` : selected.price) : '';
+  const basePrice = selected ? (offer?.price != null && selected.price !== 'Na upit' ? `${offer.price.toLocaleString('bs-BA')} KM` : selected.price) : '';
+  // Last minute popust važi samo za tu uslugu, danas i ponuđena vremena (server ga isto računa pri zakazivanju).
+  const lmDay = sarajevoToday();
+  const lmOffer = selected && resDate === lmDay && resTime ? lmOffers.find((o) => o.service_id === selected.serviceId && o.times.includes(resTime)) : undefined;
+  const lmPrice = lmOffer?.discount_pct && selected && selected.price !== 'Na upit'
+    ? (offer?.price != null ? discountedPrice(offer.price, lmOffer.discount_pct) : lmOffer.new_price)
+    : null;
+  const shownPrice = lmPrice !== null ? `${lmPrice.toLocaleString('bs-BA')} KM` : basePrice;
   const shownDuration = selected ? offer?.duration || selected.duration : '';
   useEffect(() => {
     // Uposlenikovu uslugu radi samo on: odmah se izabere; inače se poništi osoba koja ne radi izabranu uslugu.
@@ -205,6 +222,27 @@ function FirmaPage() {
     const st = at(resDate, resTime);
     if (overlaps(st, st + dur * 60000, busy)) setResTime('');
   }, [busy, resDate, resTime, dur]);
+  const lmVisible = useMemo(() => lmOffers.map((o) => {
+    const pkg = packages.find((p) => p.serviceId === o.service_id);
+    if (!pkg) return { ...o, times: [] };
+    return { ...o, times: o.times.filter((tm) => { const st = at(lmDay, tm); return st > Date.now() && !overlaps(st, st + pkg.durationMinutes * 60000, busy); }) };
+  }).filter((o) => o.times.length > 0), [lmOffers, packages, busy, lmDay]);
+  useEffect(() => {
+    if (!lm || lmScrolled.current || !lmVisible.length) return;
+    lmScrolled.current = true;
+    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, lmY.current - 12), animated: true }), 400);
+  }, [lm, lmVisible.length]);
+  const pickLastMinute = (o: LastMinuteOffer, tm: string) => {
+    const pkg = packages.find((p) => p.serviceId === o.service_id);
+    if (!pkg) return;
+    setSelected(pkg);
+    setResDate(lmDay);
+    setResTime(tm);
+    setCalYear(Number(lmDay.slice(0, 4)));
+    setCalMonth(Number(lmDay.slice(5, 7)) - 1);
+    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, step2Y.current - 12), animated: true }), 50);
+  };
+
   const workDaySet = useMemo(() => new Set((biz?.work_days || []).map(normalizeDay)), [biz]);
   const isWorkDay = (d: Date) => (workDaySet.size === 0 ? d.getDay() !== 0 : workDaySet.has(normalizeDay(DAY_CODES[d.getDay()])));
   const base = { work_start: biz?.work_start, work_end: biz?.work_end };
@@ -238,7 +276,7 @@ function FirmaPage() {
         if (error || !saved.user) { Alert.alert(t.profileSaveError); return; }
         contact = profileContact(saved.user);
       }
-      const unit = Number(selected.price.replace(/[^0-9]/g, '')) || 0;
+      const unit = !isStay && lmPrice !== null ? lmPrice : Number(selected.price.replace(/[^0-9]/g, '')) || 0;
       const row = isStay
         ? await bookStay({ slug, serviceId: selected.serviceId, serviceName: selected.name, checkIn: resDate, checkOut, checkInAt: stayCheckInAt })
         : await book({ slug, service: { id: selected.serviceId, name: selected.name } as any, date: resDate, time: resTime, durationMinutes: selected.durationMinutes, employeeId: employees.some((e) => e.id === employeeId) ? employeeId : undefined });
@@ -250,7 +288,7 @@ function FirmaPage() {
         status: row?.status || 'Na čekanju',
       });
       setSelected(null); setResDate(''); setResTime(''); setCheckOut('');
-      loadTaken(); loadMine();
+      loadTaken(); loadMine(); loadOffers();
     } catch (e: any) {
       Alert.alert(t.bookingError + (e?.message || ''));
       loadTaken();
@@ -359,6 +397,12 @@ function FirmaPage() {
               </V>
             </LG>
           </V>
+
+          {!isStay && !inquiryOnly && lmVisible.length ? (
+            <View onLayout={(e) => { lmY.current = e.nativeEvent.layout.y; }}>
+              <LastMinuteCard offers={lmVisible} picked={selected && resDate === lmDay && resTime ? { serviceId: selected.serviceId, time: resTime } : null} onPick={pickLastMinute} />
+            </View>
+          ) : null}
 
           {/* 1. Paketi */}
           <V cls="space-y-4">
@@ -482,6 +526,9 @@ function FirmaPage() {
                     </V>
                     </V>
                   )}
+                  {packages.length ? (
+                    <Waitlist slug={slug} services={[...new Set(packages.map((p) => p.name))]} selected={selected?.name} stay={isStay} loggedIn={Boolean(user)} />
+                  ) : null}
                 </V>
 
                 {/* 3. Pregled i potvrda */}
