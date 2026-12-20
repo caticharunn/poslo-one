@@ -43,23 +43,51 @@ export async function GET(request: NextRequest) {
     .select('id, name, slug, category, city, phone, owner_email, status, created_at')
     .order('created_at', { ascending: false });
   if (error) return NextResponse.json({ error: 'Biznise nije moguće učitati.' }, { status: 500 });
-  return NextResponse.json({ businesses: data || [] });
+  // Sponzorstvo posebnim upitom: ako kolona nije dostupna, lista firmi i dalje radi.
+  const sponsor = await result.admin.from('businesses').select('id, sponsored_until').not('sponsored_until', 'is', null);
+  const until = new Map((sponsor.error ? [] : sponsor.data || []).map((r) => [r.id, r.sponsored_until as string]));
+  return NextResponse.json({ businesses: (data || []).map((b) => ({ ...b, sponsored_until: until.get(b.id) || null })) });
+}
+
+// Kraj sponzorstva: 'YYYY-MM-DD' znači do kraja tog dana po sarajevskom vremenu (23:59:59),
+// najviše 2 godine unaprijed; null ga gasi.
+function sponsorEnd(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const [y, m, d] = value.split('-').map(Number);
+  const probe = new Date(Date.UTC(y, m - 1, d));
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== m - 1 || probe.getUTCDate() !== d) return undefined;
+  // Pomak Sarajeva (CET/CEST) za taj dan, da kraj bude tačno 23:59:59 lokalno.
+  const local = new Date(probe.toLocaleString('en-US', { timeZone: 'Europe/Sarajevo' }));
+  const offsetMs = local.getTime() - new Date(probe.toLocaleString('en-US', { timeZone: 'UTC' })).getTime();
+  const end = new Date(Date.UTC(y, m - 1, d, 23, 59, 59) - offsetMs);
+  const now = Date.now();
+  if (end.getTime() <= now || end.getTime() > now + 2 * 366 * 86400000) return undefined;
+  return end.toISOString();
 }
 
 export async function PATCH(request: NextRequest) {
   const result = await requireAdmin(request);
   if (!result.admin) return result.response;
   const body = await request.json().catch(() => null);
-  if (!body || typeof body.id !== 'string' || !['active', 'pending', 'suspended'].includes(body.status)) {
+  if (!body || typeof body.id !== 'string') return NextResponse.json({ error: 'Neispravan zahtjev.' }, { status: 400 });
+  let update: Record<string, unknown>;
+  if ('sponsored_until' in body) {
+    const end = sponsorEnd(body.sponsored_until);
+    if (end === undefined) return NextResponse.json({ error: 'Izaberite datum u budućnosti (najviše 2 godine).' }, { status: 400 });
+    update = { sponsored_until: end };
+  } else if (['active', 'pending', 'suspended'].includes(body.status)) {
+    update = { status: body.status };
+  } else {
     return NextResponse.json({ error: 'Neispravan zahtjev.' }, { status: 400 });
   }
   const { data, error } = await result.admin
     .from('businesses')
-    .update({ status: body.status })
+    .update(update)
     .eq('id', body.id)
     .select('id')
     .maybeSingle();
-  if (error) return NextResponse.json({ error: 'Status nije moguće promijeniti.' }, { status: 500 });
+  if (error) return NextResponse.json({ error: 'Promjenu nije moguće sačuvati.' }, { status: 500 });
   if (!data) return NextResponse.json({ error: 'Biznis nije pronađen.' }, { status: 404 });
   return NextResponse.json({ success: true });
 }

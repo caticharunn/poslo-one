@@ -24,7 +24,7 @@ const TEXT = {
     allCities: 'Svi gradovi', soon: 'Uskoro', one: '1 firma', many: (n: number) => `${n} firmi`,
     city: 'Grad:', view: 'Pregledaj →', firms: 'Firme', inCity: (c: string) => ` u gradu ${c}`, services: 'Usluge', book: 'Zakaži →',
     search: 'Pretraži firmu ili uslugu', noResults: 'Nema firme za ovu pretragu ili filter.', categories: 'Djelatnosti', soonTitle: 'Uskoro na POSLO ONE',
-    all: 'Sve', cert: 'Certificirani partneri', noCert: 'Certificirani partneri stižu uskoro.', best: 'Najbolje ocijenjene', near: 'U blizini', nearAsk: 'Tražim lokaciju...', nearNo: 'Lokacija nije dostupna. Izaberite grad.', filters: 'Filteri', clear: 'Očisti', category: 'Djelatnost', allCats: 'Sve djelatnosti', sort: 'Poredaj', sortRec: 'Preporučeno', sortRating: 'Po ocjeni', sortName: 'Po nazivu', results: (n: number) => (n === 1 ? '1 firma' : `${n} firmi`), km: (n: number) => `~${n} km`, noReviews: 'Nova',
+    all: 'Sve', cert: 'Certificirani partneri', noCert: 'Certificirani partneri stižu uskoro.', best: 'Najbolje ocijenjene', near: 'U blizini', nearAsk: 'Tražim lokaciju...', nearNo: 'Lokacija nije dostupna. Izaberite grad.', filters: 'Filteri', clear: 'Očisti', category: 'Djelatnost', allCats: 'Sve djelatnosti', sort: 'Poredaj', sortRec: 'Preporučeno', sortRating: 'Po ocjeni', sortName: 'Po nazivu', results: (n: number) => (n === 1 ? '1 firma' : `${n} firmi`), km: (n: number) => `~${n} km`, noReviews: 'Nova', sponsored: 'Sponzorisano',
     kicker: 'Tvoj biznis', today: (n: number) => (n === 0 ? 'Danas nema termina' : n === 1 ? '1 termin danas' : `${n} termina danas`), inquiries: (n: number) => (n === 1 ? '1 novi upit' : `${n} novih upita`), open: 'Otvori panel', lastMinute: 'Last minute danas', lastMinuteSub: 'Slobodni termini za danas, zakaži odmah', waiting: 'Čeka odobrenje', expired: 'Pretplata je istekla',
     offline: 'Nema interneta. Povuci prema dolje za ponovno učitavanje.',
   },
@@ -32,7 +32,7 @@ const TEXT = {
     allCities: 'All cities', soon: 'Coming soon', one: '1 business', many: (n: number) => `${n} businesses`,
     city: 'City:', view: 'View →', firms: 'Businesses', inCity: (c: string) => ` in ${c}`, services: 'Services', book: 'Book →',
     search: 'Search a business or service', noResults: 'No business matches this search or filter.', categories: 'Categories', soonTitle: 'Coming to POSLO ONE',
-    all: 'All', cert: 'Certified partners', noCert: 'Certified partners are coming soon.', best: 'Top rated', near: 'Nearby', nearAsk: 'Finding your location...', nearNo: 'Location unavailable. Pick a city.', filters: 'Filters', clear: 'Clear', category: 'Category', allCats: 'All categories', sort: 'Sort', sortRec: 'Recommended', sortRating: 'By rating', sortName: 'By name', results: (n: number) => (n === 1 ? '1 business' : `${n} businesses`), km: (n: number) => `~${n} km`, noReviews: 'New',
+    all: 'All', cert: 'Certified partners', noCert: 'Certified partners are coming soon.', best: 'Top rated', near: 'Nearby', nearAsk: 'Finding your location...', nearNo: 'Location unavailable. Pick a city.', filters: 'Filters', clear: 'Clear', category: 'Category', allCats: 'All categories', sort: 'Sort', sortRec: 'Recommended', sortRating: 'By rating', sortName: 'By name', results: (n: number) => (n === 1 ? '1 business' : `${n} businesses`), km: (n: number) => `~${n} km`, noReviews: 'New', sponsored: 'Sponsored',
     kicker: 'Your business', today: (n: number) => (n === 0 ? 'No bookings today' : n === 1 ? '1 booking today' : `${n} bookings today`), inquiries: (n: number) => (n === 1 ? '1 new inquiry' : `${n} new inquiries`), open: 'Open panel', lastMinute: 'Last minute today', lastMinuteSub: 'Free slots for today, book now', waiting: 'Awaiting approval', expired: 'Subscription expired',
     offline: 'No internet. Pull down to reload.',
   },
@@ -265,6 +265,8 @@ export default function Home() {
     if (mode === 'near' && here) list = [...list].sort((a, b) => (distOf(a) ?? 99999) - (distOf(b) ?? 99999));
     else if (mode === 'best' || sortBy === 'rating') list = [...list].sort(byRating);
     else if (sortBy === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name, 'bs'));
+    // Sponzor djelatnosti: prvi kad je izabrana djelatnost i poredak "Preporučeno" (stabilno za ostale).
+    else if (catFilter !== ALL && mode === 'all') list = list.map((b, i) => ({ b, i })).sort((x, y) => (y.b.sponsored ? 1 : 0) - (x.b.sponsored ? 1 : 0) || x.i - y.i).map((x) => x.b);
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searched, catFilter, mode, sortBy, here]);
@@ -323,7 +325,10 @@ export default function Home() {
           <P key={b.slug} onPress={() => router.push({ pathname: '/firma/[slug]', params: { slug: b.slug } })} cls="flex items-center gap-4 rounded-2xl border border-slate-800/80 bg-gray-900/40 p-4">
             <PartnerLogo b={b} size={56} />
             <V cls="min-w-0 flex-1">
-              <T cls="font-bold text-white" numberOfLines={1}>{b.name}</T>
+              <V cls="flex-row items-center gap-2">
+                <T cls="shrink font-bold text-white" numberOfLines={1}>{b.name}</T>
+                {b.sponsored && catFilter !== ALL ? <V cls="rounded-md bg-amber-500/15 px-1.5 py-0.5"><T cls="text-[10px] font-bold text-amber-300">{t.sponsored}</T></V> : null}
+              </V>
               <V cls="mt-0.5 flex items-center gap-1">
                 {b.reviews ? (
                   <>

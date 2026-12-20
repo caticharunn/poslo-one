@@ -16,6 +16,8 @@ export default function MasterPanelPage() {
   const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
   const [typed, setTyped] = useState('');
   const [deleteError, setDeleteError] = useState('');
+  const [sponsorDate, setSponsorDate] = useState<Record<string, string>>({});
+  const [sponsorError, setSponsorError] = useState<{ id: string; text: string } | null>(null);
 
   const authHeader = async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -58,6 +60,63 @@ export default function MasterPanelPage() {
     }
     await loadBusinesses();
     setUpdatingId(null);
+  };
+
+  // Sponzor djelatnosti: firma je prva u svojoj djelatnosti u aplikaciji, do izabranog dana (uključivo).
+  const setSponsor = async (id: string, until: string | null) => {
+    setUpdatingId(id);
+    setSponsorError(null);
+    const headers = await authHeader();
+    const response = headers
+      ? await fetch('/api/master/businesses', {
+          method: 'PATCH',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, sponsored_until: until }),
+        })
+      : null;
+    const result = response ? await response.json().catch(() => ({})) : {};
+    if (!response?.ok) setSponsorError({ id, text: result.error || 'Promjena nije sačuvana.' });
+    else await loadBusinesses();
+    setUpdatingId(null);
+  };
+
+  const sponsorBox = (b: { id: string; sponsored_until?: string | null }) => {
+    const active = b.sponsored_until && Date.parse(b.sponsored_until) > Date.now();
+    const endText = active ? new Date(b.sponsored_until as string).toLocaleDateString('bs-BA', { timeZone: 'Europe/Sarajevo', day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+    return (
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3">
+        {active ? (
+          <>
+            <span className="rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-300">Sponzor do {endText}</span>
+            <button
+              onClick={() => setSponsor(b.id, null)}
+              disabled={updatingId === b.id}
+              className="rounded-xl bg-gray-800 px-3 py-1.5 text-xs font-bold text-slate-300 transition hover:bg-gray-700 disabled:opacity-50"
+            >
+              Ugasi sponzorstvo
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="text-xs text-slate-400">Sponzor djelatnosti do:</span>
+            <input
+              type="date"
+              value={sponsorDate[b.id] || ''}
+              onChange={(e) => setSponsorDate((cur) => ({ ...cur, [b.id]: e.target.value }))}
+              className="rounded-lg border border-white/10 bg-gray-950 px-2 py-1 text-xs text-white outline-none focus:border-amber-400"
+            />
+            <button
+              onClick={() => setSponsor(b.id, sponsorDate[b.id] || '')}
+              disabled={!sponsorDate[b.id] || updatingId === b.id}
+              className="rounded-xl bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-300 transition hover:bg-amber-500/25 disabled:opacity-40"
+            >
+              Uključi
+            </button>
+          </>
+        )}
+        {sponsorError?.id === b.id ? <span className="w-full text-xs text-red-300">{sponsorError.text}</span> : null}
+      </div>
+    );
   };
 
   const askDelete = (b: { id: string; name: string }) => {
@@ -238,6 +297,7 @@ export default function MasterPanelPage() {
               {deleteButton(b)}
               </div>
               </div>
+              {sponsorBox(b)}
               {deleteBox(b)}
             </div>
           ))}

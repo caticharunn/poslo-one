@@ -17,12 +17,12 @@ const TEXT = {
   bs: {
     category: 'Kategorija', city: 'Grad:', allCities: 'Prikaži sve gradove', view: 'Pogledaj ponudu',
     emptyTitle: 'Uskoro stižu partneri!', emptyText: 'U ovoj kategoriji još nema firmi. Imate firmu ovdje? Klijenti bi vas mogli zakazivati online već danas.',
-    add: 'Dodaj svoju firmu', backCatalog: 'Vrati se na katalog',
+    add: 'Dodaj svoju firmu', backCatalog: 'Vrati se na katalog', sponsored: 'Sponzorisano',
   },
   en: {
     category: 'Category', city: 'City:', allCities: 'Show all cities', view: 'View offer',
     emptyTitle: 'Partners coming soon!', emptyText: 'There are no businesses in this category yet. Have a business here? Clients could be booking you online today.',
-    add: 'Add your business', backCatalog: 'Back to the catalog',
+    add: 'Add your business', backCatalog: 'Back to the catalog', sponsored: 'Sponsored',
   },
 };
 
@@ -59,7 +59,12 @@ export default function Djelatnost() {
   }, []);
 
   const list = useMemo(
-    () => businesses.filter((b) => categoryOf(b.category) === slug && (!city || b.city.trim() === city)),
+    // Sponzor djelatnosti ide prvi (stabilno: ostale firme zadržavaju redoslijed iz kataloga).
+    () => businesses
+      .filter((b) => categoryOf(b.category) === slug && (!city || b.city.trim() === city))
+      .map((b, i) => ({ b, i }))
+      .sort((x, y) => (y.b.sponsored ? 1 : 0) - (x.b.sponsored ? 1 : 0) || x.i - y.i)
+      .map((x) => x.b),
     [businesses, slug, city],
   );
 
@@ -109,11 +114,17 @@ export default function Djelatnost() {
             ) : (
               <V cls="gap-6">
                 {list.map((b) => (
-                  <P key={b.slug} onPress={() => router.push({ pathname: '/firma/[slug]', params: { slug: b.slug } })} cls="rounded-3xl border border-white/10 bg-[#0b0f19] p-6">
+                  <P key={b.slug} onPress={() => router.push({ pathname: '/firma/[slug]', params: { slug: b.slug } })} cls={`rounded-3xl border bg-[#0b0f19] p-6 ${b.sponsored ? 'border-amber-500/50' : 'border-white/10'}`}>
                     <V cls="mb-5 flex items-center justify-between gap-2">
-                      <V cls="rounded-full border border-blue-500/30 bg-blue-600/20 px-3 py-1">
-                        <T cls="text-[10px] font-bold uppercase tracking-wider text-blue-400">Partner</T>
-                      </V>
+                      {b.sponsored ? (
+                        <V cls="rounded-full border border-amber-500/30 bg-amber-500/15 px-3 py-1">
+                          <T cls="text-[10px] font-bold uppercase tracking-wider text-amber-300">{t.sponsored}</T>
+                        </V>
+                      ) : (
+                        <V cls="rounded-full border border-blue-500/30 bg-blue-600/20 px-3 py-1">
+                          <T cls="text-[10px] font-bold uppercase tracking-wider text-blue-400">Partner</T>
+                        </V>
+                      )}
                       <V cls="flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/20 px-2.5 py-1">
                         <V cls="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                         <T cls="text-[10px] font-semibold text-emerald-400">Online</T>

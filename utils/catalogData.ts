@@ -3,7 +3,7 @@ import { PARTNER_LOGOS } from './partnerLogos';
 import { categoryOf } from './catalog';
 import { retryFetch } from './supabaseRetryFetch';
 
-export type CatalogBusiness = { slug: string; name: string; city: string; category: string; logo_url: string; rating?: number; reviews?: number; certified?: boolean };
+export type CatalogBusiness = { slug: string; name: string; city: string; category: string; logo_url: string; rating?: number; reviews?: number; certified?: boolean; sponsored?: boolean };
 
 // Javni katalog: samo aktivne firme s bar jednom uslugom i samo podaci koji su ionako javni.
 // Koriste ga i API (/api/catalog) i stranica /katalog (na serveru, pa se stranica odmah prikaže cijela).
@@ -18,15 +18,18 @@ export async function getCatalogBusinesses(): Promise<CatalogBusiness[] | null> 
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return null;
   const admin = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: retryFetch } });
-  const [{ data, error }, { data: services, error: servicesError }, reviews, cert] = await Promise.all([
+  const [{ data, error }, { data: services, error: servicesError }, reviews, cert, sponsor] = await Promise.all([
     admin.from('businesses').select('id, slug, name, category, city, logo_url, created_at').eq('status', 'active').neq('is_active', false).order('created_at', { ascending: true }),
     admin.from('services').select('business_id'),
     // Ocjene iz recenzija (ako tabela nije dostupna, katalog radi i bez njih).
     admin.from('business_reviews').select('business_id, rating').neq('status', 'hidden').limit(10000),
     // Certificirani partneri (plaćeni sponzori); ako kolona još ne postoji, niko nije certificiran.
     admin.from('businesses').select('id').eq('certified', true),
+    // Sponzori djelatnosti (plaćeno mjesto do datuma); ako kolona još ne postoji, nema sponzora.
+    admin.from('businesses').select('id').gt('sponsored_until', new Date().toISOString()),
   ]);
   const certified = new Set(cert.error ? [] : (cert.data || []).map((c) => c.id));
+  const sponsored = new Set(sponsor.error ? [] : (sponsor.data || []).map((c) => c.id));
   if (error || servicesError) {
     // Bez usluga bi se svaka firma sakrila iz kataloga, pa je to ista greška kao i bez firmi.
     console.error('Katalog nije učitan:', error || servicesError);
@@ -49,6 +52,7 @@ export async function getCatalogBusinesses(): Promise<CatalogBusiness[] | null> 
       category: categoryOf(b.category),
       logo_url: b.logo_url || PARTNER_LOGOS[b.slug] || '',
       ...(certified.has(b.id) ? { certified: true } : {}),
+      ...(sponsored.has(b.id) ? { sponsored: true } : {}),
       ...(stars.get(b.id) ? { rating: Math.round((stars.get(b.id)!.sum / stars.get(b.id)!.n) * 10) / 10, reviews: stars.get(b.id)!.n } : {}),
     }));
 }
