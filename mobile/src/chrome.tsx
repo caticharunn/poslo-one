@@ -20,11 +20,13 @@ const TEXT = {
     home: 'Početna', bookings: 'Termini', profile: 'Profil', more: 'Više', back: 'Nazad',
     panel: 'Moj panel', panelSub: 'Za vlasnike firmi', business: 'Za firme', about: 'O nama', faq: 'Česta pitanja',
     contact: 'Kontakt', privacy: 'Privatnost', terms: 'Uslovi korištenja', close: 'Zatvori',
+    sponsor: 'Sponzorstva', sponsorSub: 'Budite prvi u svojoj djelatnosti', isNew: 'NOVO',
   },
   en: {
     home: 'Home', bookings: 'Bookings', profile: 'Profile', more: 'More', back: 'Back',
     panel: 'My panel', panelSub: 'For business owners', business: 'For businesses', about: 'About', faq: 'FAQ',
     contact: 'Contact', privacy: 'Privacy', terms: 'Terms of use', close: 'Close',
+    sponsor: 'Sponsorships', sponsorSub: 'Be first in your category', isNew: 'NEW',
   },
 };
 
@@ -132,9 +134,11 @@ export function MoreSheet() {
   }, [user]);
 
 
-  const links: { label: string; icon: IconName; sub?: string; go: () => void }[] = [
+  const links: { label: string; icon: IconName; sub?: string; gold?: boolean; isNew?: boolean; go: () => void }[] = [
     ...(notOwner ? [] : [{ label: t.panel, sub: t.panelSub, icon: 'dashboard' as IconName, go: () => router.push('/panel') }]),
     { label: t.business, icon: 'building', go: () => router.push('/za-firme') },
+    // Oznaka "Novo" prvih 30 dana (do 20.01.2027).
+    { label: t.sponsor, sub: t.sponsorSub, icon: 'star', gold: true, isNew: Date.now() < Date.parse('2027-01-20T00:00:00+01:00'), go: () => router.push('/sponzorstva') },
     { label: t.about, icon: 'users', go: () => router.push('/o-nama') },
     { label: t.faq, icon: 'message', go: () => router.push('/faq') },
     { label: t.privacy, icon: 'shield', go: () => router.push('/privatnost') },
@@ -163,11 +167,14 @@ export function MoreSheet() {
               {links.map((l, i) => (
                 <Item key={l.label} i={i}>
                 <P onPress={() => { setOpen(false); l.go(); }} cls="flex items-center gap-3 rounded-2xl px-3 py-3">
-                  <V cls="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.05]">
-                    <Icon name={l.icon} size={20} color="#93c5fd" />
+                  <V cls={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${l.gold ? 'bg-amber-500/15' : 'bg-white/[0.05]'}`}>
+                    <Icon name={l.icon} size={20} color={l.gold ? '#fcd34d' : '#93c5fd'} />
                   </V>
                   <V cls="min-w-0 flex-1">
-                    <T cls="text-[15px] font-semibold text-white">{l.label}</T>
+                    <V cls="flex-row items-center gap-1.5">
+                      <T cls="text-[15px] font-semibold text-white">{l.label}</T>
+                      {l.isNew ? <V cls="rounded-md bg-amber-500/15 px-1.5 py-0.5"><T cls="text-[10px] font-extrabold text-amber-300">{t.isNew}</T></V> : null}
+                    </V>
                     {l.sub ? <T cls="text-xs text-slate-400">{l.sub}</T> : null}
                   </V>
                 </P>

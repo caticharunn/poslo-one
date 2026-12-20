@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Input, P, T, V } from '../ui';
 import { SheetModal } from '../motion';
-import { dashFetch, useBusiness } from './business';
+import { cachedJson, dashFetch, useBusiness } from './business';
 import { useAccent } from './theme';
 import { categoryOf } from '../shared/catalog';
 import { slotAllowed, slotStep, slotsFor } from '../shared/schedule';
@@ -25,10 +25,17 @@ export default function LastMinute({ reservations }: { reservations: SlotRes[] }
   const A = useAccent();
   const insets = useSafeAreaInsets();
   const { business } = useBusiness();
-  const [services, setServices] = useState<Svc[]>([]);
-  const [offers, setOffers] = useState<Offer[]>([]);
+  // Odmah iz keša (bez iskakanja kartice poslije učitavanja); svježe stiže u pozadini.
+  const [services, setServices] = useState<Svc[]>(() => {
+    const c = cachedJson('/api/dashboard/services');
+    return Array.isArray(c?.services) ? c.services : [];
+  });
+  const [offers, setOffers] = useState<Offer[]>(() => {
+    const c = cachedJson('/api/dashboard/last-minute');
+    return Array.isArray(c?.offers) ? c.offers : [];
+  });
   const [open, setOpen] = useState(false);
-  const [serviceId, setServiceId] = useState('');
+  const [serviceId, setServiceId] = useState(() => services[0]?.id || '');
   const [picked, setPicked] = useState<string[]>([]);
   const [discount, setDiscount] = useState(0);
   const [custom, setCustom] = useState('');

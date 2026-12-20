@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { Img, P, T, V, LG } from '../ui';
-import { dashFetch } from './business';
+import { cachedJson, dashFetch } from './business';
 import { pickImages } from './image';
 import { useAccent } from './theme';
 import { hexA } from '../tw';
@@ -9,8 +9,9 @@ import { hexA } from '../tw';
 // Naslovna slika javne stranice: prepisano iz app/dashboard/_components/CoverManager.tsx.
 export default function CoverManager({ name, slug }: { name: string; slug?: string | null }) {
   const A = useAccent();
-  const [cover, setCover] = useState('');
-  const [loaded, setLoaded] = useState(false);
+  const cachedCover = cachedJson('/api/dashboard/cover');
+  const [cover, setCover] = useState<string>(cachedCover?.cover?.url || '');
+  const [loaded, setLoaded] = useState(!!cachedCover);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
 

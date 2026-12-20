@@ -82,7 +82,11 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) { setReady(true); setStatus('unauthenticated'); return; }
       const key = `dash:${session.user.id}`;
-      const [, cached] = await Promise.all([warmCache(session.user.id), AsyncStorage.getItem(key).catch(() => null)]);
+      const [, cached] = await Promise.all([
+        warmCache(session.user.id),
+        AsyncStorage.getItem(key).catch(() => null),
+        import('./prefs').then((m) => m.loadPrefs()).catch(() => {}),
+      ]);
       if (cached) {
         try { const c = JSON.parse(cached); setBusiness(normalizeBusiness(c.business)); setOwnerName(c.ownerName || ''); setStatus('active'); } catch {}
       }

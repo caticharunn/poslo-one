@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { SITE } from '../theme';
-import { dashFetch } from './business';
+import { cachedJson, dashFetch } from './business';
 import type { StayRes } from '../shared/stayStats';
 
 // Boravci i nazivi smještajnih jedinica: prepisano iz app/dashboard/_lib/useStayData.ts.
 export function useStayData(slug: string) {
-  const [rows, setRows] = useState<StayRes[] | null>(null);
-  const [units, setUnits] = useState<string[]>([]);
+  // Odmah iz keša (bez praznog ekrana pa iskakanja); svježe stiže u pozadini.
+  const [rows, setRows] = useState<StayRes[] | null>(() => {
+    const c = cachedJson('/api/dashboard');
+    return Array.isArray(c?.reservations) ? c.reservations : null;
+  });
+  const [units, setUnits] = useState<string[]>(() => {
+    const c = cachedJson('/api/dashboard/services');
+    return Array.isArray(c?.services) ? [...new Set<string>(c.services.map((s: { name?: string }) => String(s.name || '').trim()).filter(Boolean))] : [];
+  });
   const [error, setError] = useState('');
   const load = useCallback(async () => {
     try {

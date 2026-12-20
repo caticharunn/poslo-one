@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../Icon';
 import { P, T, V } from '../ui';
-import { dashFetch } from './business';
+import { cachedJson, dashFetch } from './business';
 import { getPref, setPref, usePref } from './prefs';
 import { dayMonthTime } from './dates';
 
@@ -15,7 +15,10 @@ export default function NotificationBell({ businessId }: { businessId: string })
   const insets = useSafeAreaInsets();
   const key = `poslo-last-seen:${businessId}`;
   const [raw] = usePref(key);
-  const [items, setItems] = useState<Item[]>([]);
+  const [items, setItems] = useState<Item[]>(() => {
+    const c = cachedJson('/api/dashboard/reservations');
+    return Array.isArray(c?.reservations) ? c.reservations.slice(0, 30) : [];
+  });
   const [open, setOpen] = useState(false);
   const lastSeen = raw ? Number(raw) : null;
 

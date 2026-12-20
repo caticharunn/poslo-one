@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { Input, P, T, V } from '../ui';
-import { dashFetch } from './business';
+import { cachedJson, dashFetch } from './business';
 import { useAccent } from './theme';
 
 // Booking.com → POSLO ONE: po jedinici njihov link (izvoz). Naš link za Booking se namjerno ne nudi (Booking ga čita presporo). Prepisano iz app/dashboard/_components/CalendarSync.tsx.
@@ -23,7 +23,7 @@ const when = (iso: string | null) => {
 
 export default function CalendarSync({ onChanged }: { onChanged?: () => void }) {
   const A = useAccent();
-  const [units, setUnits] = useState<Unit[] | null>(null);
+  const [units, setUnits] = useState<Unit[] | null>(() => cachedJson('/api/dashboard/kalendari')?.units ?? null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');

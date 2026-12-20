@@ -4,7 +4,7 @@ import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import Icon from '../Icon';
 import { Input, P, T, V, LG } from '../ui';
-import { dashFetch } from './business';
+import { cachedJson, dashFetch } from './business';
 import { usePref } from './prefs';
 import QR from './QR';
 import { summarizeJobs, type JobRow } from '../shared/jobs';
@@ -128,7 +128,11 @@ export function MonthlyGoal({ revenue, loading, businessId }: { revenue: number;
 }
 
 export function JobsSummaryCard({ onRevenue }: { onRevenue?: (n: number) => void }) {
-  const [sum, setSum] = useState<ReturnType<typeof summarizeJobs> | null>(null);
+  // Odmah iz keša, da brojevi ne bljesnu poslije učitavanja.
+  const [sum, setSum] = useState<ReturnType<typeof summarizeJobs> | null>(() => {
+    const c = cachedJson('/api/dashboard/inquiries');
+    return Array.isArray(c?.inquiries) ? summarizeJobs(c.inquiries as JobRow[]) : null;
+  });
   useEffect(() => {
     let stop = false;
     (async () => {

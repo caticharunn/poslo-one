@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { getCover, listServicePhotos } from '../../../utils/gallery';
 import { retryFetch } from '../../../utils/supabaseRetryFetch';
 import { normalizeSchedule } from '../../../utils/schedule';
+import { applyServiceOrder, SERVICE_ORDER_KEY } from '../../../utils/serviceOrder';
 
 export async function GET(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
 
   // Slike usluga i naslovna slika: dva poziva storageu, paralelno.
   // Raspored (pauze, sati po danima) se čita posebno: ako kolona još ne postoji, stranica radi kao prije.
-  const [photos, cover, sched, certRow, staff, extra] = await Promise.all([
+  const [photos, cover, sched, certRow, staff, extra, prefs] = await Promise.all([
     listServicePhotos(admin, business.id),
     getCover(admin, business.id),
     admin.from('businesses').select('schedule').eq('id', business.id).maybeSingle(),
@@ -42,7 +43,10 @@ export async function GET(request: NextRequest) {
     admin.from('employees').select('id, name, title, user_id').eq('business_id', business.id).eq('active', true).order('sort', { ascending: true }).order('created_at', { ascending: true }),
     // Sadržaji usluga (WiFi, parking...): ako kolona još ne postoji, stranica radi bez njih.
     admin.from('services').select('id, details').eq('business_id', business.id),
+    // Vlasnikov redoslijed usluga (iz postavki se čita samo on, ništa drugo ne ide van).
+    admin.from('businesses').select('dashboard_prefs').eq('id', business.id).maybeSingle(),
   ]);
+  const serviceOrder = prefs.error ? '' : ((prefs.data?.dashboard_prefs as Record<string, string> | null) || {})[SERVICE_ORDER_KEY];
   const details = new Map((extra.error ? [] : extra.data || []).map((r) => [String(r.id), r.details || {}]));
   // Vlasnik i slike (iz "Uredi profil"): greška ovdje ne ruši stranicu, samo nema slike.
   const staffRows = (staff.error ? [] : staff.data || []) as { id: string; name: string; title: string | null; user_id?: string | null }[];
@@ -62,7 +66,7 @@ export async function GET(request: NextRequest) {
   const schedule = sched.error ? null : normalizeSchedule((sched.data as { schedule?: unknown } | null)?.schedule);
   return NextResponse.json({
     business: { ...business, cover_url: cover?.url || '', schedule, certified: !certRow.error && (certRow.data as { certified?: boolean } | null)?.certified === true },
-    services: (services || []).map((s) => ({ ...s, details: details.get(String(s.id)) || {}, photos: (photos[s.id] || []).map((p) => p.url) })),
+    services: applyServiceOrder(services || [], serviceOrder).map((s) => ({ ...s, details: details.get(String(s.id)) || {}, photos: (photos[s.id] || []).map((p) => p.url) })),
     employees: await attachOffers(admin, publicStaff),
     owner,
   });

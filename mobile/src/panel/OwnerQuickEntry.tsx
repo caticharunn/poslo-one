@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import QuickEntry, { type QuickService } from '../QuickEntry';
-import { dashFetch, useBusiness } from './business';
+import { cachedJson, dashFetch, useBusiness } from './business';
 import { categoryOf } from '../shared/catalog';
 import { panelModeOf } from '../shared/panelMode';
 
@@ -8,8 +8,14 @@ import { panelModeOf } from '../shared/panelMode';
 export default function OwnerQuickEntry({ onDone }: { onDone: () => void }) {
   const { business } = useBusiness();
   const mode = panelModeOf(categoryOf(business.category), business.jobs_enabled);
-  const [services, setServices] = useState<QuickService[]>([]);
-  const [employees, setEmployees] = useState<{ id: string; name: string }[]>([]);
+  const [services, setServices] = useState<QuickService[]>(() => {
+    const c = cachedJson('/api/dashboard/services');
+    return Array.isArray(c?.services) ? c.services : [];
+  });
+  const [employees, setEmployees] = useState<{ id: string; name: string }[]>(() => {
+    const c = cachedJson('/api/dashboard/employees');
+    return Array.isArray(c?.employees) ? c.employees.filter((x: { active?: boolean }) => x.active !== false).map((x: { id: string; name: string }) => ({ id: x.id, name: x.name })) : [];
+  });
   useEffect(() => {
     if (mode === 'poslovi') return;
     (async () => {
