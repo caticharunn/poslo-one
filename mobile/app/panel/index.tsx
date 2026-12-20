@@ -6,7 +6,7 @@ import { Alert, Linking, RefreshControl, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import Icon, { type IconName } from '../../src/Icon';
 import { P, T, V, LG } from '../../src/ui';
-import { dashFetch, useBusiness } from '../../src/panel/business';
+import { cachedJson, dashFetch, useBusiness } from '../../src/panel/business';
 import { panelModeOf } from '../../src/shared/panelMode';
 import { canCompleteNow } from '../../src/shared/reservationFlow';
 import { categoryOf } from '../../src/shared/catalog';
@@ -154,7 +154,7 @@ export function TerminiHome({ view = 'home' }: { view?: 'home' | 'stats' }) {
   const A = useAccent();
   const entry = useEntry();
   const { business: ctxBiz, ownerName } = useBusiness();
-  const cached = dashMemory[ctxBiz.id];
+  const cached = dashMemory[ctxBiz.id] || cachedJson<DashData>('/api/dashboard');
   const [loading, setLoading] = useState(!cached);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');

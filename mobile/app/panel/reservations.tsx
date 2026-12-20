@@ -6,7 +6,7 @@ import { usePref } from '../../src/panel/prefs';
 import { useLocalSearchParams } from 'expo-router';
 import { P, T, V } from '../../src/ui';
 import { DateField, TimeSelect } from '../../src/panel/pickers';
-import { dashFetch, useBusiness } from '../../src/panel/business';
+import { cachedJson, dashFetch, useBusiness } from '../../src/panel/business';
 import { dayMonthTime, fullDate } from '../../src/panel/dates';
 import { BOARD_COLUMNS, TARGET_STATUS, allowedActions, canCompleteNow, columnOf, localToday, sortForColumn, statusKind, type BoardColumn, type ReservationAction } from '../../src/shared/reservationFlow';
 import { categoryOf } from '../../src/shared/catalog';
@@ -48,8 +48,9 @@ export default function Reservations() {
   const params = useLocalSearchParams<{ id?: string }>();
   const highlightId = typeof params.id === 'string' ? params.id : '';
   const { width } = useWindowDimensions();
-  const [reservations, setReservations] = useState<Reservation[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedRes = cachedJson<{ reservations?: Reservation[] }>('/api/dashboard/reservations');
+  const [reservations, setReservations] = useState<Reservation[]>(cachedRes?.reservations || []);
+  const [loading, setLoading] = useState(!cachedRes);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [filter, setFilter] = useState('Sve');
@@ -69,7 +70,7 @@ export default function Reservations() {
 
   const fetchReservations = useCallback(async (silent = false) => {
     try {
-      if (!silent) setLoading(true);
+      if (!silent && !cachedJson('/api/dashboard/reservations')) setLoading(true);
       const response = await dashFetch('/api/dashboard/reservations');
       const result = await response.json();
       if (response.status === 401) throw new Error('Prijavite se ponovo za pregled rezervacija.');

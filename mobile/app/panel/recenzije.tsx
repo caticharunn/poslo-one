@@ -3,7 +3,7 @@ import { ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import Icon from '../../src/Icon';
 import { Input, P, T, V } from '../../src/ui';
-import { dashFetch, useBusiness } from '../../src/panel/business';
+import { cachedJson, dashFetch, useBusiness } from '../../src/panel/business';
 
 // Recenzije: prepisano iz app/dashboard/recenzije/page.tsx.
 
@@ -29,9 +29,10 @@ async function call(method: 'GET' | 'PATCH', body?: unknown) {
 
 export default function ReviewsPage() {
   const { business } = useBusiness();
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [avg, setAvg] = useState({ average: 0, count: 0 });
-  const [loading, setLoading] = useState(true);
+  const cachedRev = cachedJson<{ reviews?: Review[]; average?: number; count?: number }>('/api/dashboard/reviews');
+  const [reviews, setReviews] = useState<Review[]>(cachedRev?.reviews || []);
+  const [avg, setAvg] = useState({ average: cachedRev?.average || 0, count: cachedRev?.count || 0 });
+  const [loading, setLoading] = useState(!cachedRev);
   const [error, setError] = useState('');
   const [replyFor, setReplyFor] = useState<string | null>(null);
   const [reportFor, setReportFor] = useState<string | null>(null);

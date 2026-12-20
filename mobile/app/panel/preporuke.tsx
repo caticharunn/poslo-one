@@ -3,7 +3,7 @@ import { Linking, ScrollView } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Icon from '../../src/Icon';
 import { P, T, V } from '../../src/ui';
-import { dashFetch, useBusiness } from '../../src/panel/business';
+import { cachedJson, dashFetch, useBusiness } from '../../src/panel/business';
 import { useAccent } from '../../src/panel/theme';
 import { SITE } from '../../src/theme';
 
@@ -13,7 +13,10 @@ const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4
 export default function ReferralsPage() {
   const A = useAccent();
   const { business } = useBusiness();
-  const [stats, setStats] = useState<{ total: number; active: number } | null>(null);
+  const [stats, setStats] = useState<{ total: number; active: number } | null>(() => {
+    const c = cachedJson<{ total?: number; active?: number }>('/api/dashboard/referrals');
+    return c ? { total: Number(c.total) || 0, active: Number(c.active) || 0 } : null;
+  });
   const [copied, setCopied] = useState<'link' | 'msg' | ''>('');
   useEffect(() => {
     (async () => {

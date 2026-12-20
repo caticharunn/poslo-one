@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView } from 'react-native';
 import Icon from '../../src/Icon';
 import { Input, P, T, V } from '../../src/ui';
-import { dashFetch, useBusiness } from '../../src/panel/business';
+import { cachedJson, dashFetch, useBusiness } from '../../src/panel/business';
 import { employeeColor, employeeInitials } from '../../src/shared/employees';
 
 // Uposlenici: prepisano iz app/dashboard/uposlenici/page.tsx.
@@ -19,14 +19,18 @@ const INPUT = 'mt-2 w-full rounded-[8px] bg-white/[0.05] px-3 py-2.5 text-base t
 
 export default function EmployeesPage() {
   const { business } = useBusiness();
-  const [list, setList] = useState<Employee[]>([]);
-  const [max, setMax] = useState(20);
-  const [loading, setLoading] = useState(true);
+  const cachedEmp = cachedJson<{ employees?: Employee[]; max?: number }>('/api/dashboard/employees');
+  const [list, setList] = useState<Employee[]>(Array.isArray(cachedEmp?.employees) ? cachedEmp!.employees! : []);
+  const [max, setMax] = useState(cachedEmp?.max || 20);
+  const [loading, setLoading] = useState(!cachedEmp);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [services, setServices] = useState<Service[]>([]);
+  const [services, setServices] = useState<Service[]>(() => {
+    const c = cachedJson<{ services?: Service[] }>('/api/dashboard/services');
+    return Array.isArray(c?.services) ? c!.services!.filter((s) => !s.employee_id) : [];
+  });
   const [offerId, setOfferId] = useState('');
   const [rows, setRows] = useState<Record<string, OfferRow>>({});
   const [inviteFor, setInviteFor] = useState('');

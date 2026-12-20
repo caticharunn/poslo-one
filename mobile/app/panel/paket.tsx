@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView } from 'react-native';
 import { T, V } from '../../src/ui';
-import { dashFetch } from '../../src/panel/business';
+import { cachedJson, dashFetch } from '../../src/panel/business';
 import { useAccent } from '../../src/panel/theme';
 import { HIDE_PRICING } from '../../src/store';
 
@@ -23,7 +23,7 @@ const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4
 
 export default function BillingPage() {
   const A = useAccent();
-  const [s, setS] = useState<Status | null>(null);
+  const [s, setS] = useState<Status | null>(() => cachedJson<Status>('/api/billing/status') || null);
   const [refreshing, setRefreshing] = useState(false);
   const load = useCallback(async () => {
     try {
