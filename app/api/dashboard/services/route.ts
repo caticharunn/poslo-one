@@ -5,12 +5,20 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { canEditCatalogData, PLAN_LOCK_MESSAGE } from '../../../../utils/plan';
 import { MEDIA_BUCKET, listServicePhotos, servicesFolder } from '../../../../utils/gallery';
 import { normalizeDetails } from '../../../../utils/amenities';
+import { hasRates, normalizeRates } from '../../../../utils/stayRates';
 import { applyServiceOrder, parseServiceOrder, SERVICE_ORDER_KEY } from '../../../../utils/serviceOrder';
 
 // Starter paket ne mijenja usluge i cijene (to radi POSLO ONE za njih).
 async function planLocked(admin: SupabaseClient, businessId: string) {
   const { data } = await admin.from('businesses').select('plan, created_at').eq('id', businessId).maybeSingle();
   return !canEditCatalogData(data?.plan, data?.created_at);
+}
+
+function withRates(raw: unknown) {
+  const details: Record<string, unknown> = { ...normalizeDetails(raw) };
+  const rates = raw && typeof raw === 'object' ? normalizeRates((raw as Record<string, unknown>).rates) : {};
+  if (hasRates(rates)) details.rates = rates;
+  return details;
 }
 
 function serviceFields(body: Record<string, unknown>) {
@@ -28,7 +36,8 @@ function serviceFields(body: Record<string, unknown>) {
     // Grupa (npr. "Šišanje") se mijenja samo ako je poslana, da stariji klijenti ne obrišu grupu.
     ...('group_name' in body ? { group_name: typeof body.group_name === 'string' ? body.group_name.trim().replace(/\s+/g, ' ').slice(0, 40) || null : null } : {}),
     // Sadržaji (WiFi, parking...) i za smještaj kvadratura, osobe i kreveti; mijenjaju se samo ako su poslani.
-    ...('details' in body ? { details: normalizeDetails(body.details) } : {}),
+    // Cijene smještaja (vikend, sezone, popusti, otkazivanje) idu uz sadržaje u details.rates.
+    ...('details' in body ? { details: withRates(body.details) } : {}),
   };
 }
 
@@ -91,6 +100,12 @@ export async function PATCH(request: NextRequest) {
     const fields = serviceFields(body);
     if (typeof body.id !== 'string' || !fields) {
       return NextResponse.json({ error: 'Provjerite podatke usluge.' }, { status: 400 });
+    }
+    // Starija aplikacija šalje sadržaje bez cijena: tada spremljene cijene ostaju.
+    if ('details' in fields && !(body.details && typeof body.details === 'object' && 'rates' in body.details)) {
+      const cur = await result.context.admin.from('services').select('details').eq('id', body.id).eq('business_id', result.context.businessId).maybeSingle();
+      const kept = cur.error ? null : (cur.data?.details as Record<string, unknown> | null)?.rates;
+      if (kept) (fields.details as Record<string, unknown>).rates = normalizeRates(kept);
     }
     const { data, error } = await result.context.admin.from('services')
       .update(fields)

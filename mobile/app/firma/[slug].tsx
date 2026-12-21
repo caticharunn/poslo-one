@@ -30,6 +30,8 @@ import type { PublicEmployee } from '../../src/shared/employees';
 import SunSolution, { SUN_SLUG } from '../../src/firm/SunSolution';
 import LastMinuteCard from '../../src/firm/LastMinuteCard';
 import Waitlist from '../../src/firm/Waitlist';
+import StayRateOptions from '../../src/firm/StayRateOptions';
+import { normalizeRates, stayQuote, type RateOption } from '../../src/shared/stayRates';
 
 // Djelatnosti s malom slikom pored svake usluge (17.12.2026). Apartmani zadržavaju veliku naslovnu sliku.
 const THUMB_CATEGORIES = new Set(['beauty-saloni', 'zdravlje-i-terapije', 'sport-i-rekreacija']);
@@ -112,6 +114,7 @@ function FirmaPage() {
   const [resDate, setResDate] = useState('');
   const [resTime, setResTime] = useState('');
   const [checkOut, setCheckOut] = useState('');
+  const [rateOpt, setRateOpt] = useState<RateOption>('flex');
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
   const [sending, setSending] = useState(false);
@@ -160,7 +163,7 @@ function FirmaPage() {
             duration: duration || '2h',
             durationMinutes: bookingMinutes(duration, legacy?.durationMinutes || 120),
             // Stare stavke s kvačicama (LEGACY_PACKAGES.features) se više ne prikazuju: firma bira sadržaje u panelu.
-            desc: s.description || legacy?.desc || '', features: [], details: normalizeDetails(s.details), badge: owner ? `${t.onlyWith}: ${owner.name.split(' ')[0]}` : legacy?.badge,
+            desc: s.description || legacy?.desc || '', features: [], details: normalizeDetails(s.details), rates: normalizeRates((s.details as { rates?: unknown } | null)?.rates), base: s.price_on_request ? null : Number(s.price), badge: owner ? `${t.onlyWith}: ${owner.name.split(' ')[0]}` : legacy?.badge,
             ownerEmployee: owner?.id,
             photos: (s.photos || []).filter((u) => typeof u === 'string' && u.startsWith('https://')),
             group: String(s.group_name || '').trim(),
@@ -192,6 +195,8 @@ function FirmaPage() {
     return { ...p, amenities: appLang === 'hr' || appLang === 'sr' ? convertDeep(items, appLang) : items };
   }), [packages, biz?.category, appLang]);
   const stayCheckInAt = checkInTime(biz?.work_start);
+  // Cijena boravka po noćima, popustima i izabranoj opciji (server računa isto i odlučuje).
+  const stayTotal = useMemo(() => (isStay && selected && resDate && checkOut ? stayQuote(selected.base ?? null, selected.rates || {}, resDate, checkOut, rateOpt)?.total ?? null : null), [isStay, selected, resDate, checkOut, rateOpt]);
   const occupied = useMemo(() => (selected ? occupiedNights(taken, selected.name) : new Set<string>()), [taken, selected]);
   const busy = useMemo<Busy[]>(() => taken
     .filter((r) => !['otkazano', 'cancelled', 'canceled', 'isteklo', 'expired'].includes(String(r.status || '').toLocaleLowerCase('bs')))
@@ -260,7 +265,7 @@ function FirmaPage() {
   const pickPackage = (pkg: Pkg) => {
     setSelected(pkg);
     setResTime('');
-    if (isStay && selected?.id !== pkg.id) { setResDate(''); setCheckOut(''); }
+    if (isStay && selected?.id !== pkg.id) { setResDate(''); setCheckOut(''); setRateOpt('flex'); }
     setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, step2Y.current - 12), animated: true }), 50);
   };
 
@@ -286,11 +291,11 @@ function FirmaPage() {
       }
       const unit = !isStay && lmPrice !== null ? lmPrice : Number(selected.price.replace(/[^0-9]/g, '')) || 0;
       const row = isStay
-        ? await bookStay({ slug, serviceId: selected.serviceId, serviceName: selected.name, checkIn: resDate, checkOut, checkInAt: stayCheckInAt })
+        ? await bookStay({ slug, serviceId: selected.serviceId, serviceName: selected.name, checkIn: resDate, checkOut, checkInAt: stayCheckInAt, rate: rateOpt })
         : await book({ slug, service: { id: selected.serviceId, name: selected.name } as any, date: resDate, time: resTime, durationMinutes: selected.durationMinutes, employeeId: employees.some((e) => e.id === employeeId) ? employeeId : undefined });
       setSuccess({
         service: selected.name,
-        price: String(isStay ? unit * Math.max(1, nightsBetween(resDate, checkOut)) : unit),
+        price: String(isStay ? stayTotal ?? unit * Math.max(1, nightsBetween(resDate, checkOut)) : unit),
         date: isStay ? `${resDate}T${stayCheckInAt}` : `${resDate}T${resTime}`,
         checkOut: isStay ? checkOut : undefined,
         status: row?.status || 'Na čekanju',
@@ -449,6 +454,7 @@ function FirmaPage() {
                       disabled={!selected} checkInAt={stayCheckInAt} checkOutAt={CHECK_OUT_TIME}
                       pricePerNight={selected && selected.price !== 'Na upit' ? Number(selected.price.replace(/[^0-9]/g, '')) || 0 : null}
                       priceOnRequest={selected?.price === 'Na upit'}
+                      total={stayTotal}
                     />
                   ) : (
                     <V cls="space-y-4">
@@ -534,6 +540,9 @@ function FirmaPage() {
                     </V>
                     </V>
                   )}
+                  {isStay && selected && resDate && checkOut ? (
+                    <StayRateOptions base={selected.base ?? null} rates={selected.rates || {}} checkIn={resDate} checkOut={checkOut} option={rateOpt} onOption={setRateOpt} />
+                  ) : null}
                   {packages.length ? (
                     <Waitlist slug={slug} services={[...new Set(packages.map((p) => p.name))]} selected={selected?.name} stay={isStay} loggedIn={Boolean(user)} />
                   ) : null}

@@ -4,9 +4,9 @@ import { nightsBetween, stayIsFree } from '../shared/stay';
 import type { BookingText } from '../shared/bookingText';
 
 // Kalendar boravka: prepisano iz components/StayPicker.tsx (prvi dodir dolazak, drugi odlazak).
-export default function StayPicker({ t, occupied, closed, checkIn, checkOut, onChange, disabled, checkInAt, checkOutAt, pricePerNight, priceOnRequest }: {
+export default function StayPicker({ t, occupied, closed, checkIn, checkOut, onChange, disabled, checkInAt, checkOutAt, pricePerNight, priceOnRequest, total }: {
   t: BookingText; occupied: Set<string>; closed: string[]; checkIn: string; checkOut: string; onChange: (ci: string, co: string) => void;
-  disabled: boolean; checkInAt: string; checkOutAt: string; pricePerNight: number | null; priceOnRequest: boolean;
+  disabled: boolean; checkInAt: string; checkOutAt: string; pricePerNight: number | null; priceOnRequest: boolean; total?: number | null;
 }) {
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -74,7 +74,7 @@ export default function StayPicker({ t, occupied, closed, checkIn, checkOut, onC
       <V cls="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4">
         <T cls="text-xs text-gray-400">{!checkIn ? t.pickCheckIn : !checkOut ? t.pickCheckOut : t.nights(nights)}</T>
         {nights > 0 ? (
-          <T cls="text-xs font-bold text-white">{t.stayTotal}: <T cls="text-blue-400">{priceOnRequest || pricePerNight === null ? t.priceOnRequest : `${(pricePerNight * nights).toLocaleString('bs-BA')} KM`}</T></T>
+          <T cls="text-xs font-bold text-white">{t.stayTotal}: <T cls="text-blue-400">{priceOnRequest || pricePerNight === null ? t.priceOnRequest : `${(total ?? pricePerNight * nights).toLocaleString('bs-BA')} KM`}</T></T>
         ) : null}
         {checkIn ? <P onPress={() => onChange('', '')}><T cls="text-[11px] font-semibold text-gray-400 underline">{t.clearDates}</T></P> : null}
       </V>

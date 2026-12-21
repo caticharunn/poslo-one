@@ -224,13 +224,13 @@ export async function postReview(slug: string, rating: number, comment: string) 
   }));
 }
 
-export async function bookStay(input: { slug: string; serviceId: string; serviceName: string; checkIn: string; checkOut: string; checkInAt: string }) {
+export async function bookStay(input: { slug: string; serviceId: string; serviceName: string; checkIn: string; checkOut: string; checkInAt: string; rate?: 'flex' | 'nonref' }) {
   const r = await json<{ data?: { id: string; status?: string }[] }>(await net(`${SITE}/api/narudzbe`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
     body: JSON.stringify({
       business_slug: input.slug, service_id: input.serviceId, service_name: input.serviceName,
-      reservation_date: `${input.checkIn}T${input.checkInAt}:00`, stay: { check_in: input.checkIn, check_out: input.checkOut }, lang: 'bs', status: 'Na čekanju',
+      reservation_date: `${input.checkIn}T${input.checkInAt}:00`, stay: { check_in: input.checkIn, check_out: input.checkOut, rate: input.rate || 'flex' }, lang: 'bs', status: 'Na čekanju',
     }),
   }));
   return r.data?.[0];

@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { Resend } from 'resend';
 import { buildReservationPayload, statusKind } from '../../../utils/reservationFlow';
 import { cancelNoticeMinutes, customerCancelDecision } from '../../../utils/reservationRules';
+import { FLEX_TAG, isNonrefPrice, normalizeRates } from '../../../utils/stayRates';
 import { notifyBusinessPush } from '../../../utils/pushSender';
 import { retryFetch } from '../../../utils/supabaseRetryFetch';
 import { notifyWaitlist } from '../../../utils/waitlistNotify';
@@ -65,7 +66,18 @@ export async function POST(request: NextRequest) {
                     const { data: rule } = await supabase.from('businesses').select('cancel_notice_hours').eq('id', data.business_id).maybeSingle();
                     noticeHours = (rule as { cancel_notice_hours?: unknown } | null)?.cancel_notice_hours ?? null;
                 }
-                const decision = customerCancelDecision(data.reservation_date, Date.now(), cancelNoticeMinutes(noticeHours));
+                // Smještaj s cijenom "bez otkazivanja" klijent ne može sam otkazati (dogovor s firmom).
+                if (isNonrefPrice(data.price)) {
+                    return NextResponse.json({ success: false, error: 'Ova rezervacija je bila povoljnija, bez mogućnosti otkazivanja. Za promjene kontaktirajte firmu.', code: 'non-refundable' }, { status: 409 });
+                }
+                let noticeMin = cancelNoticeMinutes(noticeHours);
+                // Fleksibilna cijena smještaja: besplatno otkazivanje do X dana prije prijave (iz cijena usluge).
+                if (String(data.price || '').toLowerCase().includes(FLEX_TAG) && data.business_id && data.service_name) {
+                    const svc = await supabase.from('services').select('details').eq('business_id', data.business_id).eq('name', data.service_name).limit(1).maybeSingle();
+                    const flexDays = normalizeRates(svc.error ? null : (svc.data?.details as Record<string, unknown> | null)?.rates).flexDays;
+                    if (flexDays) noticeMin = Math.max(noticeMin, flexDays * 1440);
+                }
+                const decision = customerCancelDecision(data.reservation_date, Date.now(), noticeMin);
                 if (!decision.ok) {
                     return NextResponse.json({ success: false, error: decision.message, code: decision.code }, { status: 409 });
                 }
