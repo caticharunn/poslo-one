@@ -1,3 +1,4 @@
+import type { StayRates } from '../shared/stayRates';
 import React, { useMemo, useState } from 'react';
 import Icon, { type IconName } from '../Icon';
 import Image from '../CImage';
@@ -14,7 +15,7 @@ import type { AmenityIcon, ServiceDetails } from '../shared/amenities';
 // inquiry  = dugmad s nazivima usluga, bez termina (građevina, solarni sistemi, sve "na upit")
 export type Layout = 'list' | 'courts' | 'packages' | 'units' | 'inquiry';
 export type Pkg = { id: string; serviceId: string; name: string; price: string; duration: string; durationMinutes: number; badge?: string; desc: string; features: string[]; photos: string[]; group?: string; ownerEmployee?: string;
-  amenities?: { label: string; icon: AmenityIcon }[]; details?: ServiceDetails };
+  amenities?: { label: string; icon: AmenityIcon }[]; details?: ServiceDetails; rates?: StayRates; base?: number | null };
 
 export function layoutFor(category: string, isStay: boolean, inquiryOnly: boolean): Layout {
   if (isStay) return 'units';

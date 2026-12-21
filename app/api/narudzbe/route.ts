@@ -7,6 +7,7 @@ import { notifyBusinessPush } from '../../../utils/pushSender';
 import { reservationStartMs } from '../../../utils/reservationRules';
 import { categoryOf } from '../../../utils/catalog';
 import { CHECK_OUT_TIME, isStayCategory, nightsOf, planStay } from '../../../utils/stay';
+import { FLEX_TAG, NONREF_TAG, normalizeRates, stayQuote } from '../../../utils/stayRates';
 import { retryFetch } from '../../../utils/supabaseRetryFetch';
 import { isDemoBlocked, DEMO_BLOCK_MESSAGE } from '../../../utils/demoAccount';
 import { sendNativeToUsers } from '../../../utils/fcm';
@@ -143,6 +144,17 @@ export async function POST(request: NextRequest) {
         let price = serviceResult.data.price_on_request
             ? 'Na upit'
             : (stayPlan ? Number(serviceResult.data.price) * stayPlan.nights : Number(serviceResult.data.price)) + ' KM';
+        // Smještaj: cijena po noćima (vikend, sezona), popust za duži boravak i izabrana opcija otkazivanja.
+        // Računa server iz spremljenih cijena; ako ih nema ili nisu čitljive, ostaje osnovna cijena x noći.
+        if (stayPlan && !serviceResult.data.price_on_request && body.stay) {
+            const extra = await supabase.from('services').select('details').eq('id', serviceResult.data.id).maybeSingle();
+            const rates = normalizeRates(extra.error ? null : (extra.data?.details as Record<string, unknown> | null)?.rates);
+            const quote = stayQuote(serviceResult.data.price, rates, String(body.stay.check_in), String(body.stay.check_out), body.stay.rate === 'nonref' ? 'nonref' : 'flex');
+            if (quote) {
+                const tag = quote.option === 'nonref' ? NONREF_TAG : rates.nonrefPct ? FLEX_TAG : '';
+                price = quote.total + ' KM' + (tag ? ' · ' + tag : '');
+            }
+        }
         const vehicle = body.vehicle || body.vozilo || body.car || '';
         // Trajanje iz usluge ("45 min", "1h 30min"...); kratke usluge zauzimaju 30 min (ranije greškom 2 sata).
         let durationMinutes = stayPlan ? stayPlan.durationMinutes : bookingMinutes(serviceResult.data.duration);
