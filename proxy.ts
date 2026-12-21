@@ -12,14 +12,13 @@ const under = (path: string, base: string) => path === base || path.startsWith(b
 
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  // /preuzmi je univerzalan link: telefon ide pravo u svoju trgovinu, računar (i pretraživači) vide stranicu s oba dugmeta.
-  // Samo bez parametara: ?biznis=1 i ?potvrdi=1 nose poruku nakon registracije pa ostaju na stranici.
-  if (path === '/preuzmi') {
+  // poslo.one/app je link za dijeljenje (Google kartica, poruke): iPhone ide u App Store, Android u Google Play,
+  // a računar i pretraživači na /preuzmi (stranica s oba dugmeta). Sama stranica /preuzmi se ne mijenja.
+  if (path === '/app') {
     const ua = request.headers.get('user-agent') || '';
-    if (request.nextUrl.search || /bot|crawl|spider|preview|facebookexternalhit/i.test(ua)) return NextResponse.next();
-    if (/iPhone|iPad|iPod/i.test(ua)) return NextResponse.redirect(APP_STORE_URL, 302);
-    if (/Android/i.test(ua)) return NextResponse.redirect(PLAY_URL, 302);
-    return NextResponse.next();
+    const bot = /bot|crawl|spider|preview|facebookexternalhit/i.test(ua);
+    if (!bot && /iPhone|iPad|iPod/i.test(ua)) return NextResponse.redirect(APP_STORE_URL, 302);
+    if (!bot && /Android/i.test(ua)) return NextResponse.redirect(PLAY_URL, 302);
   }
   let target: string | null = null;
   if (TO_APP.some((b) => under(path, b))) target = '/preuzmi';
@@ -35,5 +34,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/termini/:path*', '/profil/:path*', '/uposlenik/:path*', '/promijeni-lozinku', '/zaboravljena-lozinka', '/app', '/preuzmi', '/demo', '/cjenovnik/:path*', '/povrat-novca', '/katalog', '/katalog/:slug/:grad*'],
+  matcher: ['/dashboard/:path*', '/termini/:path*', '/profil/:path*', '/uposlenik/:path*', '/promijeni-lozinku', '/zaboravljena-lozinka', '/app', '/demo', '/cjenovnik/:path*', '/povrat-novca', '/katalog', '/katalog/:slug/:grad*'],
 };
