@@ -68,6 +68,22 @@ test('push o rezervaciji: vodi na rezervaciju i ne sadrži ime/telefon klijenta'
   assert.notEqual(p.tag, buildReservationPayload({ reservationId: 'r-1', kind: 'cancelled-reservation' }).tag);
 });
 
+test('push vlasniku (nacrt B): datum u naslovu, samo ime, klik na dan termina', () => {
+  const p = buildReservationPayload({ reservationId: 'r-2', kind: 'new-reservation', service: 'PREMIUM PAKET', date: '2027-01-22T08:00', name: 'Bakir Brajević 061222333', price: '120 KM' });
+  assert.equal(p.title, 'Novi termin: Bakir · pet, 22. jan u 08:00');
+  assert.equal(p.body, 'PREMIUM PAKET · 120 KM. Dodirnite za detalje.');
+  assert.equal(p.url, '/dashboard/reservations?id=r-2&dan=2027-01-22');
+  assert.ok(!p.title.includes('Brajević') && !p.body.includes('061'));
+  const c = buildReservationPayload({ reservationId: 'r-2', kind: 'cancelled-reservation', service: 'PREMIUM PAKET', date: '2027-01-22T08:00', name: 'Bakir' });
+  assert.equal(c.title, 'Otkazano: Bakir · pet, 22. jan u 08:00');
+  assert.equal(c.body, 'PREMIUM PAKET. Termin je ponovo slobodan.');
+  // Bez imena (ili e-mail/telefon umjesto imena) i bez datuma: i dalje uredno.
+  const e = buildReservationPayload({ reservationId: 'r-3', kind: 'new-reservation', name: 'mail@x.ba', price: 'Na upit' });
+  assert.equal(e.title, 'Novi termin');
+  assert.equal(e.body, 'Dodirnite za detalje.');
+  assert.equal(e.url, '/dashboard/reservations?id=r-3');
+});
+
 // Simulacija atomarne potvrde: dva istovremena klika, samo jedan uspije.
 test('uvjetno ažuriranje (status mora biti nepromijenjen) puštaju samo jednu potvrdu', () => {
   const row = { status: 'Na čekanju' };

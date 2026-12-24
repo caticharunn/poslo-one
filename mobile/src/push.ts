@@ -139,7 +139,15 @@ export function routeFor(url: unknown): string {
   if (path === '/dashboard' || path === '/dashboard/') return '/panel';
   const m = path.match(/^\/dashboard\/([a-z-]+)/);
   const PANEL = ['reservations', 'customers', 'inquiries', 'services', 'settings', 'paket', 'recenzije', 'izgled', 'kalendar', 'preporuke', 'qr-poster', 'obavijesti'];
-  if (m && PANEL.includes(m[1])) return `/panel/${m[1]}`;
+  if (m && PANEL.includes(m[1])) {
+    // Obavijest o rezervaciji: otvori tačno tu rezervaciju (id) na njenom danu (dan).
+    if (m[1] === 'reservations') {
+      const id = /[?&]id=([A-Za-z0-9-]{1,64})(?:&|$)/.exec(url)?.[1];
+      const day = /[?&]dan=(\d{4}-\d{2}-\d{2})(?:&|$)/.exec(url)?.[1];
+      if (id) return `/panel/reservations?id=${id}${day ? `&dan=${day}` : ''}`;
+    }
+    return `/panel/${m[1]}`;
+  }
   return '/';
 }
 
