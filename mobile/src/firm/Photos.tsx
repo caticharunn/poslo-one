@@ -3,7 +3,8 @@ import { FlatList, Modal, Pressable, ScrollView, StatusBar, View, useWindowDimen
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Image from '../CImage';
 import Icon from '../Icon';
-import { T, V } from '../ui';
+import { T, ThemeCtx, V } from '../ui';
+import { useMode } from '../mode';
 
 // Slike usluge: listaju se prstom, tačkice pokazuju gdje ste, dodir otvara galeriju preko cijelog ekrana
 // u kojoj se slike i dalje listaju lijevo-desno (kao na Bookingu), s brojačem "2 / 5" i dugmetom za zatvaranje.
@@ -75,8 +76,20 @@ function Gallery({ photos, start, onClose }: { photos: string[]; start: number |
   const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(start || 0);
   const listRef = useRef<FlatList<string>>(null);
-  useEffect(() => { if (start !== null) setIndex(start); }, [start]);
-  const visible = start !== null;
+  const { resolved } = useMode();
+  // iOS: Modal pamti boju statusne trake iz trenutka otvaranja, pa se svijetli sat (crna pozadina galerije)
+  // postavlja PRIJE otvaranja, a pri zatvaranju vraća boja teme. Galerija je uvijek tamna, i u svijetloj temi.
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (start !== null) {
+      setIndex(start);
+      StatusBar.setBarStyle('light-content', false);
+      setVisible(true);
+    } else {
+      setVisible(false);
+      StatusBar.setBarStyle(resolved === 'light' ? 'dark-content' : 'light-content', true);
+    }
+  }, [start]);
   const go = (i: number) => {
     const next = Math.max(0, Math.min(photos.length - 1, i));
     listRef.current?.scrollToIndex({ index: next, animated: true });
@@ -85,6 +98,7 @@ function Gallery({ photos, start, onClose }: { photos: string[]; start: number |
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent supportedOrientations={['portrait', 'landscape']}>
       <StatusBar barStyle="light-content" />
+      <ThemeCtx.Provider value={null}>
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         {visible ? (
           <FlatList
@@ -126,6 +140,7 @@ function Gallery({ photos, start, onClose }: { photos: string[]; start: number |
           </Pressable>
         ) : null}
       </View>
+      </ThemeCtx.Provider>
     </Modal>
   );
 }
