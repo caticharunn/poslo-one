@@ -17,22 +17,22 @@ const TEXT = {
   bs: {
     category: 'Kategorija', city: 'Grad:', allCities: 'Prikaži sve gradove', view: 'Pogledaj ponudu',
     emptyTitle: 'Uskoro stižu partneri!', emptyText: 'U ovoj kategoriji još nema firmi. Imate firmu ovdje? Klijenti bi vas mogli zakazivati online već danas.',
-    add: 'Dodaj svoju firmu', backCatalog: 'Vrati se na katalog', sponsored: 'Sponzorisano',
+    add: 'Dodaj svoju firmu', backCatalog: 'Vrati se na katalog', sponsored: 'Sponzorisano', book: 'Zakaži termin', fresh: 'Novo',
   },
   en: {
     category: 'Category', city: 'City:', allCities: 'Show all cities', view: 'View offer',
     emptyTitle: 'Partners coming soon!', emptyText: 'There are no businesses in this category yet. Have a business here? Clients could be booking you online today.',
-    add: 'Add your business', backCatalog: 'Back to the catalog', sponsored: 'Sponsored',
+    add: 'Add your business', backCatalog: 'Back to the catalog', sponsored: 'Sponsored', book: 'Book now', fresh: 'New',
   },
 };
 
-function Logo({ b }: { b: CatalogBusiness }) {
+function Logo({ b, size = 64 }: { b: CatalogBusiness; size?: number }) {
   const [failed, setFailed] = useState(false);
   const src = logoOf(b.logo_url, b.slug);
-  if (src && !failed) return <Image source={{ uri: src }} onError={() => setFailed(true)} resizeMode="contain" style={{ width: 64, height: 64, borderRadius: 16 }} />;
+  if (src && !failed) return <Image source={{ uri: src }} onError={() => setFailed(true)} resizeMode="contain" style={{ width: size, height: size, borderRadius: 16 }} />;
   return (
-    <V cls="h-16 w-16 items-center justify-center rounded-2xl bg-white/[0.06]">
-      <T cls="text-sm font-bold text-slate-200">{partnerInitials(b.name)}</T>
+    <V style={{ width: size, height: size }} cls="items-center justify-center rounded-2xl bg-white/[0.06]">
+      <T cls="text-lg font-bold text-slate-200">{partnerInitials(b.name)}</T>
     </V>
   );
 }
@@ -108,42 +108,47 @@ export default function Djelatnost() {
               ) : null}
             </V>
             {!loaded ? (
-              <V cls="gap-6">{[0, 1, 2].map((i) => <V key={i} cls="h-56 rounded-3xl border border-white/10 bg-[#0b0f19]" />)}</V>
+              <V cls="gap-3">{[0, 1, 2, 3].map((i) => <V key={i} cls="h-36 rounded-3xl border border-white/10 bg-[#0b0f19]" />)}</V>
             ) : list.length === 0 ? (
               empty
             ) : (
-              <V cls="gap-6">
+              <V cls="gap-3">
                 {list.map((b) => (
-                  <P key={b.slug} onPress={() => router.push({ pathname: '/firma/[slug]', params: { slug: b.slug } })} cls={`rounded-3xl border bg-[#0b0f19] p-6 ${b.sponsored ? 'border-amber-500/50' : 'border-white/10'}`}>
-                    <V cls="mb-5 flex items-center justify-between gap-2">
-                      {b.sponsored ? (
-                        <V cls="rounded-full border border-amber-500/30 bg-amber-500/15 px-3 py-1">
-                          <T cls="text-[10px] font-bold uppercase tracking-wider text-amber-300">{t.sponsored}</T>
-                        </V>
-                      ) : (
-                        <V cls="rounded-full border border-blue-500/30 bg-blue-600/20 px-3 py-1">
-                          <T cls="text-[10px] font-bold uppercase tracking-wider text-blue-400">Partner</T>
-                        </V>
-                      )}
-                      <V cls="flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/20 px-2.5 py-1">
-                        <V cls="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                        <T cls="text-[10px] font-semibold text-emerald-400">Online</T>
-                      </V>
+                  // Nacrt B (24.12.2026): logo lijevo, ime, ocjena, grad i dugme "Zakaži termin".
+                  <P key={b.slug} onPress={() => router.push({ pathname: '/firma/[slug]', params: { slug: b.slug } })} cls={`flex-row overflow-hidden rounded-3xl border bg-[#0b0f19] ${b.sponsored ? 'border-amber-500/50' : 'border-white/10'}`}>
+                    <V cls="w-[112px] items-center justify-center bg-white/[0.03] p-3">
+                      <Logo b={b} size={88} />
                     </V>
-                    <V cls="flex items-center gap-4">
-                      <Logo b={b} />
-                      <V cls="min-w-0 flex-1">
-                        <T cls="text-xl font-extrabold leading-tight text-white">{b.name}</T>
+                    <V cls="min-w-0 flex-1 justify-between p-4">
+                      <V>
+                        {b.sponsored ? (
+                          <V cls="mb-1.5 self-start rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5">
+                            <T cls="text-[9px] font-bold uppercase tracking-wider text-amber-300">{t.sponsored}</T>
+                          </V>
+                        ) : null}
+                        <T numberOfLines={2} cls="text-base font-extrabold leading-tight text-white">{b.name}</T>
+                        <V cls="mt-1.5 flex-row items-center gap-1">
+                          {b.reviews ? (
+                            <>
+                              <Icon name="star" size={13} color="#f59e0b" fill="#f59e0b" />
+                              <T cls="text-xs font-bold text-white">{(b.rating || 0).toFixed(1)}</T>
+                              <T cls="text-xs text-gray-400">({b.reviews})</T>
+                            </>
+                          ) : (
+                            <T cls="text-xs font-semibold text-emerald-400">{t.fresh}</T>
+                          )}
+                        </V>
                         {b.city ? (
-                          <V cls="mt-1 flex items-center gap-1.5">
-                            <Icon name="mapPin" size={14} color="#60a5fa" />
-                            <T cls="text-xs text-gray-400">{b.city}</T>
+                          <V cls="mt-1 flex-row items-center gap-1">
+                            <Icon name="mapPin" size={13} color="#94a3b8" />
+                            <T numberOfLines={1} cls="text-xs text-gray-400">{b.city}</T>
                           </V>
                         ) : null}
                       </V>
-                    </V>
-                    <V cls="mt-6 w-full items-center rounded-xl bg-blue-600 py-3">
-                      <T cls="text-sm font-bold text-white">{t.view}</T>
+                      <V cls="mt-3 flex-row items-center justify-center gap-1.5 rounded-xl bg-blue-600 py-2.5">
+                        <Icon name="calendar" size={14} color="#fff" />
+                        <T cls="text-xs font-bold text-white">{t.book}</T>
+                      </V>
                     </V>
                   </P>
                 ))}
