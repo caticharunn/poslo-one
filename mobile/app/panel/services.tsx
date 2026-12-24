@@ -47,6 +47,7 @@ export default function ServicesPage() {
   const [loading, setLoading] = useState(!cachedSvc);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [scrollOn, setScrollOn] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [photos, setPhotos] = useState<Record<string, ServicePhoto[]>>(cachedPhotos?.photos || {});
@@ -134,7 +135,7 @@ export default function ServicesPage() {
   } }]);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
+    <ScrollView scrollEnabled={scrollOn} contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <V cls="gap-3">
         <V>
           <T display cls="text-3xl font-bold tracking-tight text-white">Usluge i cijene</T>
@@ -213,7 +214,7 @@ export default function ServicesPage() {
                 {service.employee_name ? <T cls="mt-0.5 text-[11px] font-semibold text-violet-300">Usluga uposlenika: {service.employee_name} (vidi se samo kod njega)</T> : null}
                 {service.description ? <T cls="mt-1 text-xs text-slate-400">{service.description}</T> : null}
                 <T cls="mt-1 text-xs text-blue-300">{price}{price && service.duration ? ' · ' : ''}{service.duration || ''}</T>
-                <ServicePhotos serviceId={service.id} photos={photos[service.id] || []} max={photoMax} onChange={(list) => setPhotos((prev) => ({ ...prev, [service.id]: list }))} />
+                <ServicePhotos onDragging={(on) => setScrollOn(!on)} serviceId={service.id} photos={photos[service.id] || []} max={photoMax} onChange={(list) => setPhotos((prev) => ({ ...prev, [service.id]: list }))} />
               </V>
               <V cls="flex flex-row items-center gap-2">
                 {services.length > 1 ? (
