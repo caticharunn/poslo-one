@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { categoryOf } from './catalog';
-import { bookingMinutes } from './duration';
+import { bookingMinutes, serviceMinutes } from './duration';
 import { offerFor, pickEmployeeId } from './employees';
 import { STATUS_LABEL } from './reservationFlow';
 import { isStayCategory, planStay } from './stay';
@@ -23,7 +23,7 @@ export async function createManualEntry(admin: SupabaseClient, businessId: strin
   type ServiceRow = { id: string; name: string; price: number | null; price_on_request: boolean | null; duration: string | null; employee_id: string | null };
   let service: ServiceRow | null = null;
   if (typeof body.service_id === 'string' && body.service_id) {
-    const s = await admin.from('services').select('id, name, price, price_on_request, duration, employee_id').eq('id', body.service_id).eq('business_id', businessId).maybeSingle();
+    const s = await admin.from('services').select('id, name, price, price_on_request, duration, employee_id, details').eq('id', body.service_id).eq('business_id', businessId).maybeSingle();
     if (s.error) return { ok: false, status: 500, error: 'Uslugu nije moguće provjeriti.' };
     if (!s.data) return { ok: false, status: 400, error: 'Usluga nije pronađena.' };
     service = s.data as ServiceRow;
@@ -73,7 +73,7 @@ export async function createManualEntry(admin: SupabaseClient, businessId: strin
     const custom = Number(body.duration_minutes);
     durationMinutes = Number.isInteger(custom) && custom >= 5 && custom <= 720
       ? Math.max(30, custom) // baza ne prima kraće od 30 min
-      : service ? bookingMinutes(offerDuration || service.duration, 60) : 60;
+      : service ? (offerDuration ? bookingMinutes(offerDuration, 60) : serviceMinutes(service.duration, (service as { details?: unknown }).details, 60)) : 60;
     serviceName = service?.name || text(body.label, 150) || 'Zauzeto';
     const amount = service && !service.price_on_request ? (offerPrice ?? (service.price == null ? null : Number(service.price))) : null;
     price = amount == null ? null : `${amount} KM`;

@@ -4,7 +4,7 @@ import { loadOffers } from '../../../../utils/lastMinuteData';
 import { notifyLastMinute } from '../../../../utils/waitlistNotify';
 import { parseLastMinuteInput, remainingTimes } from '../../../../utils/waitlistRules';
 import { sarajevoToday } from '../../../../utils/reservationFlow';
-import { bookingMinutes } from '../../../../utils/duration';
+import { serviceMinutes } from '../../../../utils/duration';
 import { categoryOf } from '../../../../utils/catalog';
 import { isStayCategory } from '../../../../utils/stay';
 
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
   const v = parsed.value;
   const [{ data: biz }, { data: svc }] = await Promise.all([
     admin.from('businesses').select('category').eq('id', businessId).maybeSingle(),
-    admin.from('services').select('id, name, duration, employee_id').eq('id', v.service_id).eq('business_id', businessId).maybeSingle(),
+    admin.from('services').select('id, name, duration, employee_id, details').eq('id', v.service_id).eq('business_id', businessId).maybeSingle(),
   ]);
   if (isStayCategory(categoryOf(biz?.category))) return NextResponse.json({ error: 'Last minute nije dostupan za smještaj.' }, { status: 400 });
   if (!svc) return NextResponse.json({ error: 'Usluga nije pronađena.' }, { status: 404 });
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
   const { data: taken } = await admin.from('reservations').select('id, reservation_date, duration_minutes, status, created_at, employee_id')
     .eq('business_id', businessId).gte('reservation_date', today + 'T00:00').lte('reservation_date', today + 'T23:59:59');
   const pool = (taken || []).filter((r) => !svc.employee_id || !r.employee_id || r.employee_id === svc.employee_id);
-  const times = remainingTimes({ service_name: svc.name, offer_date: today, times: v.times, duration_minutes: bookingMinutes(svc.duration, 60) }, pool);
+  const times = remainingTimes({ service_name: svc.name, offer_date: today, times: v.times, duration_minutes: serviceMinutes(svc.duration, (svc as { details?: unknown }).details, 60) }, pool);
   if (!times.length) return NextResponse.json({ error: 'Ti termini su u međuvremenu zauzeti ili su prošli.' }, { status: 409 });
   const { data: saved, error } = await admin.from('last_minute_offers')
     .upsert({ business_id: businessId, service_id: svc.id, service_name: svc.name, offer_date: today, times, discount_pct: v.discount_pct, removed_at: null }, { onConflict: 'business_id,service_id,offer_date' })

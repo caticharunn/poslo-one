@@ -23,7 +23,7 @@ import Reviews from '../../src/firm/Reviews';
 import Inquiry from '../../src/firm/Inquiry';
 import StayPicker from '../../src/firm/StayPicker';
 import ServiceList, { layoutFor, type Pkg } from '../../src/firm/ServiceList';
-import { bookingMinutes } from '../../src/shared/duration';
+import { bookingMinutes, serviceMinutes } from '../../src/shared/duration';
 import { offerFor, STAFF_PICK_CATEGORIES } from '../../src/shared/employees';
 import EmployeePicker from '../../src/firm/EmployeePicker';
 import type { PublicEmployee } from '../../src/shared/employees';
@@ -161,7 +161,7 @@ function FirmaPage() {
             id: s.id, serviceId: s.id, name: s.name,
             price: s.price_on_request ? 'Na upit' : `${Number.isFinite(price) ? price.toLocaleString('bs-BA') : '0'} KM`,
             duration: duration || '2h',
-            durationMinutes: bookingMinutes(duration, legacy?.durationMinutes || 120),
+            durationMinutes: serviceMinutes(duration, s.details, legacy?.durationMinutes || 120),
             // Stare stavke s kvačicama (LEGACY_PACKAGES.features) se više ne prikazuju: firma bira sadržaje u panelu.
             desc: s.description || legacy?.desc || '', features: [], details: normalizeDetails(s.details), rates: normalizeRates((s.details as { rates?: unknown } | null)?.rates), base: s.price_on_request ? null : Number(s.price), badge: owner ? `${t.onlyWith}: ${owner.name.split(' ')[0]}` : legacy?.badge,
             ownerEmployee: owner?.id,
