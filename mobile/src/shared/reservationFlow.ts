@@ -133,17 +133,46 @@ export function findConflict(candidate: { id?: string; start: number; durationMi
 
 export type PushKind = 'new-reservation' | 'cancelled-reservation';
 
-// Obavijest ne sadrži ime ni telefon klijenta (vidljivo na zaključanom ekranu).
-export function buildReservationPayload(input: { reservationId: string; kind: PushKind; service?: string; when?: string }) {
+// Obavijest vlasniku (nacrt B, 24.12.2026): datum u naslovu, uz samo ime klijenta (bez prezimena i telefona,
+// jer se vidi na zaključanom ekranu). Klik vodi na tu rezervaciju, na njen dan u kalendaru.
+const WD = ['ned', 'pon', 'uto', 'sri', 'čet', 'pet', 'sub'];
+const MON = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+
+/** "2027-01-22T08:00" -> "pet, 22. jan u 08:00" (lokalno vrijeme firme, kako je spremljeno). */
+export function pushWhen(date: unknown): string {
+  const m = typeof date === 'string' ? /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(date) : null;
+  if (!m) return '';
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  if (Number.isNaN(d.getTime()) || d.getUTCDate() !== Number(m[3])) return '';
+  const day = `${WD[d.getUTCDay()]}, ${Number(m[3])}. ${MON[Number(m[2]) - 1]}`;
+  return m[4] ? `${day} u ${m[4]}:${m[5]}` : day;
+}
+
+/** Samo ime: prva riječ, bez telefona ili e-maila. */
+export function firstNameOf(name: unknown): string {
+  const w = String(name ?? '').replace(/[\u0000-\u001F\u007F]+/g, ' ').trim().split(/\s+/)[0] || '';
+  if (!w || /[@\d]/.test(w)) return '';
+  return w.slice(0, 30);
+}
+
+export function buildReservationPayload(input: { reservationId: string; kind: PushKind; service?: string; when?: string; date?: string; name?: string; price?: string }) {
   const clean = (v?: string, max = 80) => (v || '').replace(/[\u0000-\u001F\u007F]+/g, ' ').trim().slice(0, max);
   const service = clean(input.service);
-  const when = clean(input.when, 40);
-  const detail = [service, when].filter(Boolean).join(' · ');
+  const when = pushWhen(input.date) || clean(input.when, 40);
+  const name = firstNameOf(input.name);
+  const price = /\d/.test(input.price || '') ? clean(input.price, 30) : '';
   const isNew = input.kind === 'new-reservation';
+  const head = [name, when].filter(Boolean).join(' · ');
+  const title = isNew ? (head ? `Novi termin: ${head}` : 'Novi termin') : (head ? `Otkazano: ${head}` : 'Termin otkazan');
+  const what = [service, isNew ? price : ''].filter(Boolean).join(' · ');
+  const body = isNew
+    ? (what ? `${what}. Dodirnite za detalje.` : 'Dodirnite za detalje.')
+    : (what ? `${what}. Termin je ponovo slobodan.` : 'Termin je ponovo slobodan.');
+  const day = typeof input.date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(input.date) ? input.date.slice(0, 10) : '';
   return {
-    title: isNew ? 'Novi zahtjev za rezervaciju' : 'Klijent je otkazao termin',
-    body: detail || (isNew ? 'Stigao je novi zahtjev. Potvrdite ili dogovorite termin.' : 'Termin je otkazan.'),
-    url: `/dashboard/reservations?id=${encodeURIComponent(input.reservationId)}`,
+    title,
+    body,
+    url: `/dashboard/reservations?id=${encodeURIComponent(input.reservationId)}${day ? `&dan=${day}` : ''}`,
     tag: `reservation-${input.reservationId}-${input.kind}`,
   };
 }

@@ -347,6 +347,9 @@ export async function POST(request: NextRequest) {
                 kind: 'new-reservation',
                 service: packageName + (employeeName ? ' (' + employeeName + ')' : ''),
                 when: displayDate + ' ' + time,
+                date: datePart + (time ? 'T' + time : ''),
+                name: clientName,
+                price: String(price || ''),
             }));
         }
 

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Linking } from 'react-native';
 import { P, T, V } from '../ui';
 import { SheetModal } from '../motion';
@@ -40,19 +40,31 @@ const TONE: Record<string, { bar: string; label: string; chip: string; text: str
   expired: { bar: '#64748b', label: 'Isteklo', chip: 'bg-white/[0.06]', text: 'text-slate-400' },
 };
 
-export default function DayAgenda({ reservations, busyId, onAction, highlightId }: {
+export default function DayAgenda({ reservations, busyId, onAction, highlightId, highlightDay }: {
   reservations: AgendaReservation[];
   busyId: string;
   onAction: (id: string, action: ReservationAction, reservationDate?: string) => Promise<void> | void;
   highlightId?: string;
+  highlightDay?: string;
 }) {
   const A = useAccent();
   const today = localToday();
-  const [day, setDay] = useState(today);
+  const [day, setDay] = useState(highlightDay && /^\d{4}-\d{2}-\d{2}$/.test(highlightDay) ? highlightDay : today);
   const [openId, setOpenId] = useState(highlightId || '');
   const [moving, setMoving] = useState(false);
   const [moveDate, setMoveDate] = useState('');
   const [moveTime, setMoveTime] = useState('');
+  // Iz obavijesti: kad stigne rezervacija, skoči na njen dan i otvori je (jednom po rezervaciji).
+  const jumped = useRef('');
+  useEffect(() => {
+    if (!highlightId || jumped.current === highlightId) return;
+    const r = reservations.find((x) => x.id === highlightId);
+    const k = (r?.reservation_date || '').slice(0, 10);
+    if (!r || !/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
+    jumped.current = highlightId;
+    setDay(k);
+    setOpenId(highlightId);
+  }, [highlightId, reservations]);
 
   const byDay = useMemo(() => {
     const map: Record<string, AgendaReservation[]> = {};

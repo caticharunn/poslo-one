@@ -130,6 +130,8 @@ export async function POST(request: NextRequest) {
                         kind: 'cancelled-reservation',
                         service: data.service_name,
                         when: data.reservation_date ? String(data.reservation_date).replace('T', ' ').slice(0, 16) : '',
+                        date: data.reservation_date ? String(data.reservation_date) : '',
+                        name: data.customer_name || '',
                     }));
                 }
             }

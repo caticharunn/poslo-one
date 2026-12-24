@@ -45,8 +45,9 @@ const PREVIEW = 20;
 export default function Reservations() {
   const A = useAccent();
   const { business } = useBusiness();
-  const params = useLocalSearchParams<{ id?: string }>();
+  const params = useLocalSearchParams<{ id?: string; dan?: string }>();
   const highlightId = typeof params.id === 'string' ? params.id : '';
+  const highlightDay = typeof params.dan === 'string' ? params.dan : '';
   const { width } = useWindowDimensions();
   const cachedRes = cachedJson<{ reservations?: Reservation[] }>('/api/dashboard/reservations');
   const [reservations, setReservations] = useState<Reservation[]>(cachedRes?.reservations || []);
@@ -60,13 +61,15 @@ export default function Reservations() {
   const [savedView, saveView] = usePref(VIEW_KEY);
   const stayMode = isStayCategory(categoryOf(business.category));
   // Smještaj zadržava tablu; ostali imaju dnevni kalendar (nacrt B).
-  const view: 'board' | 'list' | 'calendar' = savedView === 'list' ? 'list' : stayMode ? 'board' : 'calendar';
+  // Iz obavijesti ide kalendar (dan termina), dok vlasnik sam ne izabere prikaz.
+  const [fromPush, setFromPush] = useState(!!highlightId);
+  const view: 'board' | 'list' | 'calendar' = fromPush && !stayMode ? 'calendar' : savedView === 'list' ? 'list' : stayMode ? 'board' : 'calendar';
   const [mobileCol, setMobileCol] = useState<BoardColumn>('pending');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const scroller = useRef<any>(null);
   const stay = isStayCategory(categoryOf(business.category));
 
-  const pickView = (v: 'board' | 'list' | 'calendar') => saveView(v);
+  const pickView = (v: 'board' | 'list' | 'calendar') => { setFromPush(false); saveView(v); };
 
   const fetchReservations = useCallback(async (silent = false) => {
     try {
@@ -271,7 +274,7 @@ export default function Reservations() {
         <V cls="gap-3">
           {error}
           {loading ? <T cls="py-10 text-center text-sm text-slate-500">Učitavanje termina...</T> : (
-            <DayAgenda reservations={reservations} busyId={busyId} highlightId={highlightId} onAction={(id, action, date) => doUpdate(id, action, date)} />
+            <DayAgenda reservations={reservations} busyId={busyId} highlightId={highlightId} highlightDay={highlightDay} onAction={(id, action, date) => doUpdate(id, action, date)} />
           )}
         </V>
       ) : view === 'board' ? (
