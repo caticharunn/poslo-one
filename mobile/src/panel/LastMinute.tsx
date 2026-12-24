@@ -8,7 +8,7 @@ import { useAccent } from './theme';
 import { categoryOf } from '../shared/catalog';
 import { slotAllowed, slotStep, slotsFor } from '../shared/schedule';
 import { durationOf, startMs, statusKind } from '../shared/reservationFlow';
-import { bookingMinutes } from '../shared/duration';
+import { serviceMinutes } from '../shared/duration';
 import type { SlotRes } from './FreeSlots';
 import { sarajevoToday as todayIso } from '../shared/reservationFlow';
 
@@ -67,7 +67,7 @@ export default function LastMinute({ reservations }: { reservations: SlotRes[] }
     const d = new Date(`${day}T12:00:00`);
     const isOpen = workDays.size === 0 ? d.getDay() !== 0 : workDays.has(CODES[d.getDay()]);
     if (!isOpen || (business.closed_dates || []).includes(day)) return [];
-    const need = bookingMinutes(svc.duration, 60);
+    const need = serviceMinutes(svc.duration, (svc as { details?: unknown }).details, 60);
     const taken = reservations
       .filter((r) => !['cancelled', 'expired'].includes(statusKind(r.status)))
       .filter((r) => !svc.employee_id || !r.employee_id || r.employee_id === svc.employee_id)

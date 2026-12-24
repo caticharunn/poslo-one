@@ -8,7 +8,7 @@ import { useAccent } from './theme';
 import { categoryOf } from '../shared/catalog';
 import { slotAllowed, slotStep, slotsFor } from '../shared/schedule';
 import { durationOf, startMs, statusKind } from '../shared/reservationFlow';
-import { bookingMinutes } from '../shared/duration';
+import { serviceMinutes } from '../shared/duration';
 
 // "Slobodni termini": klijent upadne i pita ima li termin. Vlasnik vidi slobodna vremena po danima
 // i jednim dodirom zauzme termin (potvrđen odmah; baza i dalje sprečava preklapanje). Klijentu se ništa ne šalje.
@@ -57,7 +57,7 @@ export default function FreeSlots({ reservations, onBooked }: { reservations: Sl
   const service = services.find((s) => s.id === serviceId);
   const category = categoryOf(business.category);
   const step = slotStep(business.schedule, category);
-  const need = service ? bookingMinutes(service.duration, 60) : step;
+  const need = service ? serviceMinutes(service.duration, (service as { details?: unknown }).details, 60) : step;
   const base = { work_start: business.work_start, work_end: business.work_end };
   const workDays = useMemo(() => new Set((business.work_days || []).map(norm)), [business.work_days]);
 

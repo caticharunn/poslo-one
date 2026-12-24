@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { canEditCatalogData, PLAN_LOCK_MESSAGE } from '../../../../utils/plan';
 import { MEDIA_BUCKET, listServicePhotos, servicesFolder } from '../../../../utils/gallery';
 import { normalizeDetails } from '../../../../utils/amenities';
+import { blockMinutes } from '../../../../utils/duration';
 import { hasRates, normalizeRates } from '../../../../utils/stayRates';
 import { applyServiceOrder, parseServiceOrder, SERVICE_ORDER_KEY } from '../../../../utils/serviceOrder';
 
@@ -18,6 +19,8 @@ function withRates(raw: unknown) {
   const details: Record<string, unknown> = { ...normalizeDetails(raw) };
   const rates = raw && typeof raw === 'object' ? normalizeRates((raw as Record<string, unknown>).rates) : {};
   if (hasRates(rates)) details.rates = rates;
+  const block = blockMinutes(raw);
+  if (block) details.block = block;
   return details;
 }
 
@@ -102,10 +105,15 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Provjerite podatke usluge.' }, { status: 400 });
     }
     // Starija aplikacija šalje sadržaje bez cijena: tada spremljene cijene ostaju.
-    if ('details' in fields && !(body.details && typeof body.details === 'object' && 'rates' in body.details)) {
+    // Isto za "koliko zauzme u kalendaru" (block): bez ključa u zahtjevu ostaje spremljena vrijednost.
+    const sent = body.details && typeof body.details === 'object' ? body.details as Record<string, unknown> : null;
+    if ('details' in fields && !(sent && 'rates' in sent && 'block' in sent)) {
       const cur = await result.context.admin.from('services').select('details').eq('id', body.id).eq('business_id', result.context.businessId).maybeSingle();
-      const kept = cur.error ? null : (cur.data?.details as Record<string, unknown> | null)?.rates;
-      if (kept) (fields.details as Record<string, unknown>).rates = normalizeRates(kept);
+      const old = cur.error ? null : (cur.data?.details as Record<string, unknown> | null);
+      const out = fields.details as Record<string, unknown>;
+      if (!(sent && 'rates' in sent) && old?.rates) out.rates = normalizeRates(old.rates);
+      const keptBlock = blockMinutes(old);
+      if (!(sent && 'block' in sent) && keptBlock) out.block = keptBlock;
     }
     const { data, error } = await result.context.admin.from('services')
       .update(fields)

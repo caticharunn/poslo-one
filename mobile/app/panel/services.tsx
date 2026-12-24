@@ -15,6 +15,7 @@ import { normalizeDetails, type ServiceDetails } from '../../src/shared/amenitie
 import { categoryOf } from '../../src/shared/catalog';
 import { isStayCategory } from '../../src/shared/stay';
 import StayRatesEditor from '../../src/panel/StayRatesEditor';
+import { blockMinutes, parseDurationMinutes } from '../../src/shared/duration';
 import { normalizeRates, type StayRates } from '../../src/shared/stayRates';
 
 // Usluge i cijene: prepisano iz app/dashboard/services/page.tsx.
@@ -22,8 +23,8 @@ import { normalizeRates, type StayRates } from '../../src/shared/stayRates';
 const MONTHS_GEN = ['januara', 'februara', 'marta', 'aprila', 'maja', 'juna', 'jula', 'augusta', 'septembra', 'oktobra', 'novembra', 'decembra'];
 const fmtDay = (t: number) => { const d = new Date(t); return `${d.getDate()}. ${MONTHS_GEN[d.getMonth()]}`; };
 type Service = { id: string; name: string; description: string | null; duration: string | null; price: number | null; price_on_request?: boolean | null; group_name?: string | null; employee_name?: string | null; details?: unknown };
-type Draft = { id: string; name: string; description: string; duration: string; price: string; priceOnRequest: boolean; group: string; details: ServiceDetails; rates: StayRates };
-const EMPTY: Draft = { id: '', name: '', description: '', duration: '', price: '', priceOnRequest: false, group: '', details: {}, rates: {} };
+type Draft = { id: string; name: string; description: string; duration: string; price: string; priceOnRequest: boolean; group: string; details: ServiceDetails; rates: StayRates; block: number | null };
+const EMPTY: Draft = { id: '', name: '', description: '', duration: '', price: '', priceOnRequest: false, group: '', details: {}, rates: {}, block: null };
 const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
 const INPUT = 'mt-2 w-full rounded-[8px] bg-white/[0.05] px-3 py-2.5 text-base text-white';
 
@@ -107,7 +108,7 @@ export default function ServicesPage() {
     try {
       const response = await dashFetch('/api/dashboard/services', {
         method: draft.id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...(draft.id ? { id: draft.id } : {}), name: draft.name.trim(), description: draft.description.trim(), duration: draft.duration.trim() || null, group_name: draft.group.trim() || null, details: { ...draft.details, rates: draft.rates }, ...(draft.priceOnRequest ? { price_on_request: true } : { price, price_on_request: false }) }),
+        body: JSON.stringify({ ...(draft.id ? { id: draft.id } : {}), name: draft.name.trim(), description: draft.description.trim(), duration: draft.duration.trim() || null, group_name: draft.group.trim() || null, details: { ...draft.details, rates: draft.rates, block: draft.block }, ...(draft.priceOnRequest ? { price_on_request: true } : { price, price_on_request: false }) }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Uslugu nije moguće sačuvati.');
@@ -193,7 +194,20 @@ export default function ServicesPage() {
               <V cls="mt-3"><StayRatesEditor key={draft.id || 'new'} base={draft.price.trim()} value={draft.rates} onChange={(rates) => setDraft((d) => (d ? { ...d, rates } : d))} /></V>
             ) : null}
           </V>
-          <V><T cls="text-xs font-medium text-slate-300">Trajanje (npr. 2h ili 90 min)</T><Input cls={INPUT} maxLength={40} value={draft.duration} onChangeText={(v) => setDraft({ ...draft, duration: v })} /></V>
+          <V><T cls="text-xs font-medium text-slate-300">Trajanje (npr. 2h, 90 min ili Ovisno o stanju)</T><Input cls={INPUT} maxLength={40} value={draft.duration} onChangeText={(v) => setDraft({ ...draft, duration: v })} /></V>
+          {!isStayCategory(categoryOf(business.category)) ? (
+            <V>
+              <T cls="text-xs font-medium text-slate-300">Koliko zauzme u kalendaru</T>
+              <T cls="mt-0.5 text-[11px] text-slate-500">Vidite samo vi. Kupci vide samo trajanje iznad.{!draft.block ? ` Sada: ${(() => { const n = parseDurationMinutes(draft.duration); const m = n && n <= 720 ? Math.max(30, n) : 120; return m % 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m / 60}h`; })()} (iz trajanja).` : ''}</T>
+              <V cls="mt-2 flex-row flex-wrap gap-2">
+                {[60, 90, 120, 180, 210, 240, 300, 480].map((m) => (
+                  <P key={m} onPress={() => setDraft({ ...draft, block: draft.block === m ? null : m })} cls={`rounded-lg border px-3 py-2 ${draft.block === m ? 'border-blue-500 bg-blue-500/15' : 'border-white/10'}`}>
+                    <T cls={`text-xs font-semibold ${draft.block === m ? 'text-blue-300' : 'text-slate-300'}`}>{m % 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m / 60}h`}</T>
+                  </P>
+                ))}
+              </V>
+            </V>
+          ) : null}
           <V cls="flex flex-row gap-2">
             <P disabled={saving} onPress={save} cls={`rounded-[10px] bg-blue-500 px-4 py-2.5 ${saving ? 'opacity-50' : ''}`}><T cls="text-sm font-semibold text-white">{saving ? 'Čuvanje…' : 'Sačuvaj'}</T></P>
             <P onPress={() => setDraft(null)} cls="rounded-[10px] border border-white/10 px-4 py-2.5"><T cls="text-sm font-medium text-slate-200">Odustani</T></P>
@@ -229,7 +243,7 @@ export default function ServicesPage() {
                 ) : null}
               {!locked ? (
                 <V cls="flex flex-row gap-2">
-                  <P onPress={() => { setError(''); setMessage(''); setDraft({ id: service.id, name: service.name, description: service.description || '', duration: service.duration || '', price: service.price != null ? String(service.price) : '', priceOnRequest: !!service.price_on_request, group: service.group_name || '', details: normalizeDetails(service.details), rates: normalizeRates((service.details as { rates?: unknown } | null)?.rates) }); }} cls="min-h-10 justify-center rounded-lg border border-white/10 px-3">
+                  <P onPress={() => { setError(''); setMessage(''); setDraft({ id: service.id, name: service.name, description: service.description || '', duration: service.duration || '', price: service.price != null ? String(service.price) : '', priceOnRequest: !!service.price_on_request, group: service.group_name || '', details: normalizeDetails(service.details), rates: normalizeRates((service.details as { rates?: unknown } | null)?.rates), block: blockMinutes(service.details) }); }} cls="min-h-10 justify-center rounded-lg border border-white/10 px-3">
                     <T cls="text-xs font-semibold text-slate-200">Uredi</T>
                   </P>
                   <P onPress={() => remove(service)} cls="min-h-10 justify-center rounded-lg border border-red-500/30 px-3"><T cls="text-xs font-semibold text-red-300">Obriši</T></P>

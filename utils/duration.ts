@@ -27,3 +27,15 @@ export function bookingMinutes(text: unknown, fallback = 120): number {
   if (n === null || n > 720) return fallback;
   return Math.max(30, n);
 }
+
+// Koliko usluga zauzme u kalendaru kad trajanje nije poznato unaprijed ("Ovisno o stanju").
+// Vlasnik to upiše u panelu (services.details.block, u minutama); kupci vide samo tekst trajanja.
+export function blockMinutes(details: unknown): number | null {
+  const v = details && typeof details === 'object' ? (details as Record<string, unknown>).block : null;
+  const n = typeof v === 'string' ? Number(v) : v;
+  return typeof n === 'number' && Number.isInteger(n) && n >= 30 && n <= 720 ? n : null;
+}
+
+export function serviceMinutes(duration: unknown, details: unknown, fallback = 120): number {
+  return blockMinutes(details) ?? bookingMinutes(duration, fallback);
+}

@@ -15,7 +15,7 @@ import { discountedPrice, offerApplies, serviceMatches } from '../../../utils/wa
 import { isValidName, isValidPhone, normalizePhone, profileContact } from '../../../utils/customerContact';
 import { normalizeSchedule, slotAllowed } from '../../../utils/schedule';
 import { offerFor, pickEmployeeId } from '../../../utils/employees';
-import { bookingMinutes } from '../../../utils/duration';
+import { bookingMinutes, serviceMinutes } from '../../../utils/duration';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || 'missing-service-role-key';
@@ -111,7 +111,7 @@ export async function POST(request: NextRequest) {
         }
         let serviceQuery = supabase
             .from('services')
-            .select('id, name, price, price_on_request, duration, employee_id')
+            .select('id, name, price, price_on_request, duration, employee_id, details')
             .eq('business_id', business.id);
         serviceQuery = typeof body.service_id === 'string' && body.service_id
             ? serviceQuery.eq('id', body.service_id)
@@ -157,7 +157,7 @@ export async function POST(request: NextRequest) {
         }
         const vehicle = body.vehicle || body.vozilo || body.car || '';
         // Trajanje iz usluge ("45 min", "1h 30min"...); kratke usluge zauzimaju 30 min (ranije greškom 2 sata).
-        let durationMinutes = stayPlan ? stayPlan.durationMinutes : bookingMinutes(serviceResult.data.duration);
+        let durationMinutes = stayPlan ? stayPlan.durationMinutes : serviceMinutes(serviceResult.data.duration, (serviceResult.data as { details?: unknown }).details);
 
         // Uposlenik ("Kod koga?"): samo aktivni uposlenik ove firme; prazno = bilo ko. Kod smještaja se ne koristi.
         let employeeId: string | null = null;
