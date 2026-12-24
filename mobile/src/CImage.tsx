@@ -9,9 +9,10 @@ type Props = {
   style?: StyleProp<ImageStyle>;
   resizeMode?: 'cover' | 'contain' | 'stretch' | 'center';
   onError?: () => void;
+  blurRadius?: number;
 };
 const FIT = { cover: 'cover', contain: 'contain', stretch: 'fill', center: 'none' } as const;
 
-export default function Image({ source, style, resizeMode = 'cover', onError }: Props) {
-  return <ExpoImage source={source} style={style as any} contentFit={FIT[resizeMode]} cachePolicy="memory-disk" transition={120} onError={onError ? () => onError() : undefined} />;
+export default function Image({ source, style, resizeMode = 'cover', onError, blurRadius }: Props) {
+  return <ExpoImage source={source} style={style as any} blurRadius={blurRadius} contentFit={FIT[resizeMode]} cachePolicy="memory-disk" transition={120} onError={onError ? () => onError() : undefined} />;
 }

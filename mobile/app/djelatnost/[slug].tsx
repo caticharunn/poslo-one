@@ -11,6 +11,7 @@ import { getCatalog, logoOf, prefetchBusinesses, type CatalogBusiness } from '..
 import { categoryBySlug, categoryOf, categoryText } from '../../src/shared/catalog';
 import { partnerInitials } from '../../src/shared/partnerLogos';
 import { SITE } from '../../src/theme';
+import { FavHeart } from '../../src/favorites';
 
 // Stranica djelatnosti: prepisano iz app/katalog/[slug]/page.tsx (CategoryPartnersPage).
 const TEXT = {
@@ -29,10 +30,28 @@ const TEXT = {
 function Logo({ b, size = 64 }: { b: CatalogBusiness; size?: number }) {
   const [failed, setFailed] = useState(false);
   const src = logoOf(b.logo_url, b.slug);
-  if (src && !failed) return <Image source={{ uri: src }} onError={() => setFailed(true)} resizeMode="contain" style={{ width: size, height: size, borderRadius: 16 }} />;
+  if (src && !failed) return <Image source={{ uri: src }} onError={() => setFailed(true)} resizeMode="contain" style={{ width: size, height: size, borderRadius: 14 }} />;
   return (
     <V style={{ width: size, height: size }} cls="items-center justify-center rounded-2xl bg-white/[0.06]">
       <T cls="text-lg font-bold text-slate-200">{partnerInitials(b.name)}</T>
+    </V>
+  );
+}
+
+// Nacrt C (24.12.2026): lijeva strana kartice popunjena zamućenim logom firme, a preko njega cijeli logo.
+// Boja pozadine se sama uzme iz loga; bez loga ostaju inicijali na tamnoj pozadini.
+function LogoPanel({ b }: { b: CatalogBusiness }) {
+  const src = logoOf(b.logo_url, b.slug);
+  return (
+    <V cls="w-[112px] items-center justify-center overflow-hidden bg-white/[0.03]">
+      {src ? <Image source={{ uri: src }} resizeMode="cover" blurRadius={22} style={{ position: 'absolute', top: -16, left: -16, right: -16, bottom: -16, opacity: 0.85 }} /> : null}
+      {src ? <V style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.18)' }} /> : null}
+      <V style={{ shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 9, shadowOffset: { width: 0, height: 5 }, elevation: 6, borderRadius: 14 }}>
+        <Logo b={b} size={90} />
+      </V>
+      <V style={{ position: 'absolute', top: 6, left: 6 }}>
+        <FavHeart size={16} cls="h-8 w-8" fav={{ slug: b.slug, name: b.name, city: b.city || '', category: b.category || '', logo_url: b.logo_url || '' }} />
+      </V>
     </V>
   );
 }
@@ -116,9 +135,7 @@ export default function Djelatnost() {
                 {list.map((b) => (
                   // Nacrt B (24.12.2026): logo lijevo, ime, ocjena, grad i dugme "Zakaži termin".
                   <P key={b.slug} onPress={() => router.push({ pathname: '/firma/[slug]', params: { slug: b.slug } })} cls={`flex-row overflow-hidden rounded-3xl border bg-[#0b0f19] ${b.sponsored ? 'border-amber-500/50' : 'border-white/10'}`}>
-                    <V cls="w-[112px] items-center justify-center bg-white/[0.03] p-3">
-                      <Logo b={b} size={88} />
-                    </V>
+                    <LogoPanel b={b} />
                     <V cls="min-w-0 flex-1 justify-between p-4">
                       <V>
                         {b.sponsored ? (
