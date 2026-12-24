@@ -31,6 +31,7 @@ import SunSolution, { SUN_SLUG } from '../../src/firm/SunSolution';
 import LastMinuteCard from '../../src/firm/LastMinuteCard';
 import Waitlist from '../../src/firm/Waitlist';
 import StayRateOptions from '../../src/firm/StayRateOptions';
+import { FavHeart } from '../../src/favorites';
 import { normalizeRates, stayQuote, type RateOption } from '../../src/shared/stayRates';
 
 // Djelatnosti s malom slikom pored svake usluge (17.12.2026). Apartmani zadržavaju veliku naslovnu sliku.
@@ -384,6 +385,7 @@ function FirmaPage() {
                     <T display cls="text-3xl font-black tracking-tight text-white">{biz.name}</T>
                     {biz.category ? <T cls="mt-1 text-sm font-medium text-blue-300/90">{categoryLabel(biz.category, lang)}</T> : null}
                   </V>
+                  <FavHeart size={20} fav={{ slug: String(slug), name: biz.name, city: biz.city || '', category: biz.category || '', logo_url: biz.logo_url || '' }} />
                 </V>
                 <V cls="flex flex-wrap items-center gap-2 pt-1">
                   {biz.address || biz.city ? (

@@ -30,7 +30,7 @@ const TEXT = {
     save: 'Spremi', saving: 'Spremam...', saved: 'Spremljeno.', badName: 'Unesite ime i prezime.', badPhone: 'Unesite ispravan broj telefona.',
     emailSent: 'Poslali smo link na novi e-mail. Promjena važi kad kliknete na njega.',
     short: 'Lozinka mora imati najmanje 6 znakova.', mismatch: 'Lozinke se ne poklapaju.',
-    myBookings: 'Moji termini', news: 'Obavijesti firmi', panel: 'Moj panel', panelSub: 'Upravljanje firmom', schedule: 'Moj raspored', scheduleSub: 'Termini i zarada (uposlenik)',
+    myBookings: 'Moji termini', favorites: 'Omiljene firme', news: 'Obavijesti firmi', panel: 'Moj panel', panelSub: 'Upravljanje firmom', schedule: 'Moj raspored', scheduleSub: 'Termini i zarada (uposlenik)',
     language: 'Jezik', terms: 'Uslovi korištenja', privacy: 'Privatnost', contact: 'Pomoć i kontakt',
     delete: 'Brisanje računa', deleteSub: 'Trajno briše vaš račun', deleteTitle: 'Obrisati račun?',
     deleteText: 'Vaš račun se trajno briše i više se nećete moći prijaviti. Termini koje ste zakazali ostaju zabilježeni kod firmi.',
@@ -46,7 +46,7 @@ const TEXT = {
     save: 'Save', saving: 'Saving...', saved: 'Saved.', badName: 'Enter your full name.', badPhone: 'Enter a valid phone number.',
     emailSent: 'We sent a link to the new email. The change applies once you click it.',
     short: 'Password must have at least 6 characters.', mismatch: 'Passwords do not match.',
-    myBookings: 'My bookings', news: 'Business notices', panel: 'My panel', panelSub: 'Manage your business', schedule: 'My schedule', scheduleSub: 'Bookings and earnings (staff)',
+    myBookings: 'My bookings', favorites: 'Favourite businesses', news: 'Business notices', panel: 'My panel', panelSub: 'Manage your business', schedule: 'My schedule', scheduleSub: 'Bookings and earnings (staff)',
     language: 'Language', terms: 'Terms of use', privacy: 'Privacy', contact: 'Help and contact',
     delete: 'Delete account', deleteSub: 'Permanently deletes your account', deleteTitle: 'Delete your account?',
     deleteText: 'Your account is permanently deleted and you will not be able to sign in again. Bookings you made stay recorded with the businesses.',
@@ -309,6 +309,7 @@ export default function Profil() {
 
         <Card>
           <Row first icon="calendar" label={t.myBookings} onPress={() => router.navigate('/termini')} />
+          <Row icon="fav" label={t.favorites} onPress={() => router.push('/omiljene')} />
           <Row icon="bell" label={t.news} onPress={() => router.push('/obavijesti')} />
           <V cls="flex flex-row items-center gap-3 border-t border-white/[0.06] px-4 py-3">
             <V cls="h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.05]"><Icon name="message" size={20} color="#93c5fd" /></V>
