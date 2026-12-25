@@ -55,11 +55,11 @@ export const MAIN_BY_MODE: Record<PanelMode, NavItem[]> = {
 };
 export const BOTTOM_BY_MODE: Record<PanelMode, NavItem[]> = {
   termini: BOTTOM_NAV,
+  // Nacrt A (24.12.2026): firme na upit počinju od upita; Danas ostaje u meniju.
   poslovi: [
-    { href: '/dashboard', label: 'Danas', icon: 'home', exact: true },
-    { href: '/dashboard/inquiries', label: 'Poslovi', icon: 'briefcase' },
+    { href: '/dashboard/inquiries', label: 'Upiti', icon: 'briefcase' },
     { href: '/dashboard/customers', label: 'Klijenti', icon: 'users' },
-    { href: '/dashboard/recenzije', label: 'Recenzije', icon: 'star' },
+    { href: '/dashboard/services', label: 'Usluge', icon: 'tag' },
   ],
   smjestaj: [
     { href: '/dashboard', label: 'Danas', icon: 'home', exact: true },

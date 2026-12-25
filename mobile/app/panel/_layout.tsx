@@ -103,6 +103,13 @@ function Shell() {
     slide.setValue((now > before ? 1 : -1) * screenW);
     Animated.timing(slide, { toValue: 0, duration: 250, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Firme na upit (nacrt A): pri ulasku u panel otvara se lista upita umjesto "Danas".
+  const landed = useRef(false);
+  useEffect(() => {
+    if (landed.current || status !== 'active' || !business.id) return;
+    landed.current = true;
+    if (mode === 'poslovi' && pathname === '/panel') router.replace('/panel/inquiries');
+  }, [status, business.id, mode, pathname]);
   const go = (item: NavItem) => { setMenu(false); leaveGuard(() => router.replace(appRoute(item.href) as any)); };
   const q = query.trim().toLowerCase();
   const match = (i: NavItem) => !q || labelOf(i).toLowerCase().includes(q);
