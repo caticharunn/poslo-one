@@ -46,6 +46,7 @@ export async function processBillingReminders(admin: SupabaseClient, now = Date.
   const { data: firms, error } = await admin
     .from('businesses')
     .select('id, name, owner_email, created_at, plan_until, billing_provider, billing_status')
+    .eq('status', 'active') // suspendovane i neodobrene firme ne dobijaju podsjetnike za plaćanje
     .or('billing_provider.is.null,billing_provider.neq.free');
   if (error) throw error;
   let sent = 0;

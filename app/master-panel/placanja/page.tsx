@@ -7,6 +7,7 @@ import { Badge, Modal, Notice, PageHeader, btnGhost, btnPrimary, cardCls, inputC
 type Firm = {
   id: string;
   name: string | null;
+  status: string | null;
   owner_email: string | null;
   plan: string | null;
   plan_until: string | null;
@@ -46,7 +47,9 @@ const fmt = (iso: string | null) => {
 
 // "Besplatno do 23.01.2027. (još 29 dana)": računa se samo od dana prijave firme.
 function accessLabel(f: Firm): { text: string; soon: boolean } {
-  if (!f.access_until) return { text: f.billing_provider === "free" ? "Vlasnik platforme" : "Bez isteka", soon: false };
+  if (f.billing_provider === "free") return { text: "Ne naplaćuje se", soon: false };
+  if (f.status !== "active") return { text: f.status === "suspended" ? "Suspendovana" : "Nije odobrena, ne računa se", soon: false };
+  if (!f.access_until) return { text: "Bez isteka", soon: false };
   const left = Math.ceil((new Date(f.access_until).getTime() - Date.now()) / 86400000);
   if (left <= 0) return { text: `${f.free_period ? "Besplatni period istekao" : "Isteklo"} ${fmt(f.access_until)}`, soon: true };
   const days = `još ${left} ${left % 10 === 1 && left % 100 !== 11 ? "dan" : "dana"}`;
@@ -62,7 +65,7 @@ export default function MasterBillingPage() {
   const [confirming, setConfirming] = useState<Firm | null>(null);
   const [form, setForm] = useState({ plan: "starter", months: 1 });
   const [busy, setBusy] = useState(false);
-  const [filter, setFilter] = useState<"bank" | "all">("all");
+  const [filter, setFilter] = useState<"paying" | "other">("paying");
   const [editing, setEditing] = useState<Firm | null>(null);
   const [edit, setEdit] = useState({ plan: "pro", until: "" });
 
@@ -143,7 +146,9 @@ export default function MasterBillingPage() {
   };
 
   const bankReady = Boolean(bank.recipient && (bank.account || bank.iban));
-  const shown = (firms || []).filter((f) => filter === "all" || f.billing_provider === "bank");
+  // Pretplate = odobrene firme koje plaćaju. Vlasnikova, testne, neodobrene i suspendovane su pod "Ostale".
+  const isPaying = (f: Firm) => f.status === "active" && f.billing_provider !== "free";
+  const shown = (firms || []).filter((f) => isPaying(f) === (filter === "paying"));
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-12">
@@ -186,15 +191,15 @@ export default function MasterBillingPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-lg font-bold text-white">Firme</h2>
           <div className="flex gap-2">
-            <button type="button" className={filter === "bank" ? btnPrimary : btnGhost} onClick={() => setFilter("bank")}>Uplatnica</button>
-            <button type="button" className={filter === "all" ? btnPrimary : btnGhost} onClick={() => setFilter("all")}>Sve firme</button>
+            <button type="button" className={filter === "paying" ? btnPrimary : btnGhost} onClick={() => setFilter("paying")}>Pretplate</button>
+            <button type="button" className={filter === "other" ? btnPrimary : btnGhost} onClick={() => setFilter("other")}>Ostale</button>
           </div>
         </div>
 
         {!firms ? (
           <div className="mt-4 h-24 animate-pulse rounded-lg bg-white/5" />
         ) : shown.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-400">{filter === "bank" ? "Još nijedna firma nije izabrala uplatnicu." : "Nema firmi."}</p>
+          <p className="mt-4 text-sm text-slate-400">{filter === "paying" ? "Još nema firmi na pretplati." : "Nema ostalih firmi."}</p>
         ) : (
           <div className="mt-4 divide-y divide-white/[0.06]">
             {shown.map((f) => {
@@ -213,7 +218,7 @@ export default function MasterBillingPage() {
                       <span className={`text-[11px] ${accessLabel(f).soon ? "font-semibold text-amber-400" : "text-slate-400"}`}>{accessLabel(f).text}</span>
                     </div>
                   </div>
-                  {f.billing_provider !== "dodo" && f.billing_provider !== "free" && (
+                  {f.status === "active" && f.billing_provider !== "dodo" && f.billing_provider !== "free" && (
                     <div className="flex gap-2">
                     <button
                       type="button"

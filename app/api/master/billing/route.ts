@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
   const { admin } = auth;
   const [{ data: cfg }, { data: firms }] = await Promise.all([
     admin.from('billing_config').select('key, value').like('key', 'bank:%'),
-    admin.from('businesses').select('id, name, owner_email, plan, plan_until, billing_status, billing_provider, created_at').order('created_at', { ascending: false }),
+    admin.from('businesses').select('id, name, status, owner_email, plan, plan_until, billing_status, billing_provider, created_at').order('created_at', { ascending: false }),
   ]);
   const bank: Record<string, string> = {};
   for (const row of cfg || []) bank[String(row.key).slice(5)] = String(row.value || '');
