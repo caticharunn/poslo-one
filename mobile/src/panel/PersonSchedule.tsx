@@ -233,7 +233,7 @@ export function TimeOff({ person, targets, calendar, firm, rows, save, onAction 
                 <T cls="text-lg font-bold text-white">{found.length ? `${found.length} ${plural(found.length, 'termin', 'termina', 'termina')} u tom vremenu` : 'Svi termini su riješeni'}</T>
                 {ask ? <T cls="mt-0.5 text-sm text-slate-400">{ask.label}{targets ? ` · ${nameOf(ask.who)}` : ''}</T> : null}
               </V>
-              {found.length ? <V cls="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3"><T cls="text-xs leading-relaxed text-amber-200">Novi klijenti neće moći zakazati, ali ovi termini ostaju dok ih ne riješite.{onAction ? '' : ' Za pomjeranje ili otkazivanje javite vlasniku.'}</T></V> : null}
+              {found.length ? <V cls="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3"><T cls="text-xs leading-relaxed text-amber-200">Novi klijenti neće moći zakazati, ali ovi termini ostaju dok ih ne riješite.</T></V> : null}
               {found.map((r) => {
                 const d = String(r.reservation_date);
                 return (

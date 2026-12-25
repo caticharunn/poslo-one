@@ -165,7 +165,7 @@ export default function EmployeeSchedulePage() {
             </div>
           ))}
         </div>
-        <p className="text-[11px] text-slate-500">{data.can_edit ? 'Vlasnik vam je dozvolio da sami uređujete usluge i cijene (dobija obavijest o izmjenama). Termine potvrđuje i mijenja vlasnik.' : 'Cijene i usluge određuje vlasnik firme. Termine potvrđuje i mijenja vlasnik.'}</p>
+        <p className="text-[11px] text-slate-500">{data.can_edit ? 'Vlasnik vam je dozvolio da sami uređujete usluge i cijene (dobija obavijest o izmjenama). Svoje termine pomjerate i otkazujete u aplikaciji.' : 'Cijene i usluge određuje vlasnik firme. Svoje termine pomjerate i otkazujete u aplikaciji.'}</p>
       </section>
       {data.can_edit && token ? <MyServicesEditor token={token} onSaved={() => setReload((n) => n + 1)} /> : null}
     </>,

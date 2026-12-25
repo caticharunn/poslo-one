@@ -124,9 +124,9 @@ export default function DayAgenda({ reservations, busyId, onAction, highlightId,
           const has = (byDay[k] || []).some((r) => !['cancelled', 'expired'].includes(statusKind(r.status)));
           return (
             <P key={k} onPress={() => setDay(k)} cls="flex-1 items-center rounded-xl py-2" style={on ? { backgroundColor: A.b500 } : undefined}>
-              <T cls={`text-[11px] ${on ? 'font-semibold text-white' : k === today ? 'font-semibold text-white' : 'text-slate-400'}`}>{weekdayShort(d)}</T>
-              <T cls={`mt-0.5 text-base font-bold ${on ? 'text-white' : 'text-slate-200'}`}>{d.getDate()}</T>
-              <V cls="mt-1 h-1.5 w-1.5 rounded-full" style={{ backgroundColor: has ? (on ? '#ffffff' : A.b500) : 'transparent' }} />
+              <T cls={`text-[11px] ${on ? 'font-semibold text-[#fffffe]' : k === today ? 'font-semibold text-white' : 'text-slate-400'}`}>{weekdayShort(d)}</T>
+              <T cls={`mt-0.5 text-base font-bold ${on ? 'text-[#fffffe]' : 'text-slate-200'}`}>{d.getDate()}</T>
+              <V cls="mt-1 h-1.5 w-1.5 rounded-full" style={{ backgroundColor: has ? (on ? '#fffffe' : A.b500) : 'transparent' }} />
             </P>
           );
         })}
@@ -216,7 +216,7 @@ export default function DayAgenda({ reservations, busyId, onAction, highlightId,
                     {allowed.includes('reschedule') ? <P disabled={busy} onPress={() => { setMoving(true); setMoveDate(open.reservation_date ? open.reservation_date.slice(0, 10) : today); }} cls="min-h-11 flex-1 items-center justify-center rounded-xl border border-violet-500/30 bg-violet-500/10"><T cls="text-sm font-semibold text-violet-300">Pomjeri</T></P> : null}
                   </V>
                   <V cls="flex flex-row gap-2">
-                    {allowed.includes('complete') && canCompleteNow(open.reservation_date) ? <P disabled={busy} onPress={() => act('complete')} cls="min-h-11 flex-1 items-center justify-center rounded-xl" style={{ backgroundColor: A.b500 }}><T cls="text-sm font-bold text-white">Završi</T></P> : null}
+                    {allowed.includes('complete') && canCompleteNow(open.reservation_date) ? <P disabled={busy} onPress={() => act('complete')} cls="min-h-11 flex-1 items-center justify-center rounded-xl bg-blue-500"><T cls="text-sm font-bold text-white">Završi</T></P> : null}
                     {allowed.includes('cancel') ? <P disabled={busy} onPress={() => act('cancel')} cls="min-h-11 flex-1 items-center justify-center rounded-xl border border-red-500/30 bg-red-500/10"><T cls="text-sm font-semibold text-red-300">Otkaži</T></P> : null}
                   </V>
                 </V>
