@@ -13,6 +13,7 @@ const TEXT = {
     termini: 'Ne stiže vam na telefon kad klijent zakaže ili otkaže.',
     poslovi: 'Ne stiže vam na telefon kad klijent pošalje upit.',
     smjestaj: 'Ne stiže vam na telefon kad gost rezerviše ili otkaže.',
+    uposlenik: 'Ne stiže vam na telefon kad vam klijent zakaže ili otkaže.',
     klijent: 'Ne stižu vam potvrda ni podsjetnik za termin.',
   },
   en: {
@@ -20,11 +21,12 @@ const TEXT = {
     termini: 'Your phone does not tell you when a client books or cancels.',
     poslovi: 'Your phone does not tell you when a client sends an inquiry.',
     smjestaj: 'Your phone does not tell you when a guest books or cancels.',
+    uposlenik: 'Your phone does not tell you when a client books with you or cancels.',
     klijent: 'You do not get booking confirmations or reminders.',
   },
 };
 
-export default function NotifyCard({ kind }: { kind: 'termini' | 'poslovi' | 'smjestaj' | 'klijent' }) {
+export default function NotifyCard({ kind }: { kind: 'termini' | 'poslovi' | 'smjestaj' | 'uposlenik' | 'klijent' }) {
   const t = useT(TEXT);
   const col = useC();
   const [status, setStatus] = useState<PushStatus | null>(null);

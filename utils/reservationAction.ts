@@ -20,7 +20,7 @@ import { loadCrew } from './peopleData';
 
 export const reservationFields = 'id, business_id, user_id, customer_name, customer_phone, customer_email, service_name, reservation_date, status, created_at, price, duration_minutes, employee_id';
 
-type Row = { id: string; customer_name: string | null; service_name: string | null; reservation_date: string | null };
+type Row = { id: string; employee_id?: string | null; customer_name: string | null; service_name: string | null; reservation_date: string | null };
 export type ActionResult = { status: number; json: Record<string, unknown>; action?: ReservationAction; before?: Row; after?: Row };
 const reply = (json: Record<string, unknown>, init?: { status: number }): ActionResult => ({ status: init?.status || 200, json });
 

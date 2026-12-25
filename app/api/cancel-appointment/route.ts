@@ -5,6 +5,7 @@ import { buildReservationPayload, statusKind } from '../../../utils/reservationF
 import { cancelNoticeMinutes, customerCancelDecision } from '../../../utils/reservationRules';
 import { FLEX_TAG, isNonrefPrice, normalizeRates } from '../../../utils/stayRates';
 import { notifyBusinessPush } from '../../../utils/pushSender';
+import { notifyEmployee } from '../../../utils/employeeNotify';
 import { retryFetch } from '../../../utils/supabaseRetryFetch';
 import { notifyWaitlist } from '../../../utils/waitlistNotify';
 import { escapeHtml } from '../../../utils/marketingEmail';
@@ -126,7 +127,7 @@ export async function POST(request: NextRequest) {
                 // Oslobođen termin: javi onima na listi čekanja (ne i klijentu koji je otkazao).
                 await notifyWaitlist(supabase, data.business_id, { reservation_date: data.reservation_date, duration_minutes: data.duration_minutes, service_name: data.service_name, user_id: data.user_id, employee_id: data.employee_id });
                 if (data.business_id) {
-                    await notifyBusinessPush(supabase, data.business_id, buildReservationPayload({
+                    if (!(await notifyEmployee(supabase, data.business_id, 'cancelled', data))) await notifyBusinessPush(supabase, data.business_id, buildReservationPayload({
                         reservationId: String(data.id),
                         kind: 'cancelled-reservation',
                         service: data.service_name,
