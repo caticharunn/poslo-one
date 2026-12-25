@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../src/Icon';
+import NotifyCard from '../../src/NotifyCard';
 import { P, T, V } from '../../src/ui';
 import { Item, SheetModal } from '../../src/motion';
 import { useLang, useT } from '../../src/lang';
@@ -158,6 +159,7 @@ export default function Termini() {
       </V>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         {notice ? <V cls="mb-3 rounded-xl border border-white/10 bg-white/[0.04] p-3"><T cls="text-sm text-slate-200">{notice}</T></V> : null}
+        {ready && user && tab === 'active' && active.length > 0 ? <V cls="mb-3"><NotifyCard kind="klijent" /></V> : null}
         {!ready ? null : !user ? (
           empty(t.loginTitle, t.login, () => router.push('/prijava'))
         ) : items === null && failed ? (
