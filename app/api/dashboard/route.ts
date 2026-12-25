@@ -89,8 +89,12 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Ime vlasnika nije važeće.' }, { status: 400 });
     }
 
-    if (typeof changes.name !== 'string' || !changes.name.trim() || Object.keys(changes).length === 0) {
+    // Pojedine postavke (potvrda, otkazivanje) stižu same; naziv se provjerava samo kad se mijenja.
+    if ('name' in changes && (typeof changes.name !== 'string' || !changes.name.trim())) {
       return NextResponse.json({ error: 'Unesite naziv biznisa.' }, { status: 400 });
+    }
+    if (Object.keys(changes).length === 0) {
+      return NextResponse.json({ error: 'Nema izmjene za spremanje.' }, { status: 400 });
     }
     if ('work_days' in changes && (!Array.isArray(changes.work_days) || changes.work_days.some((day) => typeof day !== 'string'))) {
       return NextResponse.json({ error: 'Odabrani radni dani nisu važeći.' }, { status: 400 });
