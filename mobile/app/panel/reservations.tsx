@@ -120,7 +120,9 @@ export default function Reservations() {
       setErrorMsg(''); setRescheduleId(''); setRescheduleValue('');
       await fetchReservations(true);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Pokušajte ponovo.');
+      const text = err instanceof Error ? err.message : 'Pokušajte ponovo.';
+      setErrorMsg(text);
+      if (part === 'odmor') Alert.alert('Termin nije promijenjen', text); // prozor s terminima prekriva poruku na ekranu
       await fetchReservations(true);
     } finally {
       setBusyId('');

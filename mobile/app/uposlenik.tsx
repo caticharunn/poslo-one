@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Linking, RefreshControl, ScrollView, View } from 'react-native';
+import { Alert, RefreshControl, ScrollView, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { AppHeader } from '../src/chrome';
 import { count } from '../src/plural';
 import { Input, P, T, V, useC } from '../src/ui';
 import { supabase } from '../src/supabase';
 import { SITE } from '../src/theme';
-import { statusKind } from '../src/shared/reservationFlow';
+import { localToday, statusKind, type ReservationAction } from '../src/shared/reservationFlow';
+import DayAgenda from '../src/panel/DayAgenda';
 import { Tabs, TimeOff, WorkHours, type Save } from '../src/panel/PersonSchedule';
 import { normalizeCalendar, type FirmHours } from '../src/shared/people';
 import QuickEntry, { type QuickService } from '../src/QuickEntry';
@@ -23,20 +24,7 @@ type Data = {
   earnings: { thisMonth: number; lastMonth: number; completedThisMonth: number };
   services: { name: string; price: number | null; duration: string }[];
 };
-const KIND: Record<string, { text: string; cls: string; tc: string }> = {
-  pending: { text: 'Na čekanju', cls: 'border-amber-500/30 bg-amber-500/10', tc: 'text-amber-200' },
-  confirmed: { text: 'Potvrđeno', cls: 'border-emerald-500/30 bg-emerald-500/10', tc: 'text-emerald-200' },
-  rescheduling: { text: 'Dogovor termina', cls: 'border-violet-500/30 bg-violet-500/10', tc: 'text-violet-200' },
-};
 const km = (n: number) => `${n.toLocaleString('bs-BA', { maximumFractionDigits: 2 })} KM`;
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-function dayLabel(key: string) {
-  const now = new Date();
-  if (key === iso(now)) return 'Danas';
-  if (key === iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))) return 'Sutra';
-  const [y, m, d] = key.split('-').map(Number);
-  return `${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}.${y}.`;
-}
 
 export default function Uposlenik() {
   const col = useC();
@@ -44,6 +32,7 @@ export default function Uposlenik() {
   const [data, setData] = useState<Data | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [token, setToken] = useState('');
+  const [busyId, setBusyId] = useState('');
   const [tab, setTab] = useState<'termini' | 'radno' | 'odmor'>('termini');
 
   // Kad raspored već stoji na ekranu, neuspjelo osvježavanje ga ne sklanja.
@@ -82,6 +71,21 @@ export default function Uposlenik() {
     }
   };
 
+  // Svoje termine pomjera, otkazuje i završava sam (isto kao vlasnik); server provjerava da je termin njegov.
+  const act = async (id: string, action: ReservationAction, reservationDate?: string) => {
+    setBusyId(id);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const response = await fetch(`${SITE}/api/uposlenik/termini`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || token}` }, body: JSON.stringify({ id, action, reservation_date: reservationDate }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) Alert.alert('Termin nije promijenjen', result.error || 'Pokušajte ponovo.');
+    } catch {
+      Alert.alert('Termin nije promijenjen', 'Provjerite internet i pokušajte ponovo.');
+    }
+    await load();
+    setBusyId('');
+  };
+
   const box = (children: React.ReactNode) => (
     <View style={{ flex: 1, backgroundColor: col('#030712') }}>
       <AppHeader back />
@@ -112,9 +116,9 @@ export default function Uposlenik() {
 
   const schedule = data.schedule || null;
   const calendar = normalizeCalendar(schedule?.calendar);
-  const now = Date.now();
-  const upcoming = data.reservations.filter((r) => new Date(r.reservation_date).getTime() >= now - 3600000 && !['cancelled', 'expired', 'completed'].includes(statusKind(r.status)));
-  const days = Array.from(new Set(upcoming.map((r) => String(r.reservation_date).slice(0, 10))));
+  // Raspored se otvara na danu prvog sljedećeg termina.
+  const today = localToday();
+  const nextDay = data.reservations.filter((r) => ['pending', 'confirmed', 'rescheduling'].includes(statusKind(r.status))).map((r) => String(r.reservation_date).slice(0, 10)).filter((d) => d >= today).sort()[0];
 
   return box(
     <>
@@ -126,7 +130,7 @@ export default function Uposlenik() {
 
       {schedule ? <Tabs value={tab} onChange={setTab} options={[['termini', 'Termini'], ['radno', 'Radno vrijeme'], ['odmor', 'Odmor']] as const} /> : null}
       {schedule && tab === 'radno' ? <WorkHours person="me" who="" firm={schedule.firm} calendar={calendar} save={save} /> : null}
-      {schedule && tab === 'odmor' ? <TimeOff person="me" firm={schedule.firm} calendar={calendar} rows={data.reservations} save={save} /> : null}
+      {schedule && tab === 'odmor' ? <TimeOff person="me" firm={schedule.firm} calendar={calendar} rows={data.reservations} save={save} onAction={act} /> : null}
       {!schedule || tab === 'termini' ? (<>
       <V cls="flex flex-row gap-3">
         <V cls="flex-1 rounded-2xl bg-white/[0.04] p-4">
@@ -147,26 +151,7 @@ export default function Uposlenik() {
 
       <V cls="gap-3">
         <T cls="text-lg font-bold text-white">Moji termini</T>
-        {days.length === 0 ? <V cls="rounded-2xl border border-white/10 bg-[#0b0f19] p-5"><T cls="text-sm text-slate-400">Nemate zakazanih termina.</T></V> : null}
-        {days.map((d) => (
-          <V key={d} cls="gap-2">
-            <T cls="text-xs font-semibold text-slate-400">{dayLabel(d)}</T>
-            {upcoming.filter((r) => String(r.reservation_date).slice(0, 10) === d).map((r) => {
-              const k = KIND[statusKind(r.status)] || KIND.pending;
-              return (
-                <V key={r.id} cls="flex-row items-center gap-3 rounded-2xl border border-white/10 bg-[#0b0f19] p-4">
-                  <T cls="w-14 text-base font-extrabold text-violet-300">{String(r.reservation_date).slice(11, 16)}</T>
-                  <V cls="min-w-0 flex-1">
-                    <T cls="font-bold text-white" numberOfLines={1}>{r.customer_name}</T>
-                    <T cls="text-xs text-slate-400" numberOfLines={1}>{r.service_name}{r.price ? ` · ${r.price}` : ''}</T>
-                    {r.customer_phone ? <P onPress={() => Linking.openURL(`tel:${r.customer_phone}`)}><T cls="text-xs font-semibold text-blue-300">{r.customer_phone}</T></P> : null}
-                  </V>
-                  <V cls={`rounded-full border px-2.5 py-1 ${k.cls}`}><T cls={`text-[11px] font-bold ${k.tc}`}>{k.text}</T></V>
-                </V>
-              );
-            })}
-          </V>
-        ))}
+        <DayAgenda highlightDay={nextDay} reservations={data.reservations} busyId={busyId} onAction={act} />
       </V>
 
       <V cls="gap-2">
@@ -179,7 +164,7 @@ export default function Uposlenik() {
             </V>
           ))}
         </V>
-        <T cls="text-[11px] text-slate-500">{data.can_edit ? 'Vlasnik vam je dozvolio da sami uređujete usluge i cijene (dobija obavijest o izmjenama). Termine potvrđuje i mijenja vlasnik.' : 'Cijene i usluge određuje vlasnik firme. Termine potvrđuje i mijenja vlasnik.'}</T>
+        <T cls="text-[11px] text-slate-500">{data.can_edit ? 'Vlasnik vam je dozvolio da sami uređujete usluge i cijene (dobija obavijest o izmjenama). Svoje termine sami pomjerate i otkazujete; klijent i vlasnik dobiju obavijest.' : 'Cijene i usluge određuje vlasnik firme. Svoje termine sami pomjerate i otkazujete; klijent i vlasnik dobiju obavijest.'}</T>
       </V>
       {data.can_edit && token ? <MyServicesEditor token={token} onSaved={() => { void load(); }} /> : null}
       </>) : null}
