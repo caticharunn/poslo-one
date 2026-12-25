@@ -14,6 +14,7 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
     title: "Platforma",
     items: [
       { href: "/master-panel", label: "Biznisi", icon: "building", exact: true },
+      { href: "/master-panel/analitika", label: "Analitika", icon: "trending" },
       { href: "/master-panel/placanja", label: "Plaćanja", icon: "wallet" },
       { href: "/master-panel/recenzije", label: "Recenzije", icon: "star" },
     ],
@@ -25,7 +26,6 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
       { href: "/master-panel/marketing/kontakti", label: "Kontakti", icon: "users" },
       { href: "/master-panel/marketing/nizovi", label: "Automatski e-mailovi", icon: "mail" },
       { href: "/master-panel/marketing/kampanje", label: "Kampanje", icon: "calendar", soon: true },
-      { href: "/master-panel/marketing/analitika", label: "Analitika", icon: "trending", soon: true },
     ],
   },
 ];

@@ -15,7 +15,7 @@ const STEPS: { title: string; text: string; icon: IconName; href?: string; done?
   { title: "Kontakti i baza", text: "Uvoz iz CSV-a, pravni osnov, segmenti po djelatnosti i gradu.", icon: "users", href: "/master-panel/marketing/kontakti", done: true },
   { title: "Editor e-mailova", text: "E-mailovi u POSLO ONE stilu, personalizacija i test slanje.", icon: "mail" },
   { title: "Kampanje", text: "Odobravanje, zakazivanje, dnevni limit i zaštita od duplog slanja.", icon: "calendar" },
-  { title: "Analitika", text: "Isporuka, otvaranja, klikovi, odjave i neispravne adrese.", icon: "trending" },
+  { title: "Analitika e-mailova", text: "Isporuka, otvaranja, klikovi, odjave i neispravne adrese.", icon: "trending" },
 ];
 
 export default function MarketingOverview() {
