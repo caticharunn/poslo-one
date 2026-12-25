@@ -20,17 +20,19 @@ export default function StayCalendarPage() {
   const today = dayKey(new Date());
   const [start, setStart] = useState(today);
   const [msg, setMsg] = useState('');
+  const [bad, setBad] = useState(false);
   const [busy, setBusy] = useState(false);
   const days = 21;
 
   const doToggle = async (day: string, has: boolean) => {
-    setBusy(true); setMsg('');
+    setBusy(true); setMsg(''); setBad(false);
     try {
       const next = has ? business.closed_dates.filter((d) => d !== day) : [...business.closed_dates, day].sort();
       await saveClosedDates(business.name, next);
       await refresh();
       setMsg(has ? `${pretty(day)} je otključan.` : `${pretty(day)} je zaključan.`);
     } catch (e) {
+      setBad(true);
       setMsg(e instanceof Error ? e.message : 'Promjena nije sačuvana.');
     } finally {
       setBusy(false);
@@ -46,7 +48,7 @@ export default function StayCalendarPage() {
     <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }}>
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">Kalendar zauzetosti</T>
-        <T cls="mt-1 text-sm text-slate-400">Koje noći su zauzete u svakoj smještajnoj jedinici. Klik na gosta pokaže detalje.</T>
+        <T cls="mt-1 text-sm text-slate-400">Koje noći su zauzete u svakoj smještajnoj jedinici. Dodirnite gosta za detalje.</T>
       </V>
       {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-3"><T cls="text-sm text-red-200">{error}</T></V> : null}
       <V cls="min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4">
@@ -63,7 +65,7 @@ export default function StayCalendarPage() {
           </V>
         </V>
         {rows === null ? <V cls="h-40 rounded-xl bg-white/[0.03]" /> : <OccupancyGrid rows={rows} units={units} start={start} days={days} closed={business.closed_dates} today={today} onToggleClosed={toggle} />}
-        {msg ? <T cls="mt-3 text-sm text-emerald-400">{msg}</T> : null}
+        {msg ? <T cls={`mt-3 text-sm ${bad ? 'text-red-300' : 'text-emerald-400'}`}>{msg}</T> : null}
       </V>
       <CalendarSync />
     </ScrollView>

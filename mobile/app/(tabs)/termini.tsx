@@ -9,7 +9,7 @@ import { P, T, V } from '../../src/ui';
 import { Item, SheetModal } from '../../src/motion';
 import { useLang, useT } from '../../src/lang';
 import { useAuth } from '../../src/auth';
-import { cancelReservation, getCatalog, getMyReservations, logoOf, type CatalogBusiness, type MyReservation } from '../../src/api';
+import { cancelReservation, ctaOf, getCatalog, getMyReservations, logoOf, type CatalogBusiness, type MyReservation } from '../../src/api';
 import { statusText } from '../../src/shared/bookingText';
 import { statusKind } from '../../src/shared/reservationFlow';
 import { partnerInitials } from '../../src/shared/partnerLogos';
@@ -17,21 +17,30 @@ import { partnerInitials } from '../../src/shared/partnerLogos';
 // "Termini": prepisano iz app/termini/page.tsx (aktivni i prošli termini, otkazivanje, prijedlozi).
 const TEXT = {
   bs: {
-    active: 'Aktivni', past: 'Prošli', noActive: 'Nemate aktivnih termina', noPast: 'Još nemate prošlih termina', find: 'Pronađi firmu',
+    running: 'U toku', active: 'Aktivni', past: 'Prošli', noActive: 'Nemate aktivnih termina', noPast: 'Još nemate prošlih termina', find: 'Pronađi firmu',
     cancel: 'Otkaži termin', again: 'Zakaži ponovo', loginTitle: 'Prijavite se da vidite svoje termine', login: 'Prijavi se',
     sureTitle: 'Otkazati termin?', sureText: 'Firma dobija obavijest da ste otkazali.', yes: 'Da, otkaži', no: 'Ne',
-    cancelled: 'Termin je otkazan.', error: 'Nešto nije u redu. Pokušajte ponovo.', at: 'u', suggest: 'Možda te zanima', book: 'Zakaži →',
+    cancelled: 'Termin je otkazan.', error: 'Nešto nije u redu. Pokušajte ponovo.', at: 'u', suggest: 'Možda vas zanima', book: { book: 'Zakaži →', stay: 'Rezerviši →', inquiry: 'Pošalji upit →' },
+    loadError: 'Termini nisu učitani. Provjerite internet i pokušajte ponovo.', retry: 'Pokušaj ponovo',
   },
   en: {
-    active: 'Active', past: 'Past', noActive: 'You have no active bookings', noPast: 'No past bookings yet', find: 'Find a business',
+    running: 'In progress', active: 'Active', past: 'Past', noActive: 'You have no active bookings', noPast: 'No past bookings yet', find: 'Find a business',
     cancel: 'Cancel booking', again: 'Book again', loginTitle: 'Log in to see your bookings', login: 'Log in',
     sureTitle: 'Cancel this booking?', sureText: 'The business will be notified.', yes: 'Yes, cancel', no: 'No',
-    cancelled: 'The booking is cancelled.', error: 'Something went wrong. Please try again.', at: 'at', suggest: 'You might like', book: 'Book →',
+    cancelled: 'The booking is cancelled.', error: 'Something went wrong. Please try again.', at: 'at', suggest: 'You might like', book: { book: 'Book →', stay: 'Book →', inquiry: 'Send inquiry →' },
+    loadError: 'Bookings were not loaded. Check your internet and try again.', retry: 'Try again',
   },
 };
 
 const sortKey = (v: string) => { const [d, t] = (v || '').split('T'); return `${d || ''}T${(t || '00:00').slice(0, 5)}`; };
 const nowKey = () => { const n = new Date(); const p = (x: number) => String(x).padStart(2, '0'); return `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}T${p(n.getHours())}:${p(n.getMinutes())}`; };
+// Kraj termina (početak + trajanje). Termin ili boravak koji upravo traje ostaje među aktivnima.
+const endKey = (b: MyReservation) => {
+  const s = sortKey(b.reservation_date);
+  const at = Date.parse(`${s}:00Z`);
+  const min = Number(b.duration_minutes) || 0;
+  return Number.isNaN(at) || min <= 0 ? s : new Date(at + min * 60000).toISOString().slice(0, 16);
+};
 const DAYS = { bs: ['ned', 'pon', 'uto', 'sri', 'čet', 'pet', 'sub'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
 const MONTHS = { bs: ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'], en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] };
 const dayLabel = (v: string, lang: 'bs' | 'en') => {
@@ -47,7 +56,7 @@ const TONE: Record<string, [string, string]> = {
   rescheduling: ['bg-violet-500/15', 'text-violet-300'], completed: ['bg-white/10', 'text-slate-300'],
 };
 
-function Suggestions({ title, book }: { title: string; book: string }) {
+function Suggestions({ title, book }: { title: string; book: Record<'book' | 'stay' | 'inquiry', string> }) {
   const [list, setList] = useState<CatalogBusiness[]>([]);
   useFocusEffect(useCallback(() => {
     AsyncStorage.getItem('poslo_catalog').then((v) => { if (v) try { setList(JSON.parse(v).slice(0, 4)); } catch {} }).catch(() => {});
@@ -69,7 +78,7 @@ function Suggestions({ title, book }: { title: string; book: string }) {
                 <T cls="text-sm font-bold text-white" numberOfLines={1}>{b.name}</T>
                 <T cls="text-xs text-slate-400" numberOfLines={1}>{b.city}</T>
               </V>
-              <T cls="text-xs font-semibold text-blue-300">{book}</T>
+              <T cls="text-xs font-semibold text-blue-300">{book[ctaOf(b)]}</T>
             </P>
           );
         })}
@@ -88,15 +97,17 @@ export default function Termini() {
   const [confirm, setConfirm] = useState<MyReservation | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [failed, setFailed] = useState(false);
 
-  useFocusEffect(useCallback(() => {
-    if (!user) return;
+  const load = useCallback(() => {
+    if (!user) { setItems(null); return; }
     const key = `termini:${user.id}`;
     AsyncStorage.getItem(key).then((v) => { if (v) try { setItems((cur) => cur || JSON.parse(v)); } catch {} }).catch(() => {});
     getMyReservations()
-      .then((rows) => { setItems(rows); AsyncStorage.setItem(key, JSON.stringify(rows)).catch(() => {}); })
-      .catch(() => setItems((cur) => cur || []));
-  }, [user]));
+      .then((rows) => { setItems(rows); setFailed(false); AsyncStorage.setItem(key, JSON.stringify(rows)).catch(() => {}); })
+      .catch(() => setFailed(true));
+  }, [user]);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const doCancel = async (b: MyReservation) => {
     setBusy(true); setNotice('');
@@ -117,8 +128,10 @@ export default function Termini() {
 
   const key = nowKey();
   const all = items || [];
-  const active = all.filter((b) => sortKey(b.reservation_date) >= key && statusKind(b.status) !== 'completed').sort((a, b) => sortKey(a.reservation_date).localeCompare(sortKey(b.reservation_date)));
-  const past = all.filter((b) => !(sortKey(b.reservation_date) >= key && statusKind(b.status) !== 'completed')).sort((a, b) => sortKey(b.reservation_date).localeCompare(sortKey(a.reservation_date)));
+  const running = (b: MyReservation) => sortKey(b.reservation_date) < key && endKey(b) > key && ['confirmed', 'completed'].includes(statusKind(b.status));
+  const isActive = (b: MyReservation) => running(b) || (sortKey(b.reservation_date) >= key && statusKind(b.status) !== 'completed');
+  const active = all.filter(isActive).sort((a, b) => sortKey(a.reservation_date).localeCompare(sortKey(b.reservation_date)));
+  const past = all.filter((b) => !isActive(b)).sort((a, b) => sortKey(b.reservation_date).localeCompare(sortKey(a.reservation_date)));
   const shown = tab === 'active' ? active : past;
 
   const empty = (title: string, button: string, go: () => void, suggest?: boolean) => (
@@ -147,6 +160,8 @@ export default function Termini() {
         {notice ? <V cls="mb-3 rounded-xl border border-white/10 bg-white/[0.04] p-3"><T cls="text-sm text-slate-200">{notice}</T></V> : null}
         {!ready ? null : !user ? (
           empty(t.loginTitle, t.login, () => router.push('/prijava'))
+        ) : items === null && failed ? (
+          empty(t.loadError, t.retry, () => { setFailed(false); load(); })
         ) : items === null ? (
           <V cls="space-y-3">{[0, 1, 2].map((i) => <V key={i} cls="h-28 rounded-3xl bg-white/[0.04]" />)}</V>
         ) : shown.length === 0 ? (
@@ -154,7 +169,8 @@ export default function Termini() {
         ) : (
           <V cls="space-y-3">
             {shown.map((b, idx) => {
-              const kind = statusKind(b.status);
+              const now = running(b);
+              const kind = now ? 'confirmed' : statusKind(b.status);
               const tone = TONE[kind] || ['bg-white/10', 'text-slate-300'];
               const logo = logoOf(b.business_logo, b.business_slug);
               return (
@@ -171,10 +187,10 @@ export default function Termini() {
                         <T cls="text-sm text-slate-300">{dayLabel(b.reservation_date, lang)} {timeOf(b.reservation_date) ? `${t.at} ${timeOf(b.reservation_date)}` : ''}</T>
                       </V>
                     </V>
-                    {b.status ? <V cls={`shrink-0 rounded-full px-2.5 py-1 ${tone[0]}`}><T cls={`text-[11px] font-semibold ${tone[1]}`}>{statusText(b.status, lang)}</T></V> : null}
+                    {b.status ? <V cls={`shrink-0 rounded-full px-2.5 py-1 ${tone[0]}`}><T cls={`text-[11px] font-semibold ${tone[1]}`}>{now ? t.running : statusText(b.status, lang)}</T></V> : null}
                   </V>
                   <V cls="mt-3 flex flex-row gap-2">
-                    {tab === 'active' ? (
+                    {tab === 'active' && !now ? (
                       <P onPress={() => setConfirm(b)} cls="min-h-10 flex-1 items-center justify-center rounded-xl border border-red-500/25"><T cls="text-sm font-semibold text-red-300">{t.cancel}</T></P>
                     ) : b.business_slug ? (
                       <P onPress={() => router.push({ pathname: '/firma/[slug]', params: { slug: b.business_slug } })} cls="min-h-10 flex-1 items-center justify-center rounded-xl bg-white/[0.06]"><T cls="text-sm font-semibold text-white">{t.again}</T></P>

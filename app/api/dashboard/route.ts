@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error('Dashboard podaci nisu učitani:', error);
-    return NextResponse.json({ error: 'Podatke dashboarda nije moguće učitati.' }, { status: 500 });
+    return NextResponse.json({ error: 'Podatke nije moguće učitati.' }, { status: 500 });
   }
 }
 

@@ -40,7 +40,7 @@ export async function loadOffers(admin: SupabaseClient, opts: { businessId?: str
     const b = biz.get(o.business_id);
     const s = svc.get(o.service_id);
     if (!b || !s) continue;
-    const taken = (resRes.data || []).filter((r) => r.business_id === o.business_id && (!s.employee_id || !r.employee_id || r.employee_id === s.employee_id));
+    const taken = (resRes.data || []).filter((r) => r.business_id === o.business_id); // cijela firma: termini se ne preklapaju ni kod različitih uposlenika
     const times = remainingTimes({ ...o, duration_minutes: serviceMinutes(s.duration, (s as { details?: unknown }).details, 60) }, taken, now);
     if (!times.length) continue;
     const price = s.price_on_request ? null : discountedPrice(s.price, null);

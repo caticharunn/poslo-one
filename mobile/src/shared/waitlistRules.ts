@@ -169,7 +169,7 @@ export function waitlistMessage(businessName: string, slot: FreedSlot, stay: boo
   }
   return {
     title: `Oslobodio se termin: ${businessName}`.slice(0, 120),
-    body: `Zakaži prije drugih: ${service}, ${when}`.slice(0, 200),
+    body: `Zakažite prije drugih: ${service}, ${when}`.slice(0, 200),
   };
 }
 
@@ -222,7 +222,7 @@ export function lastMinuteMessage(businessName: string, offer: { service_name: s
   const times = offer.times.slice(0, 4).join(', ') + (offer.times.length > 4 ? ' ...' : '');
   return {
     title: `Last minute: ${businessName}`.slice(0, 120),
-    body: `Danas ${offer.service_name}${offer.discount_pct ? ` -${offer.discount_pct}%` : ''}: ${times}. Zakaži dok je slobodno.`.slice(0, 200),
+    body: `Danas ${offer.service_name}${offer.discount_pct ? ` -${offer.discount_pct}%` : ''}: ${times}. Zakažite dok je slobodno.`.slice(0, 200),
   };
 }
 

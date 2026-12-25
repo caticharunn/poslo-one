@@ -50,7 +50,7 @@ export function parseRegistration(body: unknown): RegistrationResult {
   if (!businessName || !slugify(businessName)) return { ok: false, error: 'Unesite naziv biznisa.' };
 
   const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '';
-  if (!email || email.length > 254 || !EMAIL_RE.test(email)) return { ok: false, error: 'Unesite ispravnu email adresu.' };
+  if (!email || email.length > 254 || !EMAIL_RE.test(email)) return { ok: false, error: 'Unesite ispravnu e-mail adresu.' };
 
   const password = typeof b.password === 'string' ? b.password : '';
   if (password.length < 6 || password.length > 72) return { ok: false, error: 'Lozinka mora imati između 6 i 72 znaka.' };

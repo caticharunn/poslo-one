@@ -12,8 +12,8 @@ const FAQS_EN = [
     a: "POSLO ONE is online appointment booking for small businesses. Your clients choose a service and a free slot themselves in the POSLO ONE app, and you get notified and see everything in your panel.",
   },
   {
-    q: "How can I add my business to the POSLO ONE catalog?",
-    a: "Sign up your business and send us some basic information. Once it's processed, your business can be listed in the POSLO ONE catalog, where potential clients can find it.",
+    q: "How can I add my business?",
+    a: "Register your business in the POSLO ONE app and your panel opens right away. Once you add services and working hours, your business shows in the app and clients can find it.",
   },
   {
     q: "How much does it cost?",
@@ -21,7 +21,7 @@ const FAQS_EN = [
   },
   {
     q: "What do I get with the Pro plan?",
-    a: "Pro gives you your own dashboard where you can manage your business information yourself: prices, services, working hours and other settings.",
+    a: "With Pro you can change services, prices, working hours and other settings in your panel whenever you like. On Starter you set them up at the start and they stay that way.",
   },
   {
     q: "How do bookings work?",
@@ -43,24 +43,24 @@ const FAQS_BS = [
     a: "POSLO ONE je online zakazivanje termina za male firme. Tvoji klijenti u aplikaciji POSLO ONE sami biraju uslugu i slobodan termin, a ti dobiješ obavijest i sve vidiš u svom panelu.",
   },
   {
-    q: "Kako mogu dodati svoj biznis u POSLO ONE katalog?",
-    a: "Prijaviš svoj biznis, dostaviš osnovne informacije o poslovanju i nakon obrade tvoj biznis može biti predstavljen u POSLO ONE katalogu, gdje ga potencijalni klijenti mogu pronaći.",
+    q: "Kako mogu dodati svoju firmu?",
+    a: "Registruješ firmu u aplikaciji POSLO ONE i panel ti se otvara odmah. Kad dodaš usluge i radno vrijeme, firma se vidi u aplikaciji i klijenti je mogu pronaći.",
   },
   {
     q: "Koliko košta?",
     a: "Starter je 15 KM, a Pro 50 KM mjesečno, ili 149 KM / 495 KM godišnje (10% popusta). Prvih 30 dana je besplatno za oba paketa. Plaćaš unaprijed uplatom na račun, bez automatske naplate. Uputstvo za uplatu dobiješ na e-mail.",
   },
   {
-    q: "Šta dobijam sa Pro paketom?",
-    a: "Pro paket ti daje pristup vlastitom dashboardu iz kojeg možeš samostalno upravljati svojim poslovnim informacijama, mijenjati cijene, usluge, radno vrijeme i druge postavke svog biznisa.",
+    q: "Šta dobijam s Pro paketom?",
+    a: "S Pro paketom u panelu sam mijenjaš usluge, cijene, radno vrijeme i ostale postavke kad god želiš. Na Starter paketu ih postaviš na početku, pa ostaju tako podešene.",
   },
   {
     q: "Kako funkcionišu rezervacije?",
-    a: "Klijent odabire uslugu, datum i slobodan termin. Rezervacija se evidentira u sistemu i povezuje s kalendarom biznisa, čime se olakšava organizacija termina i smanjuje mogućnost duplog zakazivanja.",
+    a: "Klijent odabere uslugu, datum i slobodan termin. Termin se odmah upiše u tvoj kalendar, pa ga niko drugi ne može zauzeti, a ti dobiješ obavijest.",
   },
   {
-    q: "Da li POSLO ONE može automatski odgovarati mojim klijentima?",
-    a: "Automatsko odgovaranje putem AI-ja nije uključeno u osnovne pakete. Po dogovoru možemo dodatno povezati AI asistenta sa kanalima poput Instagrama, kalendarom i sistemom rezervacija.",
+    q: "Može li POSLO ONE automatski odgovarati mojim klijentima?",
+    a: "Automatsko odgovaranje putem AI-ja nije uključeno u osnovne pakete. Po dogovoru možemo dodatno povezati AI asistenta s kanalima poput Instagrama, kalendarom i sistemom rezervacija.",
   },
   {
     q: "Mogu li kasnije dodati dodatne funkcije?",

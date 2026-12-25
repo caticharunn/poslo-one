@@ -12,12 +12,14 @@ import { BOARD_COLUMNS, TARGET_STATUS, allowedActions, canCompleteNow, columnOf,
 import { categoryOf } from '../../src/shared/catalog';
 import { isStayCategory } from '../../src/shared/stay';
 import { useAccent } from '../../src/panel/theme';
+import { priceLabel as priceText } from '../../src/panel/price';
 
 // Rezervacije i kalendar: prepisano iz app/dashboard/reservations/page.tsx i Board.tsx (prikaz za mobitel).
 
 const VIEW_KEY = 'poslo-reservations-view';
 type Reservation = { id: string; customer_name: string | null; customer_phone: string | null; service_name: string | null; reservation_date: string | null; price: string | number | null; status: string | null; duration_minutes?: number | null };
 
+const STAY_HINT: Record<string, string> = { today: 'Gosti danas', completed: 'Završeni boravci' };
 const normalizedStatus = (status: string | null) => (status || 'Aktivno').toLowerCase().replace(/đ/g, 'dj').normalize('NFD').replace(/[̀-ͯ]/g, '');
 const isCancelledKey = (k: string) => ['otkazano', 'cancelled', 'canceled', 'isteklo', 'expired'].includes(k);
 const isFinishedKey = (k: string) => ['zavrseno', 'completed', 'finished'].includes(k);
@@ -29,7 +31,7 @@ const badgeTone = (k: string) =>
         : isConfirmedKey(k) ? ['border-emerald-500/25 bg-emerald-500/10', 'text-emerald-300']
           : ['border-amber-500/25 bg-amber-500/10', 'text-amber-300'];
 const statusLabel = (s: string | null) => (statusKind(s) === 'pending' ? 'Zahtjev' : s || 'Zahtjev');
-const priceLabel = (p: string | number | null) => (p != null && p !== '' ? (String(p).includes('KM') ? String(p) : `${p} KM`) : '-');
+const priceLabel = (p: string | number | null) => priceText(p, '-');
 
 const BTN = 'min-h-11 flex-1 items-center justify-center rounded-lg border px-3 py-2';
 const COLUMN_STYLE: Record<BoardColumn, { dot: string; head: string }> = {
@@ -132,7 +134,7 @@ export default function Reservations() {
         <V cls="w-full gap-2">
           <V cls="flex flex-row items-center gap-2">
             <V cls="flex-1"><DateField value={d || ''} min={localToday()} onChange={(v) => setRescheduleValue(`${v}T${t || ''}`)} cls="rounded-lg bg-white/[0.05] px-3" /></V>
-            <TimeSelect label="Novi termin" value={t || ''} onChange={(v) => setRescheduleValue(`${d || ''}T${v}`)} />
+            <TimeSelect label={stay ? 'Vrijeme dolaska' : 'Novi termin'} value={t || ''} onChange={(v) => setRescheduleValue(`${d || ''}T${v}`)} />
           </V>
           <V cls="flex flex-row gap-2">
             <P disabled={busy || !value} onPress={() => updateStatus(res.id, 'reschedule', value)} cls={`${BTN} border-emerald-500/30 bg-emerald-600/15 ${busy || !value ? 'opacity-50' : ''}`}><T cls="text-xs font-semibold text-emerald-300">Sačuvaj termin</T></P>
@@ -144,7 +146,7 @@ export default function Reservations() {
     return (
       <>
         {allowed.includes('confirm') ? <P disabled={busy} onPress={() => updateStatus(res.id, 'confirm')} cls={`${BTN} border-emerald-500/30 bg-emerald-600/15`}><T cls="text-xs font-semibold text-emerald-300">Potvrdi</T></P> : null}
-        {allowed.includes('reschedule') ? <P disabled={busy} onPress={() => { setRescheduleId(res.id); setRescheduleValue(''); }} cls={`${BTN} border-violet-500/30 bg-violet-600/15`}><T cls="text-xs font-semibold text-violet-300">Dogovori termin</T></P> : null}
+        {allowed.includes('reschedule') ? <P disabled={busy} onPress={() => { setRescheduleId(res.id); setRescheduleValue(''); }} cls={`${BTN} border-violet-500/30 bg-violet-600/15`}><T cls="text-xs font-semibold text-violet-300">{stay ? 'Pomjeri dolazak' : 'Dogovori termin'}</T></P> : null}
         {allowed.includes('complete') && canCompleteNow(res.reservation_date) ? <P disabled={busy} onPress={() => updateStatus(res.id, 'complete')} cls={`${BTN} border-blue-500/30 bg-blue-600/15`}><T cls="text-xs font-semibold text-blue-300">Završi</T></P> : null}
         {allowed.includes('cancel') ? <P disabled={busy} onPress={() => updateStatus(res.id, 'cancel')} cls={`${BTN} border-red-500/30 bg-red-600/15`}><T cls="text-xs font-semibold text-red-300">Otkaži</T></P> : null}
       </>
@@ -229,8 +231,8 @@ export default function Reservations() {
           <V cls={`rounded-full border px-2.5 py-1 ${tone}`}><T cls={`text-[11px] font-semibold ${text}`}>{statusLabel(status)}</T></V>
         </V>
         <V cls="flex flex-row flex-wrap gap-y-2 border-t border-white/[0.06] pt-3">
-          <V cls="w-full"><T cls="text-xs text-slate-500">Usluga</T><T cls="mt-0.5 text-xs text-slate-200">{res.service_name || 'Usluga'}</T></V>
-          <V cls="w-1/2"><T cls="text-xs text-slate-500">Datum i vrijeme</T><T cls="mt-0.5 text-xs text-slate-200">{res.reservation_date ? fullDate(new Date(res.reservation_date)) : '-'}</T></V>
+          <V cls="w-full"><T cls="text-xs text-slate-500">{stay ? 'Smještaj' : 'Usluga'}</T><T cls="mt-0.5 text-xs text-slate-200">{res.service_name || (stay ? 'Smještaj' : 'Usluga')}</T></V>
+          <V cls="w-1/2"><T cls="text-xs text-slate-500">{stay ? 'Dolazak' : 'Datum i vrijeme'}</T><T cls="mt-0.5 text-xs text-slate-200">{res.reservation_date ? fullDate(new Date(res.reservation_date)) : '-'}</T></V>
           <V cls="w-1/2"><T cls="text-xs text-slate-500">Cijena</T><T cls="mt-0.5 text-xs font-semibold text-white">{priceLabel(res.price)}</T></V>
         </V>
         <V cls="flex flex-row flex-wrap gap-2 border-t border-white/[0.06] pt-3">{actions(res)}</V>
@@ -255,7 +257,7 @@ export default function Reservations() {
         <V cls="gap-6 pb-3">
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">{stay ? 'Boravci' : 'Termini'}</T>
-        <T cls="mt-1 text-sm text-slate-400">{stay ? 'Sve rezervacije smještaja i njihov status. Zauzete noći vidite u "Kalendar zauzetosti".' : 'Izaberi dan i klikni termin za pozivanje, pomjeranje, završavanje ili otkazivanje. Prošli termini sami prelaze u Završeno.'}</T>
+        <T cls="mt-1 text-sm text-slate-400">{stay ? 'Sve rezervacije smještaja i njihov status. Zauzete noći vidite u "Kalendar zauzetosti".' : 'Izaberite dan i dodirnite termin za pozivanje, pomjeranje, završavanje ili otkazivanje. Prošli termini sami prelaze u Završeno.'}</T>
       </V>
       <OwnerQuickEntry onDone={() => { void fetchReservations(true); }} />
 
@@ -273,14 +275,14 @@ export default function Reservations() {
       {view === 'calendar' ? (
         <V cls="gap-3">
           {error}
-          {loading ? <T cls="py-10 text-center text-sm text-slate-500">Učitavanje termina...</T> : (
+          {loading ? <T cls="py-10 text-center text-sm text-slate-500">{stay ? 'Učitavanje boravaka...' : 'Učitavanje termina...'}</T> : (
             <DayAgenda reservations={reservations} busyId={busyId} highlightId={highlightId} highlightDay={highlightDay} onAction={(id, action, date) => doUpdate(id, action, date)} />
           )}
         </V>
       ) : view === 'board' ? (
         <V cls="gap-3">
           {error}
-          {loading ? <T cls="py-10 text-center text-sm text-slate-500">Učitavanje prijava iz baze...</T> : (
+          {loading ? <T cls="py-10 text-center text-sm text-slate-500">Učitavanje rezervacija...</T> : (
             <>
               <ScrollView ref={tabsRef} horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -12 }} contentContainerStyle={{ paddingHorizontal: 12, gap: 8 }}>
                 {visible.map((c) => {
@@ -307,10 +309,10 @@ export default function Reservations() {
                           <T cls={`text-sm font-semibold ${style.head}`}>{c.label}</T>
                           <V cls="rounded-full bg-white/[0.06] px-2 py-0.5"><T cls="text-[11px] font-semibold text-slate-300">{rows.length}</T></V>
                         </V>
-                        <T cls="text-[11px] text-slate-500">{c.hint}</T>
+                        <T cls="text-[11px] text-slate-500">{stay ? STAY_HINT[c.id] || c.hint : c.hint}</T>
                       </V>
                       <V cls="gap-2.5 px-3 pb-3">
-                        {rows.length === 0 ? <T cls="rounded-xl border border-dashed border-white/[0.08] px-3 py-8 text-center text-xs text-slate-500">Nema termina</T> : limited.map((r) => card(r, c.id))}
+                        {rows.length === 0 ? <T cls="rounded-xl border border-dashed border-white/[0.08] px-3 py-8 text-center text-xs text-slate-500">{stay ? 'Nema boravaka' : 'Nema termina'}</T> : limited.map((r) => card(r, c.id))}
                         {limited.length < rows.length ? (
                           <P onPress={() => setExpanded((p) => ({ ...p, [c.id]: true }))} cls="items-center rounded-lg py-2"><T cls="text-xs font-medium text-slate-400">Prikaži još {rows.length - limited.length}</T></P>
                         ) : null}
@@ -327,14 +329,14 @@ export default function Reservations() {
           <V cls="flex flex-row flex-wrap gap-2 border-b border-white/[0.06] pb-3">
             {['Sve', 'Aktivno', 'Završeno', 'Otkazano'].map((tab) => (
               <P key={tab} onPress={() => setFilter(tab)} cls={`min-h-11 w-[48%] items-center justify-center rounded-full border px-4 py-2 ${filter === tab ? 'border-blue-500 bg-blue-500' : 'border-white/10 bg-gray-900'}`}>
-                <T cls={`text-xs font-semibold ${filter === tab ? 'text-white' : 'text-slate-400'}`}>{tab === 'Sve' ? 'Sve rezervacije' : tab}</T>
+                <T cls={`text-xs font-semibold ${filter === tab ? 'text-white' : 'text-slate-400'}`}>{({ Sve: 'Sve rezervacije', Aktivno: 'Aktivne', 'Završeno': 'Završene', Otkazano: 'Otkazane' } as Record<string, string>)[tab]}</T>
               </P>
             ))}
           </V>
           {error}
           <V>
-            {loading ? <T cls="py-10 text-center text-sm text-slate-500">Učitavanje prijava iz baze...</T> : filtered.length === 0 ? (
-              <T cls="rounded-xl border border-white/[0.07] bg-gray-900/60 px-4 py-10 text-center text-sm text-slate-500">Nema pristiglih prijava u ovoj kategoriji.</T>
+            {loading ? <T cls="py-10 text-center text-sm text-slate-500">Učitavanje rezervacija...</T> : filtered.length === 0 ? (
+              <T cls="rounded-xl border border-white/[0.07] bg-gray-900/60 px-4 py-10 text-center text-sm text-slate-500">Nema rezervacija u ovoj grupi.</T>
             ) : null}
           </V>
         </>

@@ -14,11 +14,12 @@ import { CATALOG_CATEGORIES, categoryText } from '../src/shared/catalog';
 const TEXT = {
   bs: {
     error: 'Došlo je do greške prilikom registracije.', created: 'Nalog je kreiran!',
-    confirm: 'Potvrdite email adresu preko linka koji smo vam poslali, a zatim se prijavite i podesite svoju stranicu: usluge, cijene, radno vrijeme i logo.',
-    login: 'Prijavi se u panel', back: 'Nazad na početnu', title: 'Registruj svoj biznis',
-    sub: HIDE_PRICING ? 'Panel ti se otvara odmah nakon registracije, a prvih 30 dana je besplatno.' : 'Panel ti se otvara odmah nakon registracije, a prvih 30 dana je besplatno. Paket biraš i plaćaš kasnije, kad se odlučiš.',
+    confirm: 'Potvrdite e-mail adresu preko linka koji smo vam poslali, a zatim se prijavite i podesite svoju stranicu: usluge, cijene, radno vrijeme i logo.',
+    login: 'Prijavite se u panel', back: 'Nazad na početnu', title: 'Registrujte svoj biznis',
+    sub: HIDE_PRICING ? 'Panel vam se otvara odmah nakon registracije, a prvih 30 dana je besplatno.' : 'Panel vam se otvara odmah nakon registracije, a prvih 30 dana je besplatno. Paket birate i plaćate kasnije, kad se odlučite.',
     owner: 'Ime i prezime', business: 'Naziv biznisa', businessPh: 'npr. Frizerski salon Ana', city: 'Grad', phone: 'Telefon', category: 'Djelatnost',
-    pickCategory: 'Izaberite djelatnost', password: 'Lozinka', passwordPh: 'Minimum 6 karaktera', creating: 'Kreiranje naloga...', create: 'Kreiraj nalog',
+    pickCategory: 'Izaberite djelatnost', password: 'Lozinka', passwordPh: 'Najmanje 6 znakova', email: 'E-mail',
+    need: { owner: 'Upišite ime i prezime.', business: 'Upišite naziv biznisa.', category: 'Izaberite djelatnost.', email: 'Upišite e-mail.', password: 'Lozinka mora imati najmanje 6 znakova.' }, creating: 'Kreiranje naloga...', create: 'Kreiraj nalog',
   },
   en: {
     error: 'Something went wrong during sign-up.', created: 'Your account is created!',
@@ -26,7 +27,8 @@ const TEXT = {
     login: 'Log in to the panel', back: 'Back to home', title: 'Register your business',
     sub: HIDE_PRICING ? 'Your panel opens right after sign-up, and the first 30 days are free.' : 'Your panel opens right after sign-up, and the first 30 days are free. You choose and pay for a plan later, when you decide.',
     owner: 'Full name', business: 'Business name', businessPh: "e.g. Anna's Hair Salon", city: 'City', phone: 'Phone', category: 'Category',
-    pickCategory: 'Choose a category', password: 'Password', passwordPh: 'At least 6 characters', creating: 'Creating account...', create: 'Create account',
+    pickCategory: 'Choose a category', password: 'Password', passwordPh: 'At least 6 characters', email: 'Email',
+    need: { owner: 'Enter your full name.', business: 'Enter the business name.', category: 'Choose a category.', email: 'Enter your email.', password: 'The password must have at least 6 characters.' }, creating: 'Creating account...', create: 'Create account',
   },
 };
 const field = 'w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-base text-white';
@@ -59,10 +61,9 @@ export default function Registracija() {
   }, []);
 
   const handleSignup = async () => {
-    if (!ownerName.trim() || !businessName.trim() || !category || !email.trim() || (!signedInEmail && password.length < 6)) {
-      setErrorMsg(t.error);
-      return;
-    }
+    const missing = !ownerName.trim() ? t.need.owner : !businessName.trim() ? t.need.business : !category ? t.need.category
+      : !email.trim() ? t.need.email : !signedInEmail && password.length < 6 ? t.need.password : '';
+    if (missing) { setErrorMsg(missing); return; }
     setLoading(true); setErrorMsg('');
     try {
       // Već prijavljen (npr. Google nalog bez lozinke): server prihvata nalog po prijavi.
@@ -112,7 +113,6 @@ export default function Registracija() {
               <T display cls="mb-2 text-2xl font-extrabold tracking-tight text-white">{t.title}</T>
               <T cls="text-sm text-slate-400">{t.sub}</T>
             </V>
-            {errorMsg ? <V cls="mb-6 rounded-xl border border-red-500/20 bg-red-500/10 p-4"><T cls="text-sm text-red-400">{errorMsg}</T></V> : null}
             <V cls="space-y-4">
               <V><Label>{t.owner}</Label><Input value={ownerName} onChangeText={setOwnerName} autoComplete="name" cls={field} /></V>
               <V><Label>{t.business}</Label><Input value={businessName} onChangeText={setBusinessName} placeholder={t.businessPh} cls={field} /></V>
@@ -130,7 +130,7 @@ export default function Registracija() {
                   ))}
                 </V>
               </V>
-              <V><Label>Email</Label><Input value={email} onChangeText={setEmail} editable={!signedInEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" cls={`${field} ${signedInEmail ? 'opacity-60' : ''}`} /></V>
+              <V><Label>{t.email}</Label><Input value={email} onChangeText={setEmail} editable={!signedInEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" cls={`${field} ${signedInEmail ? 'opacity-60' : ''}`} /></V>
               {signedInEmail ? null : <V>
                 <Label>{t.password}</Label>
                 <V cls="relative">
@@ -138,6 +138,7 @@ export default function Registracija() {
                   <Pressable onPress={() => setShow((v) => !v)} style={{ position: 'absolute', right: 12, top: 15 }} hitSlop={10}><Icon name="eye" size={20} color="#94a3b8" /></Pressable>
                 </V>
               </V>}
+              {errorMsg ? <T cls="text-sm text-red-400">{errorMsg}</T> : null}
               <P onPress={handleSignup} disabled={loading} cls={`mt-2 w-full items-center rounded-xl bg-blue-600 py-4 ${loading ? 'opacity-50' : ''}`}>
                 <T cls="text-sm font-bold text-white">{loading ? t.creating : t.create}</T>
               </P>

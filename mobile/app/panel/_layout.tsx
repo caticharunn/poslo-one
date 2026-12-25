@@ -206,7 +206,7 @@ function Shell() {
                 </V>
                 <P onPress={() => setMenu(false)} accessibilityLabel="Zatvori navigaciju" cls="rounded-lg p-2"><Icon name="close" size={20} color="#64748b" /></P>
               </V>
-              <T display cls="mt-2.5 text-lg font-bold text-white" numberOfLines={1}>{business.name || 'Moj Biznis'}</T>
+              <T display cls="mt-2.5 text-lg font-bold text-white" numberOfLines={1}>{business.name || 'Moj biznis'}</T>
               <T cls="text-xs text-slate-500" numberOfLines={1}>{business.city || 'Panel'} · Paket <T cls="font-semibold text-blue-400">{business.plan === 'starter' ? 'Starter' : 'Pro'}</T></T>
             </V>
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 8 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">

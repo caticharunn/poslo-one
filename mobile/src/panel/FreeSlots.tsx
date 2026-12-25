@@ -61,12 +61,12 @@ export default function FreeSlots({ reservations, onBooked }: { reservations: Sl
   const base = { work_start: business.work_start, work_end: business.work_end };
   const workDays = useMemo(() => new Set((business.work_days || []).map(norm)), [business.work_days]);
 
-  // Zauzeto: svi neotkazani termini; kad firma ima uposlenike, samo termini izabrane osobe (prazno = vlasnik).
+  // Zauzeto: svi neotkazani termini cijele firme. Server ne dozvoljava dva termina u isto vrijeme ni kod različitih
+  // uposlenika, pa se takva vremena ovdje ne nude kao slobodna.
   const taken = useMemo(() => [...reservations, ...extra]
     .filter((r) => !['cancelled', 'expired'].includes(statusKind(r.status)))
-    .filter((r) => !staff.length || (r.employee_id || '') === who)
     .map((r) => { const s = startMs(r.reservation_date); return s === null ? null : { s, e: s + durationOf(r.duration_minutes) * 60000 }; })
-    .filter((x): x is { s: number; e: number } => !!x), [reservations, extra, staff.length, who]);
+    .filter((x): x is { s: number; e: number } => !!x), [reservations, extra]);
 
   const freeOn = (date: string) => {
     const d = new Date(`${date}T12:00:00`);
@@ -92,13 +92,13 @@ export default function FreeSlots({ reservations, onBooked }: { reservations: Sl
     try {
       const res = await dashFetch('/api/dashboard/reservations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ service_id: serviceId || undefined, date: day, time, customer_name: name.trim() || undefined, employee_id: who || undefined }) });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || 'Termin nije zauzet.');
+      if (!res.ok) throw new Error(json.error || 'Termin nije moguće zauzeti. Pokušajte ponovo.');
       setExtra((x) => [...x, { id: String(json.id || Math.random()), reservation_date: `${day}T${time}:00`, status: 'Potvrđeno', duration_minutes: need, employee_id: who || null }]);
       setMsg(`Zauzeto: ${time}${name.trim() ? ` · ${name.trim()}` : ''}`);
       setTime(''); setName('');
       onBooked();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Termin nije zauzet.');
+      setErr(e instanceof Error ? e.message : 'Termin nije moguće zauzeti. Pokušajte ponovo.');
     } finally {
       setBusy(false);
     }
@@ -159,7 +159,7 @@ export default function FreeSlots({ reservations, onBooked }: { reservations: Sl
             <T cls="py-6 text-center text-sm text-slate-400">{day === iso(new Date()) ? 'Za danas više nema termina.' : 'Ova usluga ne stane u radno vrijeme tog dana.'}</T>
           ) : (
             <V cls="gap-2">
-            {slots.every((x) => !x.free) ? <T cls="text-center text-xs text-slate-400">Sve je zauzeto za ovu uslugu. Probaj drugi dan ili kraću uslugu.</T> : null}
+            {slots.every((x) => !x.free) ? <T cls="text-center text-xs text-slate-400">Sve je zauzeto za ovu uslugu. Probajte drugi dan ili kraću uslugu.</T> : null}
             <V cls="flex-row flex-wrap" style={{ gap: 6 }}>
               {slots.map((x) => {
                 const on = time === x.t;

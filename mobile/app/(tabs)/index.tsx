@@ -9,8 +9,9 @@ import { Img, Input, P, T, V, LG, useC } from '../../src/ui';
 import { FadeIn } from '../../src/motion';
 import { useLang, useT } from '../../src/lang';
 import { useAuth } from '../../src/auth';
-import { getCatalog, lastMinuteOffers, logoOf, ownerSummary, prefetchBusinesses, type CatalogBusiness, type LastMinuteOffer, type OwnerSummary } from '../../src/api';
+import { ctaOf, getCatalog, lastMinuteOffers, logoOf, ownerSummary, prefetchBusinesses, type CatalogBusiness, type LastMinuteOffer, type OwnerSummary } from '../../src/api';
 import { CATALOG_CATEGORIES, categoryBySlug, categoryText } from '../../src/shared/catalog';
+import { count } from '../../src/plural';
 import { cityCoords, distanceKm } from '../../src/shared/bihCities';
 import { partnerInitials } from '../../src/shared/partnerLogos';
 
@@ -21,19 +22,19 @@ const ALL = '__all__';
 
 const TEXT = {
   bs: {
-    allCities: 'Svi gradovi', soon: 'Uskoro', one: '1 firma', many: (n: number) => `${n} firmi`,
-    city: 'Grad:', view: 'Pregledaj →', firms: 'Firme', inCity: (c: string) => ` u gradu ${c}`, services: 'Usluge', book: 'Zakaži →',
+    allCities: 'Svi gradovi', soon: 'Uskoro', many: (n: number) => count(n, 'firma', 'firme', 'firmi'),
+    city: 'Grad', view: 'Pregledaj →', firms: 'Firme', inCity: (c: string) => ` u gradu ${c}`, services: 'Usluge', book: { book: 'Zakaži →', stay: 'Rezerviši →', inquiry: 'Pošalji upit →' },
     search: 'Pretraži firmu ili uslugu', noResults: 'Nema firme za ovu pretragu ili filter.', categories: 'Djelatnosti', soonTitle: 'Uskoro na POSLO ONE',
-    all: 'Sve', cert: 'Certificirani partneri', noCert: 'Certificirani partneri stižu uskoro.', best: 'Najbolje ocijenjene', near: 'U blizini', nearAsk: 'Tražim lokaciju...', nearNo: 'Lokacija nije dostupna. Izaberite grad.', filters: 'Filteri', clear: 'Očisti', category: 'Djelatnost', allCats: 'Sve djelatnosti', sort: 'Poredaj', sortRec: 'Preporučeno', sortRating: 'Po ocjeni', sortName: 'Po nazivu', results: (n: number) => (n === 1 ? '1 firma' : `${n} firmi`), km: (n: number) => `~${n} km`, noReviews: 'Nova', sponsored: 'Sponzorisano',
-    kicker: 'Tvoj biznis', today: (n: number) => (n === 0 ? 'Danas nema termina' : n === 1 ? '1 termin danas' : `${n} termina danas`), inquiries: (n: number) => (n === 1 ? '1 novi upit' : `${n} novih upita`), open: 'Otvori panel', lastMinute: 'Last minute danas', lastMinuteSub: 'Slobodni termini za danas, zakaži odmah', waiting: 'Čeka odobrenje', expired: 'Pretplata je istekla',
-    offline: 'Nema interneta. Povuci prema dolje za ponovno učitavanje.',
+    all: 'Sve', cert: 'Certificirani partneri', noCert: 'Certificirani partneri stižu uskoro.', best: 'Najbolje ocijenjene', near: 'U blizini', nearAsk: 'Tražim lokaciju...', nearNo: 'Lokacija nije dostupna. Izaberite grad.', filters: 'Filteri', clear: 'Očisti', category: 'Djelatnost', allCats: 'Sve djelatnosti', sort: 'Poredaj', sortRec: 'Preporučeno', sortRating: 'Po ocjeni', sortName: 'Po nazivu', results: (n: number) => count(n, 'firma', 'firme', 'firmi'), km: (n: number) => `~${n} km`, noReviews: 'Nova', sponsored: 'Sponzorisano',
+    kicker: 'Vaš biznis', today: (n: number) => (n === 0 ? 'Danas nema termina' : `${count(n, 'termin', 'termina', 'termina')} danas`), arrivals: (n: number) => (n === 0 ? 'Danas nema dolazaka' : `${count(n, 'dolazak', 'dolaska', 'dolazaka')} danas`), noInquiries: 'Nema novih upita', inquiries: (n: number) => count(n, 'novi upit', 'nova upita', 'novih upita'), open: 'Otvori panel', lastMinute: 'Last minute danas', lastMinuteSub: 'Slobodni termini za danas, zakažite odmah', waiting: 'Čeka odobrenje', expired: 'Pretplata je istekla',
+    offline: 'Nema interneta. Povucite prema dolje za ponovno učitavanje.',
   },
   en: {
-    allCities: 'All cities', soon: 'Coming soon', one: '1 business', many: (n: number) => `${n} businesses`,
-    city: 'City:', view: 'View →', firms: 'Businesses', inCity: (c: string) => ` in ${c}`, services: 'Services', book: 'Book →',
+    allCities: 'All cities', soon: 'Coming soon', many: (n: number) => (n === 1 ? '1 business' : `${n} businesses`),
+    city: 'City', view: 'View →', firms: 'Businesses', inCity: (c: string) => ` in ${c}`, services: 'Services', book: { book: 'Book →', stay: 'Book →', inquiry: 'Send inquiry →' },
     search: 'Search a business or service', noResults: 'No business matches this search or filter.', categories: 'Categories', soonTitle: 'Coming to POSLO ONE',
     all: 'All', cert: 'Certified partners', noCert: 'Certified partners are coming soon.', best: 'Top rated', near: 'Nearby', nearAsk: 'Finding your location...', nearNo: 'Location unavailable. Pick a city.', filters: 'Filters', clear: 'Clear', category: 'Category', allCats: 'All categories', sort: 'Sort', sortRec: 'Recommended', sortRating: 'By rating', sortName: 'By name', results: (n: number) => (n === 1 ? '1 business' : `${n} businesses`), km: (n: number) => `~${n} km`, noReviews: 'New', sponsored: 'Sponsored',
-    kicker: 'Your business', today: (n: number) => (n === 0 ? 'No bookings today' : n === 1 ? '1 booking today' : `${n} bookings today`), inquiries: (n: number) => (n === 1 ? '1 new inquiry' : `${n} new inquiries`), open: 'Open panel', lastMinute: 'Last minute today', lastMinuteSub: 'Free slots for today, book now', waiting: 'Awaiting approval', expired: 'Subscription expired',
+    kicker: 'Your business', today: (n: number) => (n === 0 ? 'No bookings today' : n === 1 ? '1 booking today' : `${n} bookings today`), arrivals: (n: number) => (n === 0 ? 'No arrivals today' : n === 1 ? '1 arrival today' : `${n} arrivals today`), noInquiries: 'No new inquiries', inquiries: (n: number) => (n === 1 ? '1 new inquiry' : `${n} new inquiries`), open: 'Open panel', lastMinute: 'Last minute today', lastMinuteSub: 'Free slots for today, book now', waiting: 'Awaiting approval', expired: 'Subscription expired',
     offline: 'No internet. Pull down to reload.',
   },
 };
@@ -119,10 +120,18 @@ function OwnerCard({ data, t }: { data: OwnerSummary; t: (typeof TEXT)['bs'] }) 
               <Icon name="clock" size={14} color="#fcd34d" />
               <T cls="text-xs font-semibold text-amber-300">{data.state === 'pending' ? t.waiting : t.expired}</T>
             </V>
+          ) : data.jobs && !data.today ? (
+            // Firme na upit nemaju termine: umjesto "Danas nema termina" pokazuju se upiti.
+            data.newInquiries > 0 ? null : (
+              <V cls="flex items-center gap-1.5 rounded-full bg-white/[0.07] px-3 py-1.5">
+                <Icon name="message" size={14} color="#e2e8f0" />
+                <T cls="text-xs font-semibold text-slate-200">{t.noInquiries}</T>
+              </V>
+            )
           ) : (
           <V cls="flex items-center gap-1.5 rounded-full bg-white/[0.07] px-3 py-1.5">
             <Icon name="calendar" size={14} color="#e2e8f0" />
-            <T cls="text-xs font-semibold text-slate-200">{t.today(data.today)}</T>
+            <T cls="text-xs font-semibold text-slate-200">{data.stay ? t.arrivals(data.today) : t.today(data.today)}</T>
           </V>
           )}
           {data.state !== 'pending' && data.state !== 'expired' && data.newInquiries > 0 ? (
@@ -306,7 +315,7 @@ export default function Home() {
                 <V cls="h-7 w-7 items-center justify-center rounded-lg bg-[#030712]/70"><Icon name={cat.icon} size={15} color="#e2e8f0" /></V>
                 <V>
                   <T cls="text-[13px] font-bold leading-4 text-white" numberOfLines={2}>{ct.title}</T>
-                  <T cls="mt-0.5 text-[11px] text-slate-300">{empty ? t.soon : cat.count === 1 ? t.one : t.many(cat.count)}</T>
+                  <T cls="mt-0.5 text-[11px] text-slate-300">{empty ? t.soon : t.many(cat.count)}</T>
                 </V>
               </V>
             </P>
@@ -333,7 +342,7 @@ export default function Home() {
                 {b.reviews ? (
                   <>
                     <Icon name="star" size={14} color="#fbbf24" fill="#fbbf24" />
-                    <T cls="text-xs font-bold text-amber-300">{b.rating?.toFixed(1).replace('.', ',')}</T>
+                    <T cls="text-xs font-bold text-amber-300">{lang === 'en' ? b.rating?.toFixed(1) : b.rating?.toFixed(1).replace('.', ',')}</T>
                     <T cls="text-xs text-slate-500">({b.reviews})</T>
                   </>
                 ) : (
@@ -346,7 +355,7 @@ export default function Home() {
                 {c ? categoryText(c, lang).short : t.services}
               </T>
             </V>
-            <T cls="text-xs font-semibold text-blue-300">{t.book}</T>
+            <T cls="text-xs font-semibold text-blue-300">{t.book[ctaOf(b)]}</T>
           </P>
         );
       })}
@@ -415,7 +424,7 @@ export default function Home() {
         <V cls="mt-3 gap-3 rounded-3xl border border-white/10 bg-gray-900/95 p-4">
           {cities.length > 2 ? (
             <V>
-              <T cls="mb-1.5 text-xs font-semibold text-slate-300">{t.allCities}</T>
+              <T cls="mb-1.5 text-xs font-semibold text-slate-300">{t.city}</T>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                 {cities.map((c) => <Choice key={c} label={cityLabel(c)} on={selectedCity === c} onPress={() => setSelectedCity(c)} />)}
               </ScrollView>

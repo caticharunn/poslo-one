@@ -3,7 +3,7 @@ import { PARTNER_LOGOS } from './partnerLogos';
 import { categoryOf } from './catalog';
 import { retryFetch } from './supabaseRetryFetch';
 
-export type CatalogBusiness = { slug: string; name: string; city: string; category: string; logo_url: string; rating?: number; reviews?: number; certified?: boolean; sponsored?: boolean };
+export type CatalogBusiness = { slug: string; name: string; city: string; category: string; logo_url: string; rating?: number; reviews?: number; certified?: boolean; sponsored?: boolean; inquiry?: boolean };
 
 // Javni katalog: samo aktivne firme s bar jednom uslugom i samo podaci koji su ionako javni.
 // Koriste ga i API (/api/catalog) i stranica /katalog (na serveru, pa se stranica odmah prikaže cijela).
@@ -20,7 +20,7 @@ export async function getCatalogBusinesses(): Promise<CatalogBusiness[] | null> 
   const admin = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: retryFetch } });
   const [{ data, error }, { data: services, error: servicesError }, reviews, cert, sponsor] = await Promise.all([
     admin.from('businesses').select('id, slug, name, category, city, logo_url, created_at').eq('status', 'active').neq('is_active', false).order('created_at', { ascending: true }),
-    admin.from('services').select('business_id'),
+    admin.from('services').select('business_id, price_on_request'),
     // Ocjene iz recenzija (ako tabela nije dostupna, katalog radi i bez njih).
     admin.from('business_reviews').select('business_id, rating').neq('status', 'hidden').limit(10000),
     // Certificirani partneri (plaćeni sponzori); ako kolona još ne postoji, niko nije certificiran.
@@ -36,6 +36,8 @@ export async function getCatalogBusinesses(): Promise<CatalogBusiness[] | null> 
     return null;
   }
   const withServices = new Set((services || []).map((s) => s.business_id));
+  // Firme kojima su sve usluge "na upit" (aplikacija tada piše "Pošalji upit" umjesto "Zakaži").
+  const bookable = new Set((services || []).filter((s) => s.price_on_request !== true).map((s) => s.business_id));
   const stars = new Map<string, { sum: number; n: number }>();
   for (const r of reviews.error ? [] : reviews.data || []) {
     const cur = stars.get(r.business_id) || { sum: 0, n: 0 };
@@ -52,6 +54,7 @@ export async function getCatalogBusinesses(): Promise<CatalogBusiness[] | null> 
       category: categoryOf(b.category),
       logo_url: b.logo_url || PARTNER_LOGOS[b.slug] || '',
       ...(certified.has(b.id) ? { certified: true } : {}),
+      ...(bookable.has(b.id) ? {} : { inquiry: true }),
       ...(sponsored.has(b.id) ? { sponsored: true } : {}),
       ...(stars.get(b.id) ? { rating: Math.round((stars.get(b.id)!.sum / stars.get(b.id)!.n) * 10) / 10, reviews: stars.get(b.id)!.n } : {}),
     }));

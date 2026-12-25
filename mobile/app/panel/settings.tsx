@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { count } from '../../src/plural';
 import { HIDE_PRICING } from '../../src/store';
 import { ScrollView } from 'react-native';
 import { router } from 'expo-router';
@@ -80,9 +81,17 @@ export default function SettingsPage() {
     setBaseline(snapshotOf(next, nextSchedule, ctxOwnerName));
     setLoading(false);
   }, [ctx, ctxOwnerName]);
-  useEffect(() => { loadFromContext(); }, [loadFromContext]);
   // Ima li promjena koje nisu sačuvane (traka na dnu ekrana).
   const dirty = !loading && !!baseline && snapshotOf(business, schedule, ownerName) !== baseline;
+  // Podaci firme se osvježe i dok vlasnik kuca (npr. poslije promjene loga): nesačuvan unos se tada ne dira.
+  const dirtyRef = useRef(false);
+  const loadedId = useRef('');
+  dirtyRef.current = dirty;
+  useEffect(() => {
+    if (dirtyRef.current && loadedId.current === ctx.id) return;
+    loadedId.current = ctx.id;
+    loadFromContext();
+  }, [loadFromContext, ctx.id]);
 
   const changeLogo = async (pickNew: boolean) => {
     setLogoMessage('');
@@ -238,17 +247,17 @@ export default function SettingsPage() {
 
       {/* Više klijenata */}
       <V cls={PANEL}>
-        <SectionTitle icon="star" title="Više klijenata i recenzija" text="Automatski e-mailovi koji vam vraćaju klijente i donose recenzije." />
+        <SectionTitle icon="star" title="Više klijenata i recenzija" text={mode === 'poslovi' ? 'Molba za recenziju poslije završenog posla.' : 'Automatski e-mailovi koji vam vraćaju klijente i donose recenzije.'} />
         <V cls="gap-5">
           <Field label="Link za Google recenzije">
             <Input cls={INPUT} keyboardType="url" autoCapitalize="none" placeholder="https://g.page/r/..." maxLength={500} value={business.google_review_url} onChangeText={set('google_review_url')} />
-            <T cls="mt-1.5 text-[11px] leading-relaxed text-slate-500">Kad termin prođe (ili kliknete „Završi”), klijent jednom dobije molbu za recenziju na POSLO ONE. Ako upišete link, u e-mailu je i dugme za Google recenziju.</T>
+            <T cls="mt-1.5 text-[11px] leading-relaxed text-slate-500">{mode === 'poslovi' ? 'Kad završite posao, jednim dodirom možete klijentu poslati e-mail s molbom za recenziju i ovim linkom.' : `Kad ${mode === 'smjestaj' ? 'boravak' : 'termin'} prođe (ili dodirnete „Završi”), klijent jednom dobije molbu za recenziju na POSLO ONE. Ako upišete link, u e-mailu je i dugme za Google recenziju.`}</T>
           </Field>
-          <Field label="Poziv klijentu da ponovo zakaže">
+          {mode !== 'poslovi' ? <Field label="Poziv klijentu da ponovo zakaže">
             <Select label="Poziv klijentu da ponovo zakaže" cls={INPUT} textCls="text-base text-white" value={business.rebook_weeks ?? 0} onChange={(v) => setBusiness((c) => ({ ...c, rebook_weeks: v ? Number(v) : null }))}
-              options={[{ value: 0, label: 'Isključeno' }, ...[2, 3, 4, 5, 6, 8, 10, 12, 26].map((w) => ({ value: w, label: `${w} sedmica nakon posjete` }))]} />
+              options={[{ value: 0, label: 'Isključeno' }, ...[2, 3, 4, 5, 6, 8, 10, 12, 26].map((w) => ({ value: w, label: `${count(w, 'sedmicu', 'sedmice', 'sedmica')} nakon posjete` }))]} />
             <T cls="mt-1.5 text-[11px] leading-relaxed text-slate-500">Ako klijent od tada nije ništa zakazao, dobije e-mail „Vrijeme je za novi termin?”.</T>
-          </Field>
+          </Field> : null}
         </V>
       </V>
 
@@ -257,6 +266,7 @@ export default function SettingsPage() {
           <T cls="text-sm font-semibold text-white">{saving ? 'Čuvanje...' : 'Sačuvaj promjene'}</T>
         </P>
         {saveMessage ? <T cls="text-sm text-emerald-400">{saveMessage}</T> : null}
+        {errorMessage ? <T cls="text-sm text-red-300">{errorMessage}</T> : null}
       </V>
 
       {mode !== 'poslovi' ? <BookingConfirmCard /> : null}
@@ -271,9 +281,10 @@ function BookingConfirmCard() {
   const { business, refresh } = useBusiness();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [bad, setBad] = useState(false);
   const choose = async (auto: boolean) => {
     if (auto === business.auto_confirm || busy) return;
-    setBusy(true); setMsg('');
+    setBusy(true); setMsg(''); setBad(false);
     try {
       const res = await dashFetch('/api/dashboard', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ auto_confirm: auto }) });
       const json = await res.json().catch(() => ({}));
@@ -282,6 +293,7 @@ function BookingConfirmCard() {
       await refresh();
       setMsg(auto ? 'Novi termini se sad potvrđuju automatski.' : 'Novi termini sad čekaju vašu potvrdu.');
     } catch (e) {
+      setBad(true);
       setMsg(e instanceof Error ? e.message : 'Pokušajte ponovo.');
     } finally {
       setBusy(false);
@@ -294,7 +306,7 @@ function BookingConfirmCard() {
   return (
     <V cls="rounded-[14px] border border-white/[0.06] bg-gray-900 p-4">
       <T cls="text-base font-semibold text-white">Potvrda termina</T>
-      <T cls="mt-1 text-sm text-slate-400">Šta se dešava kad klijent zakaže termin preko vašeg linka.</T>
+      <T cls="mt-1 text-sm text-slate-400">Šta se dešava kad klijent zakaže termin.</T>
       <V cls="mt-4 gap-3">
         {options.map((o) => {
           const active = business.auto_confirm === o.auto;
@@ -309,7 +321,7 @@ function BookingConfirmCard() {
           );
         })}
       </V>
-      {msg ? <T cls="mt-3 text-sm text-emerald-400">{msg}</T> : null}
+      {msg ? <T cls={`mt-3 text-sm ${bad ? 'text-red-300' : 'text-emerald-400'}`}>{msg}</T> : null}
     </V>
   );
 }
@@ -318,9 +330,10 @@ function CancelNoticeCard() {
   const { business, refresh } = useBusiness();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [bad, setBad] = useState(false);
   const choose = async (h: number) => {
     if (h === business.cancel_notice_hours || busy) return;
-    setBusy(true); setMsg('');
+    setBusy(true); setMsg(''); setBad(false);
     try {
       const res = await dashFetch('/api/dashboard', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cancel_notice_hours: h }) });
       const json = await res.json().catch(() => ({}));
@@ -329,6 +342,7 @@ function CancelNoticeCard() {
       await refresh();
       setMsg('Sačuvano.');
     } catch (e) {
+      setBad(true);
       setMsg(e instanceof Error ? e.message : 'Pokušajte ponovo.');
     } finally {
       setBusy(false);
@@ -349,7 +363,7 @@ function CancelNoticeCard() {
           );
         })}
       </V>
-      {msg ? <T cls="mt-3 text-sm text-emerald-400">{msg}</T> : null}
+      {msg ? <T cls={`mt-3 text-sm ${bad ? 'text-red-300' : 'text-emerald-400'}`}>{msg}</T> : null}
     </V>
   );
 }

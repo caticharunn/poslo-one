@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, ScrollView, View } from 'react-native';
+import { count } from '../../src/plural';
 import Icon from '../../src/Icon';
 import { Input, P, T, V } from '../../src/ui';
 import { cachedJson, dashFetch, useBusiness } from '../../src/panel/business';
@@ -25,6 +26,10 @@ export default function EmployeesPage() {
   const [loading, setLoading] = useState(!cachedEmp);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // Forma i poruke su na vrhu, a "Uredi" i niže u listi: ekran se sam pomjeri do njih.
+  const scroller = useRef<any>(null);
+  const formY = useRef(0);
+  const toForm = () => setTimeout(() => scroller.current?.scrollTo({ y: Math.max(0, formY.current - 72), animated: true }), 80);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [services, setServices] = useState<Service[]>(() => {
@@ -78,6 +83,7 @@ export default function EmployeesPage() {
       if (!response.ok) throw new Error(result.error || 'Izmjenu nije moguće sačuvati.');
       setMessage(method === 'DELETE' ? 'Pristup je ukinut.' : result.invited ? 'Pozivnica je poslana na e-mail. Uposlenik postavi lozinku i odmah vidi svoj raspored.' : 'Nalog je povezan. Uposlenik se prijavi kao i inače i vidi svoj raspored.');
       setInviteFor('');
+      toForm();
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Izmjenu nije moguće sačuvati.');
@@ -89,7 +95,7 @@ export default function EmployeesPage() {
   const saveOffers = async () => {
     const items = services.filter((svc) => rows[svc.id]?.on).map((svc) => ({ service_id: svc.id, price: rows[svc.id].price.trim() || null, duration: rows[svc.id].duration.trim() || null }));
     const ok = await call('PUT', allRows(services, rows) ? { employee_id: offerId, all: true } : { employee_id: offerId, items }, 'Usluge i cijene su sačuvane.');
-    if (ok) setOfferId('');
+    if (ok) { setOfferId(''); toForm(); }
   };
 
   const call = async (method: string, body: Record<string, unknown>, done: string) => {
@@ -113,7 +119,7 @@ export default function EmployeesPage() {
     if (!draft || saving) return;
     if (!draft.name.trim()) return setError('Unesite ime uposlenika.');
     const ok = await call(draft.id ? 'PATCH' : 'POST', { ...(draft.id ? { id: draft.id } : {}), name: draft.name, title: draft.title }, 'Uposlenik je sačuvan.');
-    if (ok) setDraft(null);
+    if (ok) { setDraft(null); toForm(); }
   };
   const remove = (e: Employee) => Alert.alert(`Obrisati uposlenika ${e.name}?`, 'Njegovi stari termini ostaju, samo bez imena uposlenika.', [
     { text: 'Ne', style: 'cancel' },
@@ -131,14 +137,14 @@ export default function EmployeesPage() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
+    <ScrollView ref={scroller} contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <V cls="gap-3">
         <V>
           <T display cls="text-3xl font-bold tracking-tight text-white">Uposlenici</T>
           <T cls="mt-1 text-sm text-slate-400">Dodajte osobe koje rade u firmi. Kod rezervacije klijent bira "Kod koga?" ili "Bilo ko", a vi u terminu vidite kod koga je.</T>
         </V>
         {!draft && list.length < max ? (
-          <P onPress={() => { setError(''); setMessage(''); setDraft(EMPTY); }} cls="min-h-10 flex-row items-center gap-2 self-start rounded-[10px] bg-blue-500 px-4">
+          <P onPress={() => { setError(''); setMessage(''); setDraft(EMPTY); setOfferId(''); setInviteFor(''); toForm(); }} cls="min-h-10 flex-row items-center gap-2 self-start rounded-[10px] bg-blue-500 px-4">
             <Icon name="plus" size={16} color="#fff" /><T cls="text-sm font-semibold text-white">Dodaj uposlenika</T>
           </P>
         ) : null}
@@ -147,13 +153,15 @@ export default function EmployeesPage() {
       <V cls="rounded-lg border border-blue-500/25 bg-blue-500/10 p-3">
         <T cls="text-xs leading-relaxed text-blue-100">Radite i vi? Dodajte i sebe kao uposlenika, pa imate svoje cijene i raspored. Uposlenik s pristupom se prijavljuje u aplikaciju (Profil, pa Moj raspored) i vidi samo svoje termine, promet i usluge. Termini se za sada ne preklapaju: u jednom terminu radi jedna osoba.</T>
       </V>
-      {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-3"><T cls="text-sm text-red-200">{error}</T></V> : null}
+      <View style={{ marginBottom: -20 }} onLayout={(e) => { formY.current = e.nativeEvent.layout.y; }} />
+      {error && !draft && !offerId && !inviteFor ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-3"><T cls="text-sm text-red-200">{error}</T></V> : null}
       {message ? <V cls="rounded-lg border border-emerald-800 bg-emerald-950/40 p-3"><T cls="text-sm text-emerald-200">{message}</T></V> : null}
 
       {draft ? (
         <V cls={`${PANEL} gap-4`}>
           <V><T cls="text-xs font-medium text-slate-300">Ime i prezime</T><Input cls={INPUT} maxLength={60} placeholder="npr. Amar Hodžić" value={draft.name} onChangeText={(v) => setDraft({ ...draft, name: v })} /></V>
           <V><T cls="text-xs font-medium text-slate-300">Zvanje (neobavezno)</T><Input cls={INPUT} maxLength={60} placeholder="npr. Frizer, Fizioterapeut" value={draft.title} onChangeText={(v) => setDraft({ ...draft, title: v })} /></V>
+          {error ? <T cls="text-sm text-red-300">{error}</T> : null}
           <V cls="flex flex-row gap-2">
             <P onPress={save} disabled={saving} cls={`min-h-10 justify-center rounded-[10px] bg-blue-500 px-4 ${saving ? 'opacity-60' : ''}`}><T cls="text-sm font-semibold text-white">{saving ? 'Spremanje...' : 'Sačuvaj'}</T></P>
             <P onPress={() => setDraft(null)} cls="min-h-10 justify-center rounded-[10px] border border-white/10 px-4"><T cls="text-sm font-semibold text-slate-200">Odustani</T></P>
@@ -177,8 +185,8 @@ export default function EmployeesPage() {
             </V>
             <V cls="flex flex-row flex-wrap gap-2">
               <P onPress={() => move(i, -1)} disabled={i === 0 || saving} cls={`min-h-9 justify-center rounded-lg border border-white/10 px-3 ${i === 0 ? 'opacity-30' : ''}`} accessibilityLabel="Pomjeri gore"><T cls="text-xs text-slate-300">Gore</T></P>
-              <P onPress={() => move(i, 1)} disabled={i === list.length - 1 || saving} cls={`min-h-9 justify-center rounded-lg border border-white/10 px-3 ${i === list.length - 1 ? 'opacity-30' : ''}`} accessibilityLabel="Pomjeri dole"><T cls="text-xs text-slate-300">Dole</T></P>
-              <P onPress={() => { setError(''); setMessage(''); setDraft({ id: e.id, name: e.name, title: e.title || '' }); }} cls="min-h-9 justify-center rounded-lg border border-white/10 px-3"><T cls="text-xs font-semibold text-slate-200">Uredi</T></P>
+              <P onPress={() => move(i, 1)} disabled={i === list.length - 1 || saving} cls={`min-h-9 justify-center rounded-lg border border-white/10 px-3 ${i === list.length - 1 ? 'opacity-30' : ''}`} accessibilityLabel="Pomjeri dolje"><T cls="text-xs text-slate-300">Dolje</T></P>
+              <P onPress={() => { setError(''); setMessage(''); setDraft({ id: e.id, name: e.name, title: e.title || '' }); toForm(); }} cls="min-h-9 justify-center rounded-lg border border-white/10 px-3"><T cls="text-xs font-semibold text-slate-200">Uredi</T></P>
               <P onPress={() => call('PATCH', { id: e.id, active: !e.active }, e.active ? 'Uposlenik je skriven.' : 'Uposlenik je ponovo vidljiv.')} disabled={saving} cls="min-h-9 justify-center rounded-lg border border-white/10 px-3"><T cls="text-xs font-semibold text-slate-200">{e.active ? 'Sakrij' : 'Prikaži'}</T></P>
               <P onPress={() => remove(e)} disabled={saving} cls="min-h-9 justify-center rounded-lg border border-red-500/30 px-3"><T cls="text-xs font-semibold text-red-300">Obriši</T></P>
               <P onPress={() => (offerId === e.id ? setOfferId('') : openOffers(e))} cls="min-h-9 justify-center rounded-lg border border-blue-500/40 px-3"><T cls="text-xs font-semibold text-blue-200">Usluge i cijene</T></P>
@@ -191,6 +199,7 @@ export default function EmployeesPage() {
             ) : inviteFor === e.id ? (
               <V cls="gap-2">
                 <Input cls="rounded-md bg-white/[0.05] px-3 py-2 text-sm text-white" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} placeholder="e-mail uposlenika" value={inviteEmail} onChangeText={setInviteEmail} accessibilityLabel={`E-mail za ${e.name}`} />
+                {error ? <T cls="text-xs text-red-300">{error}</T> : null}
                 <V cls="flex-row gap-2">
                   <P onPress={() => access('POST', { id: e.id, email: inviteEmail })} disabled={saving} cls={`min-h-9 justify-center rounded-lg bg-blue-500 px-3 ${saving ? 'opacity-60' : ''}`}><T cls="text-xs font-semibold text-white">Pošalji pozivnicu</T></P>
                   <P onPress={() => setInviteFor('')} cls="min-h-9 justify-center rounded-lg border border-white/10 px-3"><T cls="text-xs font-semibold text-slate-200">Odustani</T></P>
@@ -199,16 +208,15 @@ export default function EmployeesPage() {
             ) : (
               <P onPress={() => { setInviteFor(e.id); setInviteEmail(e.email || ''); }} cls="self-start rounded-full border border-blue-500/40 px-2.5 py-1"><T cls="text-[11px] font-semibold text-blue-200">Daj pristup (pozivnica na e-mail)</T></P>
             )}
-            <P onPress={() => call('PATCH', { id: e.id, can_edit_services: !e.can_edit_services }, !e.can_edit_services ? `${e.name} sada sam uređuje svoje usluge i cijene. Dobićete obavijest o svakoj izmjeni.` : `${e.name} više ne može sam uređivati usluge.`)} disabled={saving} cls="flex-row items-center gap-2" accessibilityRole="checkbox" accessibilityState={{ checked: !!e.can_edit_services }}>
+            <P onPress={() => call('PATCH', { id: e.id, can_edit_services: !e.can_edit_services }, !e.can_edit_services ? `${e.name} sada može uređivati svoje usluge i cijene. Dobit ćete obavijest o svakoj izmjeni.` : `${e.name} više ne može uređivati usluge.`)} disabled={saving} cls="flex-row items-center gap-2" accessibilityRole="checkbox" accessibilityState={{ checked: !!e.can_edit_services }}>
               <V cls={`h-5 w-5 items-center justify-center rounded border ${e.can_edit_services ? 'border-blue-500 bg-blue-500' : 'border-white/30'}`}>{e.can_edit_services ? <T cls="text-[11px] font-bold text-white">✓</T> : null}</V>
-              <T cls="flex-1 text-[12px] text-slate-300">Smije sam uređivati svoje usluge i cijene (i dodavati svoje usluge)</T>
+              <T cls="flex-1 text-[12px] text-slate-300">Smije uređivati svoje usluge i cijene (i dodavati nove)</T>
             </P>
-            <T cls="text-[11px] text-slate-500">{(e.services || []).length ? `Radi ${(e.services || []).length} od ${services.length || (e.services || []).length} usluga` : 'Radi sve usluge po osnovnoj cijeni'}</T>
+            <T cls="text-[11px] text-slate-500">{(e.services || []).length ? `Radi ${(e.services || []).length} od ${count(services.length || (e.services || []).length, 'usluge', 'usluge', 'usluga')}` : 'Radi sve usluge po osnovnoj cijeni'}</T>
             {offerId === e.id ? (
               <V cls="gap-3 rounded-lg border border-white/[0.06] bg-white/[0.03] p-3">
-                {true ? (
                   <V cls="gap-2">
-                    <T cls="text-[11px] text-slate-500">Označite šta radi i upišite njegovu cijenu i trajanje. Prazno polje znači osnovna cijena i trajanje.</T>
+                    <T cls="text-[11px] text-slate-500">Označite šta ova osoba radi i upišite njenu cijenu i trajanje. Prazno polje znači osnovna cijena i trajanje.</T>
                     {services.map((svc) => {
                       const row = rows[svc.id] || { on: false, price: '', duration: '' };
                       const set = (patch: Partial<OfferRow>) => setRows((r) => ({ ...r, [svc.id]: { ...row, ...patch } }));
@@ -228,7 +236,7 @@ export default function EmployeesPage() {
                       );
                     })}
                   </V>
-                ) : null}
+                {error ? <T cls="text-sm text-red-300">{error}</T> : null}
                 <V cls="flex flex-row gap-2">
                   <P onPress={saveOffers} disabled={saving} cls={`min-h-9 justify-center rounded-lg bg-blue-500 px-4 ${saving ? 'opacity-60' : ''}`}><T cls="text-xs font-semibold text-white">{saving ? 'Spremanje...' : 'Sačuvaj'}</T></P>
                   <P onPress={() => setOfferId('')} cls="min-h-9 justify-center rounded-lg border border-white/10 px-4"><T cls="text-xs font-semibold text-slate-200">Odustani</T></P>
@@ -238,7 +246,7 @@ export default function EmployeesPage() {
           </V>
         ))}
       </V>
-      {business.slug ? <T cls="text-xs text-slate-500">Klijenti biraju uposlenika na stranici /katalog/{business.slug}.</T> : null}
+      {business.slug ? <T cls="text-xs text-slate-500">Klijenti biraju uposlenika kad zakazuju u aplikaciji.</T> : null}
     </ScrollView>
   );
 }

@@ -6,6 +6,8 @@ import { DateField, TimeSelect } from './pickers';
 import { longToday, timeOf, weekdayShort, monthShort } from './dates';
 import { allowedActions, canCompleteNow, localToday, statusKind, type ReservationAction } from '../shared/reservationFlow';
 import { useAccent } from './theme';
+import { parsePrice as priceNum, priceLabel } from './price';
+import { plural } from '../plural';
 
 // Termini kao dnevni raspored (nacrt B): traka sa danima u sedmici, termini po vremenu,
 // klik na termin otvara donji prozor sa svim akcijama. Prošli termini sami prelaze u Završeno (server, svake minute).
@@ -21,13 +23,12 @@ export type AgendaReservation = {
   duration_minutes?: number | null;
 };
 
-const DAY_MS = 86400000;
 const pad = (n: number) => String(n).padStart(2, '0');
 const keyOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const fromKey = (k: string) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+// Dodavanje dana po kalendaru (ne po 24 h), da se dan ne ponovi kad se pomjera sat.
+const plusDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const mondayOf = (d: Date) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
-const priceNum = (p: string | number | null) => { const n = parseFloat(String(p ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
-const priceLabel = (p: string | number | null) => (p != null && p !== '' ? (String(p).includes('KM') ? String(p) : `${p} KM`) : '');
 const durLabel = (m?: number | null) => (!m || m <= 0 ? '' : m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
 const waNumber = (phone: string) => { let d = phone.replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = `387${d.slice(1)}`; return d.length >= 8 ? d : ''; };
 
@@ -78,12 +79,12 @@ export default function DayAgenda({ reservations, busyId, onAction, highlightId,
   }, [reservations]);
 
   const selected = fromKey(day);
-  const week = Array.from({ length: 7 }, (_, i) => new Date(mondayOf(selected).getTime() + i * DAY_MS));
+  const week = Array.from({ length: 7 }, (_, i) => plusDays(mondayOf(selected), i));
   const rows = byDay[day] || [];
   const live = rows.filter((r) => !['cancelled', 'expired'].includes(statusKind(r.status)));
   const total = live.reduce((s, r) => s + priceNum(r.price), 0);
   const cancelled = rows.length - live.length;
-  const shift = (days: number) => setDay(keyOf(new Date(selected.getTime() + days * DAY_MS)));
+  const shift = (days: number) => setDay(keyOf(plusDays(selected, days)));
   const open = reservations.find((r) => r.id === openId) || null;
   const close = () => { setOpenId(''); setMoving(false); setMoveDate(''); setMoveTime(''); };
 
@@ -105,7 +106,7 @@ export default function DayAgenda({ reservations, busyId, onAction, highlightId,
       {/* Sedmica */}
       <V cls="flex flex-row items-center justify-between">
         <P onPress={() => shift(-7)} cls="h-9 w-9 items-center justify-center rounded-full border border-white/10"><T cls="text-base text-slate-300">‹</T></P>
-        <T cls="text-sm font-semibold text-slate-300">{`${monthShort(week[0])} ${week[0].getDate()}. – ${week[6].getDate()}. ${monthShort(week[6])}`}</T>
+        <T cls="text-sm font-semibold text-slate-300">{`${week[0].getDate()}. ${monthShort(week[0])} – ${week[6].getDate()}. ${monthShort(week[6])}`}</T>
         <V cls="flex flex-row gap-2">
           {day !== today ? <P onPress={() => setDay(today)} cls="h-9 justify-center rounded-full border border-white/10 px-3"><T cls="text-xs font-semibold text-slate-300">Danas</T></P> : null}
           <P onPress={() => shift(7)} cls="h-9 w-9 items-center justify-center rounded-full border border-white/10"><T cls="text-base text-slate-300">›</T></P>
@@ -128,7 +129,7 @@ export default function DayAgenda({ reservations, busyId, onAction, highlightId,
 
       {/* Sažetak dana */}
       <V cls="flex flex-row gap-2">
-        <V cls="flex-1 items-center rounded-xl border border-white/[0.07] bg-gray-900 py-2.5"><T cls="text-lg font-bold text-white">{live.length}</T><T cls="text-[11px] text-slate-500">{live.length === 1 ? 'termin' : 'termina'}</T></V>
+        <V cls="flex-1 items-center rounded-xl border border-white/[0.07] bg-gray-900 py-2.5"><T cls="text-lg font-bold text-white">{live.length}</T><T cls="text-[11px] text-slate-500">{plural(live.length, 'termin', 'termina', 'termina')}</T></V>
         <V cls="flex-1 items-center rounded-xl border border-white/[0.07] bg-gray-900 py-2.5"><T cls="text-lg font-bold text-white">{cancelled}</T><T cls="text-[11px] text-slate-500">otkazano</T></V>
         <V cls="flex-1 items-center rounded-xl border border-white/[0.07] bg-gray-900 py-2.5"><T cls="text-lg font-bold text-white">{Math.round(total)} KM</T><T cls="text-[11px] text-slate-500">{day === today ? 'danas' : 'taj dan'}</T></V>
       </V>

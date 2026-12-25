@@ -42,8 +42,8 @@ async function emailFallback(to: string[], biz: Biz, subject: string, text: stri
       const html = '<table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;font-family:Arial,sans-serif;color:#1f2937;"><tr><td style="padding:20px 0;">'
         + `<h2 style="margin:0 0 10px 0;font-size:20px;">${esc(subject)}</h2>`
         + `<p style="font-size:14px;margin:0 0 16px 0;">${esc(text)}</p>`
-        + `<p style="font-size:14px;margin:0 0 16px 0;">Otvori aplikaciju POSLO ONE i zakaži kod firme ${esc(biz.name)}.</p>`
-        + '<p style="font-size:12px;color:#6b7280;margin:0;">Ovu poruku dobijaš jer si se prijavio na listu čekanja. Upis možeš ukloniti na stranici firme u aplikaciji.</p>'
+        + `<p style="font-size:14px;margin:0 0 16px 0;">Otvorite aplikaciju POSLO ONE i zakažite kod firme ${esc(biz.name)}.</p>`
+        + '<p style="font-size:12px;color:#6b7280;margin:0;">Ovu poruku dobijate jer ste na listi čekanja. Upis možete ukloniti na stranici firme u aplikaciji.</p>'
         + '</td></tr></table>';
       const r = await resend.emails.send({ from: FROM, to: email, ...(biz.owner_email ? { replyTo: biz.owner_email } : {}), subject, html });
       if (!r.error) sent++;

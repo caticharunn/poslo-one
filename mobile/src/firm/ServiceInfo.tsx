@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { P, T, V } from '../ui';
 import { useT } from '../lang';
+import { count } from '../plural';
 import AmenityIcon from './AmenityIcon';
 import { descriptionParts, type AmenityIcon as IconName, type ServiceDetails } from '../shared/amenities';
 
 // Opis i sadržaji usluge (nacrt 1A + 3B): opis je običan tekst (prva rečenica istaknuta, ostalo na "Prikaži više"),
 // sadržaji su kartice s ikonicom, a kod smještaja su gore kvadratura, broj osoba i kreveti.
 const TEXT = {
-  bs: { more: 'Prikaži više', less: 'Prikaži manje', amenities: 'Sadržaji', included: 'Uključeno', guests: (n: number) => `do ${n} ${n === 1 ? 'osobe' : 'osoba'}` },
+  bs: { more: 'Prikaži više', less: 'Prikaži manje', amenities: 'Sadržaji', included: 'Uključeno', guests: (n: number) => `do ${count(n, 'osobe', 'osobe', 'osoba')}` },
   en: { more: 'Show more', less: 'Show less', amenities: 'Amenities', included: 'Included', guests: (n: number) => `up to ${n} ${n === 1 ? 'guest' : 'guests'}` },
 };
 

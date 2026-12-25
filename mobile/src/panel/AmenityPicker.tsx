@@ -62,7 +62,7 @@ export default function AmenityPicker({ category, stay, value, onChange }: { cat
 
       <V>
         <T cls="text-xs font-medium text-slate-300">{stay ? 'Sadržaji' : 'Šta je uključeno'}</T>
-        <T cls="mt-0.5 text-[11px] text-slate-500">Dodirnite šta imate. Kupci to vide kao kartice s ikonicom.</T>
+        <T cls="mt-0.5 text-[11px] text-slate-500">Dodirnite šta imate. Klijenti to vide kao kartice s ikonicom.</T>
       </V>
       {amenityGroups(category).map((g) => (
         <V key={g.label} cls="gap-2">

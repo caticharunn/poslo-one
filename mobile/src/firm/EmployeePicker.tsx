@@ -31,7 +31,7 @@ export default function EmployeePicker({ employees: all, value, onChange, t, ser
     <V cls="space-y-3 rounded-3xl border border-white/10 bg-[#0b0f19] p-5">
       <T cls="text-sm font-bold text-white">{t.whoTitle}</T>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {boss && !owner ? item('', boss.name.split(' ')[0] || 'Vlasnik', 'Vlasnik', face('', boss.name || 'V', boss.photo)) : null}
+        {boss && !owner ? item('', boss.name.split(' ')[0] || t.owner, boss.name ? t.owner : null, face('', boss.name || 'V', boss.photo)) : null}
         {owner || boss ? null : item('', t.anyone, null, (
           <V cls="h-12 w-12 items-center justify-center rounded-full bg-white/10"><Icon name="users" size={20} color="#d1d5db" /></V>
         ))}

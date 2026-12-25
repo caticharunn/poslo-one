@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, ScrollView, View } from 'react-native';
 import Image from '../CImage';
-import { router } from 'expo-router';
 import Icon from '../Icon';
 import { Input, P, T, V, useC } from '../ui';
 import { AppHeader } from '../chrome';
-import { useLang } from '../lang';
+import { useLang, useT } from '../lang';
+import { useAuth } from '../auth';
+import { profileContact } from '../shared/customerContact';
+import { workDaysText } from '../workDays';
 import { getBusiness, logoOf, sendInquiry } from '../api';
 import { formatServicePrice } from '../shared/servicePrice';
 import { categoryLabel } from '../shared/catalog';
@@ -14,12 +16,11 @@ import { Select } from '../panel/pickers';
 
 // Sun Solution Mostar: firma bez zakazivanja termina, samo upit. Prepisano iz app/katalog/sun-solution-mostar/page.tsx.
 
-const DAY_EN: Record<string, string> = { pon: 'Mon', uto: 'Tue', sri: 'Wed', cet: 'Thu', čet: 'Thu', pet: 'Fri', sub: 'Sat', ned: 'Sun' };
 const TEXT = {
   bs: {
     errName: 'Unesite ime i prezime.', errPhone: 'Unesite ispravan broj telefona.', errEmail: 'Unesite ispravnu e-mail adresu ili ostavite polje prazno.',
     errMessage: 'Opišite kratko šta vam treba.', errSend: 'Upit nije poslan. Pokušajte ponovo ili nas nazovite.', errNet: 'Greška u mreži. Provjerite internet i pokušajte ponovo.',
-    back: '← Nazad na kategoriju', services: 'Usluge', noServices: 'Lista usluga uskoro će biti objavljena. U međuvremenu nam pošaljite upit.',
+    services: 'Usluge', noServices: 'Lista usluga uskoro će biti objavljena. U međuvremenu nam pošaljite upit.',
     duration: 'Trajanje', price: 'Cijena', askService: 'Pošalji upit za ovu uslugu', formTitle: 'Pošaljite upit',
     formText: 'Procjena solarnog sistema i elektroinstalacija najčešće zahtijeva pregled na terenu, pa se ovdje ne zakazuje termin. Pošaljite upit i partner će vas kontaktirati da dogovorite detalje.',
     thanks: (n: string) => `Hvala! Vaš upit je poslan firmi ${n}. Javit će vam se uskoro.`,
@@ -29,7 +30,7 @@ const TEXT = {
   en: {
     errName: 'Please enter your full name.', errPhone: 'Please enter a valid phone number.', errEmail: 'Please enter a valid email address or leave the field empty.',
     errMessage: 'Please briefly describe what you need.', errSend: 'Your inquiry was not sent. Please try again or call us.', errNet: 'Network error. Check your connection and try again.',
-    back: '← Back to category', services: 'Services', noServices: 'The list of services will be published soon. In the meantime, send us an inquiry.',
+    services: 'Services', noServices: 'The list of services will be published soon. In the meantime, send us an inquiry.',
     duration: 'Duration', price: 'Price', askService: 'Ask about this service', formTitle: 'Send an inquiry',
     formText: 'Assessing a solar system or electrical installation usually requires an on-site visit, so appointments are not booked here. Send an inquiry and the partner will contact you to arrange the details.',
     thanks: (n: string) => `Thank you! Your inquiry was sent to ${n}. They will get back to you soon.`,
@@ -50,7 +51,8 @@ const CARD = 'rounded-3xl border border-white/10 bg-[#0b0f19]';
 export default function SunSolution() {
   const col = useC();
   const { lang } = useLang();
-  const t = TEXT[lang];
+  const t = useT(TEXT);
+  const { user } = useAuth();
   const scroll = useRef<any>(null);
   const formY = useRef(0);
   const [loaded, setLoaded] = useState(false);
@@ -83,6 +85,15 @@ export default function SunSolution() {
       .finally(() => setLoaded(true));
   }, []);
 
+  // Prijavljenom klijentu se ime, telefon i e-mail popune iz profila (samo prazna polja).
+  useEffect(() => {
+    if (!user) return;
+    const c = profileContact(user);
+    setName((v) => v || c.name || '');
+    setPhone((v) => v || c.phone || '');
+    setEmail((v) => v || c.email || '');
+  }, [user]);
+
   const submit = async () => {
     if (sending || sent) return;
     setFormError('');
@@ -110,10 +121,6 @@ export default function SunSolution() {
     <View style={{ flex: 1, backgroundColor: col('#030712') }}>
       <AppHeader back />
       <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-        <P onPress={() => (router.canGoBack() ? router.back() : router.replace('/djelatnost/solarni-sistemi'))} cls="mb-6 self-start rounded-xl border border-white/10 bg-[#0b0f19] px-4 py-2.5">
-          <T cls="text-xs font-semibold text-gray-400">{t.back}</T>
-        </P>
-
         <V cls={`${CARD} p-6`}>
           <V cls="flex flex-row items-center gap-4">
             <V cls={`h-20 w-20 items-center justify-center overflow-hidden rounded-2xl ${logoUrl && !logoFailed ? '' : 'bg-white/[0.06]'}`}>
@@ -130,14 +137,14 @@ export default function SunSolution() {
             {profile.work_days.length > 0 && profile.work_start ? (
               <V cls="flex flex-row items-center gap-2">
                 <Icon name="clock" size={16} color="#fbbf24" />
-                <T cls="flex-1 text-sm text-gray-400">{profile.work_days.map((d) => (lang === 'en' ? DAY_EN[d.trim().toLocaleLowerCase('bs').slice(0, 3)] || d : d)).join(' – ')}: {profile.work_start} – {profile.work_end}</T>
+                <T cls="flex-1 text-sm text-gray-400">{workDaysText(profile.work_days, lang === 'en')}: {profile.work_start} – {profile.work_end}</T>
               </V>
             ) : null}
           </V>
         </V>
 
         <V cls="mt-10">
-          <T cls="mb-4 text-xl font-extrabold">{t.services}</T>
+          <T cls="mb-4 text-xl font-extrabold text-white">{t.services}</T>
           {!loaded ? <V cls={`h-32 ${CARD}`} /> : services.length === 0 ? (
             <V cls={`${CARD} p-6`}><T cls="text-sm text-gray-400">{t.noServices}</T></V>
           ) : (
@@ -162,7 +169,7 @@ export default function SunSolution() {
         </V>
 
         <V cls={`mt-10 ${CARD} p-6`} onLayout={(e) => { formY.current = e.nativeEvent.layout.y; }}>
-          <T cls="text-xl font-extrabold">{t.formTitle}</T>
+          <T cls="text-xl font-extrabold text-white">{t.formTitle}</T>
           <T cls="mb-5 mt-2 text-xs leading-relaxed text-gray-400">{t.formText}</T>
           {sent ? (
             <V cls="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5"><T cls="text-sm text-emerald-300">{t.thanks(profile.name)}</T></V>

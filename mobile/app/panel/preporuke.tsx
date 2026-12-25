@@ -6,8 +6,15 @@ import { P, T, V } from '../../src/ui';
 import { cachedJson, dashFetch, useBusiness } from '../../src/panel/business';
 import { useAccent } from '../../src/panel/theme';
 import { SITE } from '../../src/theme';
+import { categoryOf } from '../../src/shared/catalog';
+import { panelModeOf } from '../../src/shared/panelMode';
 
 // Preporuči i zaradi: prepisano iz app/dashboard/preporuke/page.tsx.
+const MSG = {
+  termini: 'Ja koristim POSLO ONE za online zakazivanje. Klijenti sami zakažu termin, a ja dobijem obavijest.',
+  smjestaj: 'Ja koristim POSLO ONE za rezervacije smještaja. Gosti sami rezervišu slobodne datume, a ja dobijem obavijest.',
+  poslovi: 'Ja koristim POSLO ONE za upite klijenata. Upiti, ponude i naplata su mi na jednom mjestu.',
+};
 const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
 
 export default function ReferralsPage() {
@@ -25,7 +32,7 @@ export default function ReferralsPage() {
     })().catch(() => undefined);
   }, []);
   const link = business.slug ? `${SITE}/registracija?ref=${business.slug}` : '';
-  const message = `Ja koristim POSLO ONE za online zakazivanje termina. Klijenti zakazuju sami, a ja dobijem obavijest. Prvih 30 dana je besplatno, a sve ti postave oni. Probaj preko mog linka: ${link}`;
+  const message = `${MSG[panelModeOf(categoryOf(business.category), business.jobs_enabled)]} Prvih 30 dana je besplatno. Registruj firmu preko mog linka: ${link}`;
   const copy = async (text: string, what: 'link' | 'msg') => {
     try { await Clipboard.setStringAsync(text); setCopied(what); setTimeout(() => setCopied(''), 2000); } catch { /* nedostupno */ }
   };
@@ -68,7 +75,7 @@ export default function ReferralsPage() {
             ) : null}
           </V>
         </V>
-        <T cls="text-[11px] text-slate-500">Besplatni mjesec se dodaje kad preporučena firma bude odobrena i aktivna. Za pitanja nas nazovite.</T>
+        <T cls="text-[11px] text-slate-500">Besplatni mjesec se dodaje kad preporučena firma bude odobrena i aktivna. Za pitanja nam pišite na info@poslo.one.</T>
       </V>
     </ScrollView>
   );

@@ -1,9 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Linking, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Input, P, T, V } from '../ui';
 import { SheetModal } from '../motion';
 import Icon from '../Icon';
+import { count } from '../plural';
+import { DateField } from './pickers';
+import { localToday } from '../shared/reservationFlow';
 import { JOB_STAGES, NEXT_STAGE, STAGE_LABEL, num, owedOf, profitOf, stageOf, summarizeJobs, type JobStage } from '../shared/jobs';
 
 // Poslovi: prepisano iz app/dashboard/inquiries/JobsBoard.tsx.
@@ -25,7 +28,7 @@ const STAGE_TONE: Record<JobStage, [string, string]> = {
   new: ['bg-blue-500/20', 'text-blue-300'], contacted: ['bg-sky-500/15', 'text-sky-300'], offer: ['bg-violet-500/20', 'text-violet-300'],
   agreed: ['bg-amber-500/20', 'text-amber-300'], done: ['bg-emerald-500/20', 'text-emerald-300'], lost: ['bg-white/10', 'text-gray-400'],
 };
-const NEXT_LABEL: Partial<Record<JobStage, string>> = { new: 'Javio sam se', contacted: 'Poslao sam ponudu', offer: 'Dogovoreno', agreed: 'Posao završen' };
+const NEXT_LABEL: Partial<Record<JobStage, string>> = { new: 'Javljeno klijentu', contacted: 'Ponuda poslana', offer: 'Dogovoreno', agreed: 'Posao završen' };
 type Form = { id?: string; name: string; phone: string; email: string; service: string; message: string; stage: JobStage; quote: string; deposit: string; paid: string; costs: string; started_on: string; finished_on: string; note: string; manual: boolean };
 const emptyForm: Form = { name: '', phone: '', email: '', service: '', message: '', stage: 'agreed', quote: '', deposit: '', paid: '', costs: '', started_on: '', finished_on: '', note: '', manual: true };
 const FILTERS = [{ key: 'active', label: 'U toku' }, { key: 'done', label: 'Završeni' }, { key: 'lost', label: 'Odbijeni' }, { key: 'all', label: 'Svi' }] as const;
@@ -65,7 +68,7 @@ export default function JobsBoard({ items, setItems, api, highlight, hasReviewLi
   const openEdit = (job: Job, stage?: JobStage) => setForm({
     id: job.id, name: job.name, phone: job.phone, email: job.email || '', service: job.service || '', message: job.message, stage: stage || stageOf(job),
     quote: money(job.quote), deposit: money(job.deposit), paid: stage === 'done' && job.paid == null ? money(job.quote) : money(job.paid), costs: money(job.costs),
-    started_on: job.started_on || '', finished_on: job.finished_on || (stage === 'done' ? new Date().toISOString().slice(0, 10) : ''), note: job.note || '', manual: job.source === 'manual',
+    started_on: job.started_on || '', finished_on: job.finished_on || (stage === 'done' ? localToday() : ''), note: job.note || '', manual: job.source === 'manual',
   });
   const move = async (job: Job, stage: JobStage) => {
     if (stage === 'done') { openEdit(job, 'done'); return; }
@@ -90,6 +93,10 @@ export default function JobsBoard({ items, setItems, api, highlight, hasReviewLi
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(''); }
   };
+  const askRemove = () => Alert.alert('Obrisati ovaj posao?', 'Posao i svi upisani iznosi se brišu i ne mogu se vratiti.', [
+    { text: 'Ne', style: 'cancel' },
+    { text: 'Obriši', style: 'destructive', onPress: () => void remove() },
+  ]);
   const remove = async () => {
     if (!form?.id) return;
     setBusy('form');
@@ -105,10 +112,20 @@ export default function JobsBoard({ items, setItems, api, highlight, hasReviewLi
   };
   const set = (k: keyof Form) => (v: string) => setForm((f) => (f ? { ...f, [k]: v } : f));
   const formProfit = form ? num(form.paid) - num(form.costs) : 0;
-  const field = (label: string, k: keyof Form, placeholder: string, keyboard: 'decimal-pad' | 'default' = 'decimal-pad') => (
+  const field = (label: string, k: keyof Form, placeholder: string) => (
     <V cls="w-[48%] gap-1">
       <T cls="text-xs text-gray-400">{label}</T>
-      <Input cls={INPUT} keyboardType={keyboard} placeholder={placeholder} value={form ? String(form[k]) : ''} onChangeText={set(k)} />
+      <Input cls={INPUT} keyboardType="decimal-pad" placeholder={placeholder} value={form ? String(form[k]) : ''} onChangeText={set(k)} />
+    </V>
+  );
+  // Datum se bira iz kalendara; "Ukloni" vraća prazno.
+  const dateField = (label: string, k: 'started_on' | 'finished_on') => (
+    <V cls="w-[48%] gap-1">
+      <V cls="flex flex-row items-center justify-between">
+        <T cls="text-xs text-gray-400">{label}</T>
+        {form?.[k] ? <P onPress={() => set(k)('')} hitSlop={8}><T cls="text-xs font-semibold text-gray-400">Ukloni</T></P> : null}
+      </V>
+      <DateField value={form ? form[k] : ''} onChange={set(k)} cls="rounded-xl border border-white/10 bg-black/40 px-3" />
     </V>
   );
 
@@ -124,8 +141,8 @@ export default function JobsBoard({ items, setItems, api, highlight, hasReviewLi
 
       <V cls="flex flex-row flex-wrap justify-between gap-y-3">
         {[
-          { label: 'Čista zarada ovaj mjesec', value: km(sum.monthProfit), tone: sum.monthProfit < 0 ? 'text-red-300' : 'text-emerald-300', sub: `Naplaćeno ${km(sum.monthRevenue)} · ${sum.monthDone} ${sum.monthDone === 1 ? 'posao' : 'poslova'}` },
-          { label: 'Ove godine', value: km(sum.yearProfit), tone: 'text-white', sub: `${sum.yearDone} završenih · prosjek ${km(sum.avgPerJob)}` },
+          { label: 'Čista zarada ovaj mjesec', value: km(sum.monthProfit), tone: sum.monthProfit < 0 ? 'text-red-300' : 'text-emerald-300', sub: `Naplaćeno ${km(sum.monthRevenue)} · ${count(sum.monthDone, 'posao', 'posla', 'poslova')}` },
+          { label: 'Čista zarada ove godine', value: km(sum.yearProfit), tone: 'text-white', sub: `${count(sum.yearDone, 'posao', 'posla', 'poslova')} · prosjek ${km(sum.avgPerJob)}` },
           { label: 'Klijenti još duguju', value: km(sum.owed), tone: sum.owed > 0 ? 'text-amber-300' : 'text-white', sub: 'Dogovoreni poslovi, ponuda minus avans' },
           { label: 'Upiti pretvoreni u posao', value: `${sum.won} od ${sum.total}`, tone: 'text-white', sub: `${sum.open} u toku` },
         ].map((c) => (
@@ -227,14 +244,14 @@ export default function JobsBoard({ items, setItems, api, highlight, hasReviewLi
                 {field('Avans (KM)', 'deposit', 'nije uzet')}
                 {field('Naplaćeno ukupno (KM)', 'paid', 'kad završi')}
                 {field('Troškovi (KM)', 'costs', 'materijal, radnici')}
-                {field('Početak radova', 'started_on', 'GGGG-MM-DD', 'default')}
-                {field('Završetak', 'finished_on', 'GGGG-MM-DD', 'default')}
+                {dateField('Početak radova', 'started_on')}
+                {dateField('Završetak', 'finished_on')}
               </V>
               {form.paid ? <T cls={`text-sm font-semibold ${formProfit < 0 ? 'text-red-300' : 'text-emerald-300'}`}>Čista zarada: {km(formProfit)}</T> : null}
               <Input cls={`${INPUT} min-h-20`} multiline textAlignVertical="top" placeholder="Bilješka (samo vi je vidite)" value={form.note} onChangeText={set('note')} />
               {error ? <T cls="text-sm text-red-300">{error}</T> : null}
               <V cls="flex flex-row flex-wrap justify-between gap-2 pt-1">
-                {form.id && form.manual ? <P disabled={busy === 'form'} onPress={remove} cls={BTN}><T cls="text-sm font-semibold text-red-300">Obriši posao</T></P> : <V />}
+                {form.id && form.manual ? <P disabled={busy === 'form'} onPress={askRemove} cls={BTN}><T cls="text-sm font-semibold text-red-300">Obriši posao</T></P> : <V />}
                 <V cls="flex flex-row gap-2">
                   <P onPress={() => setForm(null)} cls={`${BTN} bg-white/10`}><T cls="text-sm font-semibold text-white">Odustani</T></P>
                   <P disabled={busy === 'form'} onPress={save} cls={`${BTN} bg-blue-600 ${busy === 'form' ? 'opacity-50' : ''}`}><T cls="text-sm font-semibold text-white">{busy === 'form' ? 'Spremam…' : 'Sačuvaj'}</T></P>

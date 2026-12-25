@@ -15,7 +15,7 @@ const TEXT = {
     email: 'E-mail', send: 'Pošalji link', wait: 'Šaljem...',
     sent: 'Ako taj e-mail ima nalog, link za novu lozinku je poslan. Provjerite i folder Spam.',
     failed: 'Link nije poslan. Pokušajte ponovo.',
-    google: 'Ako ste se registrovali preko Googlea, lozinka vam ne treba: samo kliknite „Nastavi s Googleom” na stranici za prijavu.',
+    google: 'Ako ste se registrovali preko Googlea, lozinka vam ne treba: samo dodirnite „Nastavi s Googleom” na stranici za prijavu.',
     back: 'Nazad na prijavu',
   },
   en: {

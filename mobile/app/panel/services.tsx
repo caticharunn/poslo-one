@@ -49,6 +49,11 @@ export default function ServicesPage() {
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [scrollOn, setScrollOn] = useState(true);
+  const stay = isStayCategory(categoryOf(business.category));
+  // "Uredi" niže u listi: forma je gore, pa se ekran sam pomjeri do nje (i do poruke poslije čuvanja).
+  const scroller = useRef<any>(null);
+  const formY = useRef(0);
+  const toForm = () => setTimeout(() => scroller.current?.scrollTo({ y: Math.max(0, formY.current - 72), animated: true }), 80);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [photos, setPhotos] = useState<Record<string, ServicePhoto[]>>(cachedPhotos?.photos || {});
@@ -102,7 +107,7 @@ export default function ServicesPage() {
     if (!draft || saving) return;
     setError(''); setMessage('');
     const price = Number(draft.price.replace(',', '.'));
-    if (!draft.name.trim()) return setError('Unesite naziv usluge.');
+    if (!draft.name.trim()) return setError(stay ? 'Unesite naziv smještaja.' : 'Unesite naziv usluge.');
     if (!draft.priceOnRequest && (!draft.price.trim() || !Number.isFinite(price) || price < 0)) return setError('Unesite ispravnu cijenu.');
     setSaving(true);
     try {
@@ -112,8 +117,9 @@ export default function ServicesPage() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Uslugu nije moguće sačuvati.');
-      setMessage('Usluga je sačuvana.');
+      setMessage(stay ? 'Smještaj je sačuvan.' : 'Usluga je sačuvana.');
       setDraft(null);
+      toForm();
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Uslugu nije moguće sačuvati.');
@@ -122,13 +128,13 @@ export default function ServicesPage() {
     }
   };
 
-  const remove = (service: Service) => Alert.alert(`Obrisati uslugu "${service.name}"?`, '', [{ text: 'Ne', style: 'cancel' }, { text: 'Obriši', style: 'destructive', onPress: async () => {
+  const remove = (service: Service) => Alert.alert(`Obrisati ${stay ? 'smještaj' : 'uslugu'} "${service.name}"?`, '', [{ text: 'Ne', style: 'cancel' }, { text: 'Obriši', style: 'destructive', onPress: async () => {
     setError(''); setMessage('');
     try {
       const response = await dashFetch('/api/dashboard/services', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: service.id }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Uslugu nije moguće obrisati.');
-      setMessage('Usluga je obrisana.');
+      setMessage(stay ? 'Smještaj je obrisan.' : 'Usluga je obrisana.');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Uslugu nije moguće obrisati.');
@@ -136,15 +142,15 @@ export default function ServicesPage() {
   } }]);
 
   return (
-    <ScrollView scrollEnabled={scrollOn} contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
+    <ScrollView ref={scroller} scrollEnabled={scrollOn} contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <V cls="gap-3">
         <V>
-          <T display cls="text-3xl font-bold tracking-tight text-white">Usluge i cijene</T>
-          <T cls="mt-1 text-sm text-slate-400">Klijenti vide usluge ovim redom. Strelicama ih poredajte, a svakoj usluzi možete dodati slike.</T>
+          <T display cls="text-3xl font-bold tracking-tight text-white">{stay ? 'Smještajne jedinice' : 'Usluge i cijene'}</T>
+          <T cls="mt-1 text-sm text-slate-400">{stay ? 'Gosti vide smještaj ovim redom. Strelicama ga poredajte, a svakoj jedinici možete dodati slike.' : 'Klijenti vide usluge ovim redom. Strelicama ih poredajte, a svakoj usluzi možete dodati slike.'}</T>
         </V>
         {!draft && !locked ? (
-          <P onPress={() => { setError(''); setMessage(''); setDraft(EMPTY); }} cls="min-h-10 flex-row items-center gap-2 self-start rounded-[10px] bg-blue-500 px-4">
-            <Icon name="plus" size={16} color="#fff" /><T cls="text-sm font-semibold text-white">Dodaj uslugu</T>
+          <P onPress={() => { setError(''); setMessage(''); setDraft(EMPTY); toForm(); }} cls="min-h-10 flex-row items-center gap-2 self-start rounded-[10px] bg-blue-500 px-4">
+            <Icon name="plus" size={16} color="#fff" /><T cls="text-sm font-semibold text-white">{stay ? 'Dodaj smještaj' : 'Dodaj uslugu'}</T>
           </P>
         ) : null}
       </V>
@@ -161,15 +167,16 @@ export default function ServicesPage() {
           <T cls="text-xs leading-relaxed text-blue-100">Starter paket: usluge i cijene možete uređivati do {fmtDay(setupUntil)}. Poslije se zaključaju, a mijenjati ih možete na Pro paketu.</T>
         </V>
       ) : null}
-      {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-3"><T cls="text-sm text-red-200">{error}</T></V> : null}
+      <View style={{ marginBottom: -20 }} onLayout={(e) => { formY.current = e.nativeEvent.layout.y; }} />
+      {error && !draft ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-3"><T cls="text-sm text-red-200">{error}</T></V> : null}
       {message ? <V cls="rounded-lg border border-emerald-800 bg-emerald-950/40 p-3"><T cls="text-sm text-emerald-200">{message}</T></V> : null}
 
       {draft ? (
         <V cls={`${PANEL} gap-4`}>
-          <V><T cls="text-xs font-medium text-slate-300">Naziv usluge</T><Input cls={INPUT} maxLength={150} value={draft.name} onChangeText={(v) => setDraft({ ...draft, name: v })} /></V>
+          <V><T cls="text-xs font-medium text-slate-300">{stay ? 'Naziv smještaja' : 'Naziv usluge'}</T><Input cls={INPUT} maxLength={150} value={draft.name} onChangeText={(v) => setDraft({ ...draft, name: v })} /></V>
           <V>
             <T cls="text-xs font-medium text-slate-300">Grupa (neobavezno)</T>
-            <Input cls={INPUT} maxLength={40} placeholder="npr. Šišanje, Brada, Bojanje" value={draft.group} onChangeText={(v) => setDraft({ ...draft, group: v })} />
+            <Input cls={INPUT} maxLength={40} placeholder={stay ? 'npr. Apartmani, Vile' : 'npr. Šišanje, Brada, Bojanje'} value={draft.group} onChangeText={(v) => setDraft({ ...draft, group: v })} />
             {groups.length ? (
               <V cls="mt-2 flex flex-row flex-wrap gap-2">
                 {groups.map((g) => (
@@ -179,9 +186,9 @@ export default function ServicesPage() {
                 ))}
               </V>
             ) : null}
-            <T cls="mt-1 text-[11px] text-slate-500">Kad usluge imaju bar dvije grupe, kupci ih vide razvrstane, bez dugog listanja.</T>
+            <T cls="mt-1 text-[11px] text-slate-500">Kad ima bar dvije grupe, klijenti ih vide razvrstane, bez dugog listanja.</T>
           </V>
-          <V><T cls="text-xs font-medium text-slate-300">Opis</T><Input cls={`${INPUT} min-h-[110px]`} multiline textAlignVertical="top" maxLength={1000} placeholder="Kratak opis usluge, npr. 5 minuta hoda do Starog mosta." value={draft.description} onChangeText={(v) => setDraft({ ...draft, description: v })} /><T cls="mt-1 text-[11px] text-slate-500">Prva rečenica se ističe. Sadržaje (WiFi, parking...) birajte ispod, ne u opisu.</T></V>
+          <V><T cls="text-xs font-medium text-slate-300">Opis</T><Input cls={`${INPUT} min-h-[110px]`} multiline textAlignVertical="top" maxLength={1000} placeholder="Kratak opis, npr. 5 minuta hoda do Starog mosta." value={draft.description} onChangeText={(v) => setDraft({ ...draft, description: v })} /><T cls="mt-1 text-[11px] text-slate-500">Prva rečenica se ističe. Sadržaje (WiFi, parking...) birajte ispod, ne u opisu.</T></V>
           <AmenityPicker category={categoryOf(business.category)} stay={isStayCategory(categoryOf(business.category))} value={draft.details} onChange={(d) => setDraft({ ...draft, details: d })} />
           <V>
             <T cls="text-xs font-medium text-slate-300">Cijena</T>
@@ -208,6 +215,7 @@ export default function ServicesPage() {
               </V>
             </V>
           ) : null}
+          {error ? <T cls="text-sm text-red-300">{error}</T> : null}
           <V cls="flex flex-row gap-2">
             <P disabled={saving} onPress={save} cls={`rounded-[10px] bg-blue-500 px-4 py-2.5 ${saving ? 'opacity-50' : ''}`}><T cls="text-sm font-semibold text-white">{saving ? 'Čuvanje…' : 'Sačuvaj'}</T></P>
             <P onPress={() => setDraft(null)} cls="rounded-[10px] border border-white/10 px-4 py-2.5"><T cls="text-sm font-medium text-slate-200">Odustani</T></P>
@@ -217,7 +225,7 @@ export default function ServicesPage() {
 
       <V cls={PANEL}>
         {loading ? <V cls="h-24 rounded-xl bg-white/5" /> : services.length === 0 ? (
-          <T cls="text-sm text-slate-400">Još nema usluga. Dodajte prvu uslugu da bi se prikazala klijentima.</T>
+          <T cls="text-sm text-slate-400">{stay ? 'Još nema smještaja. Dodajte prvi da bi ga gosti vidjeli.' : 'Još nema usluga. Dodajte prvu uslugu da bi se prikazala klijentima.'}</T>
         ) : services.map((service, i) => {
           const price = formatServicePrice(service);
           return (
@@ -225,7 +233,7 @@ export default function ServicesPage() {
               <V cls="min-w-0">
                 <T cls="font-semibold text-white">{service.name}</T>
                 {service.group_name ? <T cls="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{service.group_name}</T> : null}
-                {service.employee_name ? <T cls="mt-0.5 text-[11px] font-semibold text-violet-300">Usluga uposlenika: {service.employee_name} (vidi se samo kod njega)</T> : null}
+                {service.employee_name ? <T cls="mt-0.5 text-[11px] font-semibold text-violet-300">Usluga uposlenika: {service.employee_name} (vidi se samo uz tu osobu)</T> : null}
                 {service.description ? <T cls="mt-1 text-xs text-slate-400">{service.description}</T> : null}
                 <T cls="mt-1 text-xs text-blue-300">{price}{price && service.duration ? ' · ' : ''}{service.duration || ''}</T>
                 <ServicePhotos onDragging={(on) => setScrollOn(!on)} serviceId={service.id} photos={photos[service.id] || []} max={photoMax} onChange={(list) => setPhotos((prev) => ({ ...prev, [service.id]: list }))} />
@@ -243,7 +251,7 @@ export default function ServicesPage() {
                 ) : null}
               {!locked ? (
                 <V cls="flex flex-row gap-2">
-                  <P onPress={() => { setError(''); setMessage(''); setDraft({ id: service.id, name: service.name, description: service.description || '', duration: service.duration || '', price: service.price != null ? String(service.price) : '', priceOnRequest: !!service.price_on_request, group: service.group_name || '', details: normalizeDetails(service.details), rates: normalizeRates((service.details as { rates?: unknown } | null)?.rates), block: blockMinutes(service.details) }); }} cls="min-h-10 justify-center rounded-lg border border-white/10 px-3">
+                  <P onPress={() => { setError(''); setMessage(''); setDraft({ id: service.id, name: service.name, description: service.description || '', duration: service.duration || '', price: service.price != null ? String(service.price) : '', priceOnRequest: !!service.price_on_request, group: service.group_name || '', details: normalizeDetails(service.details), rates: normalizeRates((service.details as { rates?: unknown } | null)?.rates), block: blockMinutes(service.details) }); toForm(); }} cls="min-h-10 justify-center rounded-lg border border-white/10 px-3">
                     <T cls="text-xs font-semibold text-slate-200">Uredi</T>
                   </P>
                   <P onPress={() => remove(service)} cls="min-h-10 justify-center rounded-lg border border-red-500/30 px-3"><T cls="text-xs font-semibold text-red-300">Obriši</T></P>

@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
             .maybeSingle();
 
         if (!businessResult.data) {
-            return NextResponse.json({ success: false, error: "Biznis nije pronadjen (slug: " + businessSlug + ")" }, { status: 404 });
+            return NextResponse.json({ success: false, error: "Firma nije pronađena." }, { status: 404 });
         }
 
         const business = businessResult.data;
@@ -395,7 +395,7 @@ export async function POST(request: NextRequest) {
                           '<p style="font-size:14px;margin:0 0 16px 0;"><b>Vrijeme:</b> ' + h(time) + vehicleInfo + '</p>') +
                     '<p style="font-size:14px;margin:0 0 4px 0;"><b>Klijent:</b> ' + h(clientName) + '</p>' +
                     '<p style="font-size:14px;margin:0 0 4px 0;"><b>Telefon:</b> ' + h(clientPhone) + '</p>' +
-                    '<p style="font-size:14px;margin:0 0 16px 0;"><b>Email:</b> ' + h(clientEmail || 'Nije naveden') + '</p>' +
+                    '<p style="font-size:14px;margin:0 0 16px 0;"><b>E-mail:</b> ' + h(clientEmail || 'Nije naveden') + '</p>' +
                     '<p style="font-size:13px;color:#6b7280;margin:0;">' + h(partnerName) + ' & POSLO ONE</p>' +
                     '</td></tr></table>';
 
@@ -435,12 +435,12 @@ export async function POST(request: NextRequest) {
                         '<h2 style="color:#2563eb;margin:0 0 10px 0;font-size:20px;">' + (en ? 'Hello ' : 'Pozdrav ') + h(clientName) + '</h2>' +
                         '<p style="font-size:14px;margin:0 0 16px 0;">' + (en
                             ? (autoConfirm ? 'Thank you! Your booking is confirmed.' : 'Thank you! Your request has been sent and ' + h(partnerName) + ' will confirm it shortly. We will let you know by email.')
-                            : (autoConfirm ? 'Hvala ti na povjerenju! Termin je potvrđen.' : 'Hvala ti! Zahtjev za termin je poslan, a ' + h(partnerName) + ' će ga uskoro potvrditi. Javit ćemo ti e-mailom.')) + '</p>' +
+                            : (autoConfirm ? 'Hvala na povjerenju! Termin je potvrđen.' : 'Hvala! Zahtjev za termin je poslan, a ' + h(partnerName) + ' će ga uskoro potvrditi. Javit ćemo vam e-mailom.')) + '</p>' +
                         '<p style="font-size:14px;margin:0 0 4px 0;"><b>' + (en ? 'Service' : 'Usluga') + ':</b> ' + h(partnerName) + ' - ' + h(packageName) + ' (' + h(en && price === 'Na upit' ? 'On request' : price) + ')</p>' +
                         whenHtml +
                         '<p style="font-size:14px;margin:0 0 16px 0;">' + (en
                             ? 'See you soon! If you cannot come, you can cancel in the POSLO ONE app (Bookings). You can also reply to this e-mail, it goes straight to the business.'
-                            : 'Vidimo se u dogovoreno vrijeme! Ako ne možeš doći, termin možeš otkazati u aplikaciji POSLO ONE (Termini). Na ovaj e-mail možeš i odgovoriti, poruka ide direktno firmi.') + '</p>' +
+                            : 'Vidimo se u dogovoreno vrijeme! Ako ne možete doći, termin možete otkazati u aplikaciji POSLO ONE (Termini). Na ovaj e-mail možete i odgovoriti, poruka ide direktno firmi.') + '</p>' +
                         '<p style="font-size:13px;color:#6b7280;margin:0;">' + (en ? 'Kind regards,' : 'S poštovanjem,') + '<br>' + h(partnerName) + ' & POSLO ONE</p>' +
                         '</td></tr></table>';
 
@@ -466,7 +466,7 @@ export async function POST(request: NextRequest) {
             console.error("Resend greska:", emailErr);
         }
 
-        return NextResponse.json({ success: true, data: insertResult.data, message: "Uspjesno spremljeno i obavjestenja poslana!" });
+        return NextResponse.json({ success: true, data: insertResult.data, message: "Uspješno spremljeno i obavijesti poslane!" });
     } catch (error: unknown) {
         console.error("Glavna API greska:", error);
         return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });

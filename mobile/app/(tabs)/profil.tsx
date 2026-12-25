@@ -28,7 +28,7 @@ const TEXT = {
     email: 'E-mail', emailSub: 'Promjena e-mail adrese', newEmail: 'Novi e-mail',
     password: 'Lozinka', passwordSub: 'Promjena lozinke', newPassword: 'Nova lozinka', repeat: 'Ponovi lozinku',
     save: 'Spremi', saving: 'Spremam...', saved: 'Spremljeno.', badName: 'Unesite ime i prezime.', badPhone: 'Unesite ispravan broj telefona.',
-    emailSent: 'Poslali smo link na novi e-mail. Promjena važi kad kliknete na njega.',
+    emailSent: 'Poslali smo link na novi e-mail. Promjena važi kad ga otvorite.',
     short: 'Lozinka mora imati najmanje 6 znakova.', mismatch: 'Lozinke se ne poklapaju.',
     myBookings: 'Moji termini', favorites: 'Omiljene firme', news: 'Obavijesti firmi', panel: 'Moj panel', panelSub: 'Upravljanje firmom', schedule: 'Moj raspored', scheduleSub: 'Termini i zarada (uposlenik)',
     language: 'Jezik', terms: 'Uslovi korištenja', privacy: 'Privatnost', contact: 'Pomoć i kontakt',

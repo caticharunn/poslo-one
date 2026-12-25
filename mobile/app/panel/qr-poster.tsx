@@ -8,14 +8,22 @@ import { useBusiness } from '../../src/panel/business';
 import { usePref } from '../../src/panel/prefs';
 import QR from '../../src/panel/QR';
 import { logoOf } from '../../src/api';
+import { categoryOf } from '../../src/shared/catalog';
+import { panelModeOf } from '../../src/shared/panelMode';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const qrcode = require('qrcode-generator');
 
 // QR poster: prepisano iz app/dashboard/qr-poster/page.tsx. PDF (A4) se pravi na telefonu i dijeli/štampa.
 type Variant = 'light' | 'dark';
+// Tekst postera zavisi od vrste firme: termini, smještaj ili upiti.
+const POSTER = {
+  termini: { headline: 'Zakaži termin online', foot: 'Bez poziva  ·  Slobodni termini uživo', sub: 'Klijent skenira kamerom i odmah zakaže.' },
+  smjestaj: { headline: 'Rezerviši smještaj online', foot: 'Bez poziva  ·  Slobodni datumi uživo', sub: 'Gost skenira kamerom i odmah rezerviše.' },
+  poslovi: { headline: 'Pošalji upit online', foot: 'Usluge i kontakt na jednom mjestu', sub: 'Klijent skenira kamerom i odmah pošalje upit.' },
+};
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 
-function posterHtml({ dark, logo, name, city, headline, link, shortLink }: { dark: boolean; logo: string; name: string; city: string; headline: string; link: string; shortLink: string }) {
+function posterHtml({ foot, dark, logo, name, city, headline, link, shortLink }: { foot: string; dark: boolean; logo: string; name: string; city: string; headline: string; link: string; shortLink: string }) {
   const qr = qrcode(0, 'M');
   qr.addData(link);
   qr.make();
@@ -38,7 +46,7 @@ img.logo{height:26mm;width:auto;max-width:70%;object-fit:contain;margin-bottom:6
 </style></head><body><div class="p">
 <div style="width:100%">${logo ? `<img class="logo" src="${esc(logo)}">` : ''}<div class="name">${esc(name)}</div>${city ? `<div class="city">${esc(city)}</div>` : ''}</div>
 <div style="width:100%;display:flex;flex-direction:column;align-items:center"><div class="h">${esc(headline)}</div><div class="qr">${svg.replace(/fill="black"/g, 'fill="#0b0f1a"')}</div><div class="scan">Skeniraj kamerom mobitela</div><div class="link">${esc(shortLink)}</div></div>
-<div class="foot">Bez poziva &nbsp;·&nbsp; Slobodni termini uživo &nbsp;·&nbsp; POSLO ONE</div>
+<div class="foot">${esc(foot).replace(/  /g, ' &nbsp;')} &nbsp;·&nbsp; POSLO ONE</div>
 </div></body></html>`;
 }
 
@@ -59,10 +67,12 @@ export default function QrPosterPage() {
   const { business } = useBusiness();
   const { width } = useWindowDimensions();
   const [variant, setVariant] = useState<Variant>('light');
-  const [headline, setHeadline] = useState('Zakaži termin online');
+  const text = POSTER[panelModeOf(categoryOf(business.category), business.jobs_enabled)];
+  const [headline, setHeadline] = useState(text.headline);
   const [saved] = usePref(`poslo-booking-link:${business.id}`);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  const [bad, setBad] = useState(false);
   const link = saved || (business.slug ? `https://poslo.one/katalog/${business.slug}` : '');
   const dark = variant === 'dark';
   const shortLink = link.replace(/^https?:\/\//, '').replace(/\/$/, '');
@@ -75,12 +85,13 @@ export default function QrPosterPage() {
 
   const savePdf = async () => {
     if (!link) return;
-    setBusy(true); setNote('');
+    setBusy(true); setNote(''); setBad(false);
     try {
-      const { uri } = await Print.printToFileAsync({ html: posterHtml({ dark, logo, name: business.name || 'Vaša firma', city: business.city || '', headline, link, shortLink }), width: 595, height: 842 });
+      const { uri } = await Print.printToFileAsync({ html: posterHtml({ foot: text.foot, dark, logo, name: business.name || 'Vaša firma', city: business.city || '', headline, link, shortLink }), width: 595, height: 842 });
       if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'QR poster' });
       else setNote('PDF je napravljen, ali dijeljenje nije dostupno na ovom uređaju.');
     } catch {
+      setBad(true);
       setNote('PDF nije napravljen. Pokušajte ponovo.');
     } finally {
       setBusy(false);
@@ -92,7 +103,7 @@ export default function QrPosterPage() {
     <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">QR poster</T>
-        <T cls="mt-1 text-sm text-slate-400">Odštampajte i zalijepite na vrata, pult ili ogledalo. Klijent skenira kamerom i odmah zakaže.</T>
+        <T cls="mt-1 text-sm text-slate-400">Odštampajte i zalijepite na vrata, pult ili ogledalo. {text.sub}</T>
       </V>
 
       <V cls="items-center rounded-[14px] border border-white/[0.06] bg-gray-900 p-4">
@@ -118,7 +129,7 @@ export default function QrPosterPage() {
               <T cls="mt-3 text-center font-semibold" style={{ fontSize: 14 * k, color: dark ? '#cbd2e0' : '#374151' }}>Skeniraj kamerom mobitela</T>
               <T cls="mt-1 text-center" style={{ fontSize: 11 * k, color: dark ? '#7d869b' : '#6b7280' }}>{shortLink}</T>
             </V>
-            <T cls="text-center font-semibold" style={{ fontSize: 11 * k, color: dark ? '#7d869b' : '#9ca3af' }}>Bez poziva  ·  Slobodni termini uživo  ·  POSLO ONE</T>
+            <T cls="text-center font-semibold" style={{ fontSize: 11 * k, color: dark ? '#7d869b' : '#9ca3af' }}>{text.foot}  ·  POSLO ONE</T>
           </V>
         </V>
         </ThemeCtx.Provider>
@@ -141,12 +152,12 @@ export default function QrPosterPage() {
         </V>
         <V cls="rounded-lg bg-white/[0.03] p-3">
           <T cls="text-xs text-slate-400">QR vodi na: <T cls="text-slate-200">{shortLink || 'link se učitava...'}</T></T>
-          <T cls="mt-1 text-xs text-slate-400">Link mijenjate na kontrolnoj ploči u kartici „Link za rezervacije”.</T>
+          <T cls="mt-1 text-xs text-slate-400">Link mijenjate na kontrolnoj ploči u kartici „{business.jobs_enabled ? 'Link za upite' : 'Link za rezervacije'}”.</T>
         </V>
         <P disabled={!link || busy} onPress={savePdf} cls={`flex w-full flex-row items-center justify-center gap-2 rounded-[10px] bg-blue-500 px-4 py-3 ${!link || busy ? 'opacity-50' : ''}`}>
           <Icon name="download" size={16} color="#fff" /><T cls="text-sm font-semibold text-white">{busy ? 'Pripremam PDF...' : 'Sačuvaj ili štampaj PDF'}</T>
         </P>
-        {note ? <T cls="text-xs text-emerald-300">{note}</T> : null}
+        {note ? <T cls={`text-xs ${bad ? 'text-red-300' : 'text-emerald-300'}`}>{note}</T> : null}
         <T cls="text-[11px] leading-relaxed text-slate-500">Na telefonu se otvori meni za dijeljenje: izaberite Štampaj, Sačuvaj u Fajlove ili pošaljite PDF u štampariju. Poster je A4.</T>
       </V>
     </ScrollView>

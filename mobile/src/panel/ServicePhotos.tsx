@@ -179,7 +179,7 @@ export default function ServicePhotos({ serviceId, photos, max, onChange, onDrag
           </Animated.View>
         ) : null}
       </View>
-      {order.length > 1 ? <T cls="mt-1.5 text-[11px] text-slate-500">Zadržite sliku i povucite je da promijenite redoslijed. Prva slika se prikazuje kupcima.</T> : null}
+      {order.length > 1 ? <T cls="mt-1.5 text-[11px] text-slate-500">Zadržite sliku i povucite je da promijenite redoslijed. Prva slika se prikazuje klijentima.</T> : null}
       {error ? <T cls="mt-1 text-xs text-red-300">{error}</T> : null}
     </V>
   );

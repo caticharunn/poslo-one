@@ -26,7 +26,7 @@ export default function AppearancePage() {
     <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }}>
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">Izgled panela</T>
-        <T cls="mt-1 text-sm text-slate-400">Izaberite boju i pozadinu. Panel se mijenja odmah, samo za vas, i pamti se na ovom uređaju.</T>
+        <T cls="mt-1 text-sm text-slate-400">Izaberite boju i pozadinu. Panel se mijenja odmah, samo za vas, i pamti se uz vaš nalog.</T>
       </V>
       <V cls={PANEL}>
         <V cls="flex flex-row items-center justify-between gap-3">

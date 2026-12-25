@@ -11,17 +11,19 @@ import { SITE } from '../src/theme';
 const TEXT = {
   bs: {
     close: 'Zatvori', thanks: 'Hvala na zahtjevu!', received: 'Vaš zahtjev je uspješno zaprimljen. Uskoro će vam se javiti neko iz', team: 'tima.',
-    title: 'Javi nam se', sub: 'Pošalji nam svoje pitanje ili se prijavi za POSLO ONE paket. Tu smo da ti pomognemo!',
-    name: 'Ime', namePh: 'Npr. Marko', surname: 'Prezime', surnamePh: 'Npr. Marković', email: 'Email adresa', emailPh: 'Npr. info@biznis.com',
-    phone: 'Broj telefona', phonePh: 'Npr. 061 123 456', message: 'Poruka', messagePh: 'Napiši nam ukratko šta ti je potrebno...',
-    sending: 'Šaljem...', send: 'Pošalji zahtjev', noMessage: 'Nema dodatne poruke.', sendError: 'Došlo je do greške prilikom slanja zahtjeva.', error: 'Došlo je do greške. Molimo pokušajte ponovo.',
+    title: 'Javite nam se', sub: 'Pošaljite nam pitanje ili prijedlog. Tu smo da vam pomognemo!',
+    name: 'Ime', namePh: 'Npr. Amar', surname: 'Prezime', surnamePh: 'Npr. Hadžić', email: 'E-mail adresa', emailPh: 'Npr. info@biznis.com',
+    phone: 'Broj telefona', phonePh: 'Npr. 061 123 456', message: 'Poruka', messagePh: 'Napišite nam ukratko šta vam treba...',
+    sending: 'Šaljem...', send: 'Pošalji zahtjev', sendError: 'Došlo je do greške prilikom slanja zahtjeva.', error: 'Došlo je do greške. Molimo pokušajte ponovo.',
+    needName: 'Upišite ime.', needContact: 'Upišite e-mail ili telefon da vam možemo odgovoriti.', badEmail: 'E-mail adresa nije ispravna.', needMessage: 'Napišite poruku.',
   },
   en: {
     close: 'Close', thanks: 'Thanks for reaching out!', received: "We've received your request. Someone from the", team: 'team will get back to you soon.',
-    title: 'Get in touch', sub: "Send us your question or sign up for a POSLO ONE plan. We're here to help!",
+    title: 'Get in touch', sub: "Send us your question or suggestion. We're here to help!",
     name: 'First name', namePh: 'e.g. John', surname: 'Last name', surnamePh: 'e.g. Smith', email: 'Email address', emailPh: 'e.g. info@business.com',
     phone: 'Phone number', phonePh: 'e.g. +387 61 123 456', message: 'Message', messagePh: 'Tell us briefly what you need...',
-    sending: 'Sending...', send: 'Send request', noMessage: 'No additional message.', sendError: 'Something went wrong while sending your request.', error: 'Something went wrong. Please try again.',
+    sending: 'Sending...', send: 'Send request', sendError: 'Something went wrong while sending your request.', error: 'Something went wrong. Please try again.',
+    needName: 'Enter your name.', needContact: 'Enter an email or phone so we can reply.', badEmail: 'The email address is not valid.', needMessage: 'Write a message.',
   },
 };
 const field = 'w-full rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-base text-white';
@@ -40,11 +42,15 @@ export default function Kontakt() {
   const [error, setError] = useState('');
 
   const submit = async () => {
+    const mail = email.trim();
+    const missing = !name.trim() ? t.needName : !mail && !phone.trim() ? t.needContact
+      : mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail) ? t.badEmail : message.trim().length < 3 ? t.needMessage : '';
+    if (missing) { setError(missing); return; }
     setSending(true); setError('');
     try {
       const res = await fetch(`${SITE}/api/send-lead`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: `${name} ${surname}`.trim(), email, phone, package: 'Opšta pitanja / Konsultacije', message: message || t.noMessage }),
+        body: JSON.stringify({ name: `${name} ${surname}`.trim(), email: mail, phone, package: 'Opšta pitanja / Konsultacije', message: message.trim() }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || t.sendError);
