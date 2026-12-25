@@ -2,6 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { sarajevoToday } from './reservationFlow';
 import { serviceMinutes } from './duration';
 import { discountedPrice, remainingTimes } from './waitlistRules';
+import { loadCrews } from './peopleData';
+import { busyByPerson, freePeople } from './people';
 
 export type PublicOffer = {
   id: string;
@@ -27,11 +29,12 @@ export async function loadOffers(admin: SupabaseClient, opts: { businessId?: str
   const rows = offers as OfferRow[];
   const bizIds = Array.from(new Set(rows.map((o) => o.business_id)));
   const svcIds = Array.from(new Set(rows.map((o) => o.service_id)));
-  const [bizRes, svcRes, resRes] = await Promise.all([
+  const [bizRes, svcRes, resRes, crews] = await Promise.all([
     admin.from('businesses').select('id, name, slug, city, logo_url, status, is_active').in('id', bizIds),
     admin.from('services').select('id, price, price_on_request, duration, employee_id, details').in('id', svcIds),
     admin.from('reservations').select('id, business_id, reservation_date, duration_minutes, status, created_at, employee_id')
       .in('business_id', bizIds).gte('reservation_date', today + 'T00:00').lte('reservation_date', today + 'T23:59:59'),
+    loadCrews(admin, bizIds),
   ]);
   const biz = new Map((bizRes.data || []).filter((b) => b.status === 'active' && b.is_active !== false).map((b) => [b.id, b]));
   const svc = new Map((svcRes.data || []).map((s) => [s.id, s]));
@@ -40,8 +43,13 @@ export async function loadOffers(admin: SupabaseClient, opts: { businessId?: str
     const b = biz.get(o.business_id);
     const s = svc.get(o.service_id);
     if (!b || !s) continue;
-    const taken = (resRes.data || []).filter((r) => r.business_id === o.business_id); // cijela firma: termini se ne preklapaju ni kod različitih uposlenika
-    const times = remainingTimes({ ...o, duration_minutes: serviceMinutes(s.duration, (s as { details?: unknown }).details, 60) }, taken, now);
+    const taken = (resRes.data || []).filter((r) => r.business_id === o.business_id);
+    const minutes = serviceMinutes(s.duration, (s as { details?: unknown }).details, 60);
+    const crew = crews.get(o.business_id);
+    // Kalendar po osobi: vrijeme je slobodno dok je bar jedna osoba koja radi uslugu slobodna.
+    const busy = crew?.perPerson ? busyByPerson(taken, now) : null;
+    const times = remainingTimes({ ...o, duration_minutes: minutes }, busy ? [] : taken, now)
+      .filter((t) => !busy || freePeople(crew!, { id: String(s.id), duration: minutes, ownerEmployee: s.employee_id }, today, t, busy).length > 0);
     if (!times.length) continue;
     const price = s.price_on_request ? null : discountedPrice(s.price, null);
     out.push({

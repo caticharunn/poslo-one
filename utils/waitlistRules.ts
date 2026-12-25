@@ -142,13 +142,14 @@ export function matchWaitlist(entries: WaitlistEntry[], slot: FreedSlot, now = D
 }
 
 // Je li oslobođeni termin stvarno slobodan (niko ga nije u međuvremenu zauzeo).
-export function slotStillFree(slot: FreedSlot, others: Slot[], sameUnitOnly = false, now = Date.now()): boolean {
+export function slotStillFree(slot: FreedSlot, others: Slot[], sameUnitOnly = false, now = Date.now(), perPerson = false): boolean {
   const start = startMs(slot.reservation_date);
   if (start === null) return false;
   const emp = typeof slot.employee_id === 'string' && slot.employee_id ? slot.employee_id : '';
   const pool = others.filter((o) => {
     const row = o as { service_name?: unknown; employee_id?: unknown };
     if (sameUnitOnly) return String(row.service_name || '').trim() === String(slot.service_name || '').trim();
+    if (perPerson) return (row.employee_id || '') === emp; // prazno = vlasnik
     return !emp || !row.employee_id || row.employee_id === emp;
   });
   return !findConflict({ start, durationMinutes: durationOf(slot.duration_minutes) }, pool, now);

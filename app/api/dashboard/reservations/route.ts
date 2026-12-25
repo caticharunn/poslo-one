@@ -18,6 +18,7 @@ import { sendReviewPrompt } from '../../../../utils/reviewPrompt';
 import { withEmployeeNames } from '../../../../utils/employees';
 import { createManualEntry } from '../../../../utils/manualEntry';
 import { notifyWaitlist } from '../../../../utils/waitlistNotify';
+import { loadCrew } from '../../../../utils/peopleData';
 
 const reservationFields = 'id, business_id, user_id, customer_name, customer_phone, customer_email, service_name, reservation_date, status, created_at, price, duration_minutes, employee_id';
 
@@ -105,12 +106,14 @@ export async function PATCH(request: NextRequest) {
       if (start !== null) {
         const { data: others, error: othersError } = await admin
           .from('reservations')
-          .select('id, reservation_date, duration_minutes, status, created_at')
+          .select('id, reservation_date, duration_minutes, status, created_at, employee_id')
           .eq('business_id', businessId)
           .neq('id', id);
         if (othersError) throw othersError;
         // Potvrda se sudara samo s već potvrđenim/dogovorenim terminima; novi termin sa svim neotkazanim.
-        const pool = (others || []).filter((o) => action === 'reschedule' || ['confirmed', 'rescheduling'].includes(statusKind(o.status)));
+        // Kalendar po osobi: smetaju samo termini iste osobe (isto pravilo kao u bazi).
+        const perPerson = (await loadCrew(admin, businessId))?.perPerson;
+        const pool = (others || []).filter((o) => !perPerson || (o.employee_id || null) === (current.employee_id || null)).filter((o) => action === 'reschedule' || ['confirmed', 'rescheduling'].includes(statusKind(o.status)));
         const conflict = findConflict({ id, start, durationMinutes: durationOf(current.duration_minutes) }, pool);
         if (conflict) {
           return NextResponse.json({ error: 'Termin se preklapa s drugom rezervacijom.' }, { status: 409 });

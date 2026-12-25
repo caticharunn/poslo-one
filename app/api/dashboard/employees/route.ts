@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getOwnerContext } from '../../../../utils/ownerAuth';
+import { loadCrew } from '../../../../utils/peopleData';
+import { wallNow } from '../../../../utils/people';
+import { statusKind } from '../../../../utils/reservationFlow';
 import { cleanEmployeeName, cleanEmployeeTitle, cleanOffers, MAX_EMPLOYEES, type EmployeeOffer } from '../../../../utils/employees';
 
 // Uposlenici firme (faza 1): vlasnik ih dodaje, uređuje, sakriva i briše.
-// Klijent na stranici firme bira "Kod koga?". Zaštita termina u bazi ostaje ista (cijela firma).
+// Klijent na stranici firme bira "Kod koga?". Svaka osoba ima svoj kalendar (utils/people.ts).
 const COLUMNS = 'id, name, title, active, sort, created_at, email, user_id, can_edit_services';
 
 export async function GET(request: NextRequest) {
@@ -106,6 +109,15 @@ export async function DELETE(request: NextRequest) {
   try {
     const body = await request.json().catch(() => ({}));
     if (typeof body.id !== 'string' || !body.id) return NextResponse.json({ error: 'Uposlenik nije pronađen.' }, { status: 400 });
+    // Budući termini bi poslije brisanja prešli vlasniku i mogli se preklopiti s njegovima: prvo ih treba riješiti.
+    const crew = await loadCrew(result.context.admin, result.context.businessId);
+    if (crew?.perPerson) {
+      const { data: next, error: nextError } = await result.context.admin.from('reservations').select('status')
+        .eq('business_id', result.context.businessId).eq('employee_id', body.id).gte('reservation_date', wallNow().date);
+      if (nextError) throw nextError;
+      const waiting = (next || []).filter((r) => !['cancelled', 'expired', 'completed'].includes(statusKind(r.status))).length;
+      if (waiting) return NextResponse.json({ error: `Ova osoba ima zakazane termine (${waiting}). Prvo ih završite ili otkažite, ili osobu sakrijte: klijenti je više ne vide, a termini ostaju.` }, { status: 409 });
+    }
     const { data, error } = await result.context.admin
       .from('employees')
       .delete()

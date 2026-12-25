@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getEmployeeContext } from '../../../utils/employeeAuth';
+import { loadCrew } from '../../../utils/peopleData';
 import { statusKind } from '../../../utils/reservationFlow';
 
 // "Moj raspored" za prijavljenog uposlenika: samo njegovi termini (zadnjih 60 dana i budući),
@@ -15,6 +16,7 @@ export async function GET(request: NextRequest) {
   const { admin, employeeId, businessId } = result.context;
   try {
     const since = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10);
+    const crew = await loadCrew(admin, businessId);
     const [biz, me, res, svc, offers] = await Promise.all([
       admin.from('businesses').select('name, slug, logo_url').eq('id', businessId).maybeSingle(),
       admin.from('employees').select('id, name, title, can_edit_services, own_percent').eq('id', employeeId).maybeSingle(),
@@ -48,6 +50,8 @@ export async function GET(request: NextRequest) {
       .filter(Boolean);
 
     return NextResponse.json({
+      // Kalendar po osobi: njegovo radno vrijeme i odmor, i radno vrijeme firme (važi dok on ne upiše svoje).
+      schedule: crew?.perPerson ? { firm: crew.firm, calendar: crew.staff.find((p) => p.id === employeeId)?.calendar || null } : null,
       business: biz.data,
       employee: me.data,
       can_edit: !!me.data?.can_edit_services,

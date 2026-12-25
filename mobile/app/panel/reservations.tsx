@@ -1,5 +1,8 @@
 import OwnerQuickEntry from '../../src/panel/OwnerQuickEntry';
 import DayAgenda from '../../src/panel/DayAgenda';
+import { useCalendars } from '../../src/panel/calendars';
+import { Tabs, TimeOff, WorkHours } from '../../src/panel/PersonSchedule';
+import { OWNER, personOf } from '../../src/shared/people';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, FlatList, Linking, RefreshControl, ScrollView, useWindowDimensions } from 'react-native';
 import { usePref } from '../../src/panel/prefs';
@@ -17,7 +20,7 @@ import { priceLabel as priceText } from '../../src/panel/price';
 // Rezervacije i kalendar: prepisano iz app/dashboard/reservations/page.tsx i Board.tsx (prikaz za mobitel).
 
 const VIEW_KEY = 'poslo-reservations-view';
-type Reservation = { id: string; customer_name: string | null; customer_phone: string | null; service_name: string | null; reservation_date: string | null; price: string | number | null; status: string | null; duration_minutes?: number | null };
+type Reservation = { id: string; customer_name: string | null; customer_phone: string | null; service_name: string | null; reservation_date: string | null; price: string | number | null; status: string | null; duration_minutes?: number | null; employee_id?: string | null };
 
 const STAY_HINT: Record<string, string> = { today: 'Gosti danas', completed: 'Završeni boravci' };
 const normalizedStatus = (status: string | null) => (status || 'Aktivno').toLowerCase().replace(/đ/g, 'dj').normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -46,7 +49,11 @@ const PREVIEW = 20;
 
 export default function Reservations() {
   const A = useAccent();
-  const { business } = useBusiness();
+  const { business, refresh: refreshBusiness } = useBusiness();
+  // Kalendar po osobi: '' = svi, 'owner' = vlasnik, inače uposlenik.
+  const { perPerson, firm, members, save, reload: reloadCalendars } = useCalendars();
+  const [person, setPerson] = useState('');
+  const [part, setPart] = useState<'termini' | 'radno' | 'odmor'>('termini');
   const params = useLocalSearchParams<{ id?: string; dan?: string }>();
   const highlightId = typeof params.id === 'string' ? params.id : '';
   const highlightDay = typeof params.dan === 'string' ? params.dan : '';
@@ -240,6 +247,15 @@ export default function Reservations() {
     );
   };
 
+  const byPerson = perPerson && !stay && view === 'calendar';
+  const current = byPerson ? members.find((m) => m.id === person) || null : null;
+  const shownPart = current || part !== 'radno' ? part : 'termini';
+  const saveCalendar: typeof save = async (id, change) => {
+    const failed = await save(id, change);
+    if (!failed && id === 'firm') await refreshBusiness();
+    return failed;
+  };
+
   return (
     <FlatList
       data={view === 'list' && !loading ? filtered : []}
@@ -252,7 +268,7 @@ export default function Reservations() {
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
       keyboardDismissMode="interactive"
-      refreshControl={<RefreshControl refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void fetchReservations(true); }} />}
+      refreshControl={<RefreshControl refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void reloadCalendars(); void fetchReservations(true); }} />}
       ListHeaderComponent={
         <V cls="gap-6 pb-3">
       <V>
@@ -272,11 +288,35 @@ export default function Reservations() {
         <T cls="text-xs text-slate-500">{reservations.length} ukupno</T>
       </V>
 
-      {view === 'calendar' ? (
+      {byPerson ? (
+        <V cls="gap-3">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -12 }} contentContainerStyle={{ paddingHorizontal: 12, gap: 8 }}>
+            {[{ id: '', name: 'Svi' }, ...members.filter((m) => m.active)].map((m) => {
+              const on = (current?.id || '') === m.id;
+              return (
+                <P key={m.id || 'svi'} onPress={() => { setPerson(m.id); if (!m.id && part === 'radno') setPart('termini'); }} accessibilityRole="tab" accessibilityState={{ selected: on }} cls={`min-h-10 justify-center rounded-full border px-4 ${on ? 'border-blue-500 bg-blue-500' : 'border-white/10 bg-gray-900'}`}>
+                  <T cls={`text-[13px] font-semibold ${on ? 'text-white' : 'text-slate-300'}`}>{m.name.split(' ')[0]}</T>
+                </P>
+              );
+            })}
+          </ScrollView>
+          <Tabs value={shownPart} onChange={setPart} options={current ? ([['termini', 'Termini'], ['radno', 'Radno vrijeme'], ['odmor', 'Odmor']] as const) : ([['termini', 'Termini'], ['odmor', 'Odmor']] as const)} />
+        </V>
+      ) : null}
+
+      {byPerson && shownPart === 'radno' && current ? (
+        <WorkHours person={current.id} who={current.id === OWNER ? '' : current.name} firm={firm || {}} calendar={current.calendar || null} takes={current.id === OWNER ? current.takes : undefined} save={saveCalendar} />
+      ) : byPerson && shownPart === 'odmor' ? (
+        <V cls="gap-3">
+          {error}
+          <TimeOff key={current?.id || 'svi'} person={current?.id || ''} targets={members.filter((m) => m.active).map((m) => ({ id: m.id, name: m.name, calendar: m.calendar || null }))} firm={firm || {}} rows={reservations} save={saveCalendar} onAction={(id, action, date) => doUpdate(id, action, date)} />
+        </V>
+      ) : view === 'calendar' ? (
         <V cls="gap-3">
           {error}
           {loading ? <T cls="py-10 text-center text-sm text-slate-500">{stay ? 'Učitavanje boravaka...' : 'Učitavanje termina...'}</T> : (
-            <DayAgenda reservations={reservations} busyId={busyId} highlightId={highlightId} highlightDay={highlightDay} onAction={(id, action, date) => doUpdate(id, action, date)} />
+            <DayAgenda key={current ? current.id : 'svi'} people={byPerson && !current ? { firm: firm || {}, members, onPerson: setPerson } : undefined}
+              reservations={current ? reservations.filter((r) => personOf(r) === current.id) : reservations} busyId={busyId} highlightId={highlightId} highlightDay={highlightDay} onAction={(id, action, date) => doUpdate(id, action, date)} />
           )}
         </V>
       ) : view === 'board' ? (

@@ -7,8 +7,9 @@ import { dashFetch, useBusiness } from './business';
 import { useAccent } from './theme';
 import { categoryOf } from '../shared/catalog';
 import { slotAllowed, slotStep, slotsFor } from '../shared/schedule';
-import { durationOf, startMs, statusKind } from '../shared/reservationFlow';
 import { serviceMinutes } from '../shared/duration';
+import { useCalendars } from './calendars';
+import { OWNER, busyByPerson, durationFor, isOpenOn, rulesFor, wallKey, wallNow } from '../shared/people';
 
 // "Slobodni termini": klijent upadne i pita ima li termin. Vlasnik vidi slobodna vremena po danima
 // i jednim dodirom zauzme termin (potvrđen odmah; baza i dalje sprečava preklapanje). Klijentu se ništa ne šalje.
@@ -19,9 +20,7 @@ type Staff = { id: string; name: string };
 const DAYS = 14;
 const SHORT = ['Ned', 'Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub'];
 const LONG = ['nedjelja', 'ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'petak', 'subota'];
-const CODES = ['ned', 'pon', 'uto', 'sri', 'cet', 'pet', 'sub'];
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const norm = (d: string) => d.normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 3).toLowerCase();
 
 export default function FreeSlots({ reservations, onBooked }: { reservations: SlotRes[]; onBooked: () => void }) {
   const A = useAccent();
@@ -57,28 +56,28 @@ export default function FreeSlots({ reservations, onBooked }: { reservations: Sl
   const service = services.find((s) => s.id === serviceId);
   const category = categoryOf(business.category);
   const step = slotStep(business.schedule, category);
-  const need = service ? serviceMinutes(service.duration, (service as { details?: unknown }).details, 60) : step;
-  const base = { work_start: business.work_start, work_end: business.work_end };
-  const workDays = useMemo(() => new Set((business.work_days || []).map(norm)), [business.work_days]);
+  // Kalendar po osobi: radno vrijeme, odmor i termini izabrane osobe. Bez uposlenika: jedan kalendar za firmu.
+  const { perPerson, firm, members } = useCalendars();
+  const whoId = who || OWNER;
+  const member = perPerson ? members.find((m) => m.id === whoId) : undefined;
+  const minutes = service ? serviceMinutes(service.duration, (service as { details?: unknown }).details, 60) : step;
+  const need = member && service ? durationFor(member, { id: service.id, duration: minutes, ownerEmployee: service.employee_id }) : minutes;
+  const rules = useMemo(() => (perPerson ? rulesFor(firm || {}, member?.calendar) : rulesFor(business, null)), [perPerson, firm, member, business]);
 
-  // Zauzeto: svi neotkazani termini cijele firme. Server ne dozvoljava dva termina u isto vrijeme ni kod različitih
-  // uposlenika, pa se takva vremena ovdje ne nude kao slobodna.
-  const taken = useMemo(() => [...reservations, ...extra]
-    .filter((r) => !['cancelled', 'expired'].includes(statusKind(r.status)))
-    .map((r) => { const s = startMs(r.reservation_date); return s === null ? null : { s, e: s + durationOf(r.duration_minutes) * 60000 }; })
-    .filter((x): x is { s: number; e: number } => !!x), [reservations, extra]);
+  // Zauzeto: termini te osobe (server ne dozvoljava dva termina iste osobe u isto vrijeme).
+  const taken = useMemo(() => {
+    const by = busyByPerson([...reservations, ...extra]);
+    return perPerson ? by[whoId] || [] : Object.values(by).flat();
+  }, [reservations, extra, perPerson, whoId]);
 
   const freeOn = (date: string) => {
-    const d = new Date(`${date}T12:00:00`);
-    const isOpen = workDays.size === 0 ? d.getDay() !== 0 : workDays.has(CODES[d.getDay()]);
-    if (!isOpen || (business.closed_dates || []).includes(date)) return null;
-    const now = Date.now();
-    return slotsFor(date, base, business.schedule, { step, duration: need })
-      .filter((t) => slotAllowed(date, t, need, base, business.schedule))
+    if (!isOpenOn(rules, date)) return null;
+    const now = wallNow().key;
+    return slotsFor(date, rules, rules.schedule, { step, duration: need })
+      .filter((t) => slotAllowed(date, t, need, rules, rules.schedule))
       .map((t) => {
-        const s = startMs(`${date}T${t}:00`) ?? 0;
-        const free = s > now && !taken.some((b) => s < b.e && s + need * 60000 > b.s);
-        return { t, free, past: s <= now };
+        const s = wallKey(`${date}T${t}`) as number;
+        return { t, free: !taken.some(([a, b]) => s < b && s + need > a), past: s <= now };
       })
       .filter((x) => !x.past);
   };
@@ -154,7 +153,7 @@ export default function FreeSlots({ reservations, onBooked }: { reservations: Sl
           </ScrollView>
           <T cls="text-xs text-slate-400">{LONG[d0.getDay()]}, {d0.getDate()}.{d0.getMonth() + 1}.{service ? ` · ${service.name} (${need} min)` : ''}</T>
           {slots === null ? (
-            <T cls="py-6 text-center text-sm text-slate-400">Taj dan ne radite.</T>
+            <T cls="py-6 text-center text-sm text-slate-400">{perPerson && whoId !== OWNER ? `${(member?.name || 'Osoba').split(' ')[0]} taj dan ne radi.` : 'Taj dan ne radite.'}</T>
           ) : slots.length === 0 ? (
             <T cls="py-6 text-center text-sm text-slate-400">{day === iso(new Date()) ? 'Za danas više nema termina.' : 'Ova usluga ne stane u radno vrijeme tog dana.'}</T>
           ) : (

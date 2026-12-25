@@ -7,14 +7,17 @@ import { Input, P, T, V, useC } from '../src/ui';
 import { supabase } from '../src/supabase';
 import { SITE } from '../src/theme';
 import { statusKind } from '../src/shared/reservationFlow';
+import { Tabs, TimeOff, WorkHours, type Save } from '../src/panel/PersonSchedule';
+import { normalizeCalendar, type FirmHours } from '../src/shared/people';
 import QuickEntry, { type QuickService } from '../src/QuickEntry';
 
 // "Moj raspored" za uposlenika: prepisano iz app/uposlenik/page.tsx (isti API /api/uposlenik).
-type Reservation = { id: string; customer_name: string; customer_phone: string | null; service_name: string; reservation_date: string; status: string; price: string | null };
+type Reservation = { id: string; customer_name: string; customer_phone: string | null; service_name: string; reservation_date: string; status: string; price: string | null; duration_minutes?: number | null };
 type Data = {
   business: { name: string } | null;
   employee: { name: string; title: string | null } | null;
   can_edit?: boolean;
+  schedule?: { firm: FirmHours; calendar: unknown } | null; // kalendar po osobi (null dok ga firma nema)
   own_percent?: number | null;
   reservations: Reservation[];
   earnings: { thisMonth: number; lastMonth: number; completedThisMonth: number };
@@ -41,6 +44,7 @@ export default function Uposlenik() {
   const [data, setData] = useState<Data | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [token, setToken] = useState('');
+  const [tab, setTab] = useState<'termini' | 'radno' | 'odmor'>('termini');
 
   // Kad raspored već stoji na ekranu, neuspjelo osvježavanje ga ne sklanja.
   const shown = useRef(false);
@@ -63,6 +67,20 @@ export default function Uposlenik() {
     }
   }, []);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  // Uposlenik mijenja samo svoj raspored (server osobu uzima iz naloga).
+  const save: Save = async (_person, change) => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const response = await fetch(`${SITE}/api/uposlenik/raspored`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || token}` }, body: JSON.stringify(change) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) return result.error || 'Izmjenu nije moguće sačuvati.';
+      await load();
+      return '';
+    } catch {
+      return 'Nije sačuvano. Provjerite internet i pokušajte ponovo.';
+    }
+  };
 
   const box = (children: React.ReactNode) => (
     <View style={{ flex: 1, backgroundColor: col('#030712') }}>
@@ -92,6 +110,8 @@ export default function Uposlenik() {
     <V cls="rounded-xl border border-red-800 bg-red-950/50 p-4"><T cls="text-sm text-red-200">Raspored nije moguće učitati. Povucite prema dolje da pokušate ponovo.</T></V>,
   );
 
+  const schedule = data.schedule || null;
+  const calendar = normalizeCalendar(schedule?.calendar);
   const now = Date.now();
   const upcoming = data.reservations.filter((r) => new Date(r.reservation_date).getTime() >= now - 3600000 && !['cancelled', 'expired', 'completed'].includes(statusKind(r.status)));
   const days = Array.from(new Set(upcoming.map((r) => String(r.reservation_date).slice(0, 10))));
@@ -104,6 +124,10 @@ export default function Uposlenik() {
         <T cls="text-sm text-slate-400">{data.employee?.name}{data.employee?.title ? ` · ${data.employee.title}` : ''}</T>
       </V>
 
+      {schedule ? <Tabs value={tab} onChange={setTab} options={[['termini', 'Termini'], ['radno', 'Radno vrijeme'], ['odmor', 'Odmor']] as const} /> : null}
+      {schedule && tab === 'radno' ? <WorkHours person="me" who="" firm={schedule.firm} calendar={calendar} save={save} /> : null}
+      {schedule && tab === 'odmor' ? <TimeOff person="me" firm={schedule.firm} calendar={calendar} rows={data.reservations} save={save} /> : null}
+      {!schedule || tab === 'termini' ? (<>
       <V cls="flex flex-row gap-3">
         <V cls="flex-1 rounded-2xl bg-white/[0.04] p-4">
           <T cls="text-xs text-slate-400">Promet ovaj mjesec</T>
@@ -158,6 +182,7 @@ export default function Uposlenik() {
         <T cls="text-[11px] text-slate-500">{data.can_edit ? 'Vlasnik vam je dozvolio da sami uređujete usluge i cijene (dobija obavijest o izmjenama). Termine potvrđuje i mijenja vlasnik.' : 'Cijene i usluge određuje vlasnik firme. Termine potvrđuje i mijenja vlasnik.'}</T>
       </V>
       {data.can_edit && token ? <MyServicesEditor token={token} onSaved={() => { void load(); }} /> : null}
+      </>) : null}
     </>,
   );
 }

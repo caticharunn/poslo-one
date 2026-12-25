@@ -165,7 +165,7 @@ export default function EmployeesPage() {
       </div>
 
       <p className="rounded-lg border border-blue-500/25 bg-blue-500/10 p-3 text-xs leading-relaxed text-blue-100">
-        Radite i vi? Dodajte i sebe kao uposlenika, pa imate svoje cijene i raspored. Uposlenik s pristupom se prijavljuje u aplikaciju ili na poslo.one/uposlenik i vidi samo svoje termine, promet i usluge. Termini se za sada ne preklapaju: u jednom terminu radi jedna osoba.
+        Radite i vi? Dodajte i sebe kao uposlenika, pa imate svoje cijene i raspored. Uposlenik s pristupom se prijavljuje u aplikaciju ili na poslo.one/uposlenik i vidi samo svoje termine, promet i usluge. Svaka osoba ima svoj kalendar: kad ste vi zauzeti, klijent i dalje može zakazati kod uposlenika. Radno vrijeme i odmor po osobi podešavate u aplikaciji, u Terminima.
       </p>
 
       {error && <p role="alert" className="rounded-lg border border-red-800 bg-red-950/50 p-3 text-sm text-red-200">{error}</p>}

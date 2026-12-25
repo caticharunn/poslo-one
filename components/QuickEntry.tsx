@@ -97,7 +97,7 @@ export default function QuickEntry({ endpoint, headers, services, employees = []
           {employees.length > 0 && (
             <label className="block text-xs font-medium text-slate-300">Kod koga
               <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} className={field}>
-                <option value="">Bilo ko / nije bitno</option>
+                <option value="">Kod mene (vlasnik)</option>
                 {employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
               </select>
             </label>

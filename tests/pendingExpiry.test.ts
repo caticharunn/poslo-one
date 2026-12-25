@@ -26,9 +26,9 @@ test('effectiveStatus prikazuje istekli zahtjev kao Isteklo, ostalo ne mijenja',
 });
 
 test('istekli zahtjev ne blokira termin, aktivni zahtjev i potvrđeni blokiraju', () => {
-  const start = Date.parse('2026-12-20T10:00:00Z');
+  const start = Date.parse('2099-12-20T10:00:00Z');
   const cand = { start, durationMinutes: 60 };
-  const old = { id: 'a', status: 'Na čekanju', created_at: '2020-01-01T00:00:00Z', reservation_date: '2026-12-20T10:00:00Z', duration_minutes: 60 };
+  const old = { id: 'a', status: 'Na čekanju', created_at: '2020-01-01T00:00:00Z', reservation_date: '2099-12-20T10:00:00Z', duration_minutes: 60 };
   assert.equal(findConflict(cand, [old]), null);
   const fresh = { ...old, created_at: new Date().toISOString() };
   assert.equal(findConflict(cand, [fresh])?.id, 'a');
