@@ -63,13 +63,13 @@ export function WorkWeek({ workDays, setWorkDays, workStart, workEnd, setWorkHou
           const own = hours[d];
           const span = own || { start, end };
           return (
-            <V key={d} cls={`flex min-h-12 flex-row items-center gap-3 rounded-xl px-3 py-1.5 ${on ? (own ? 'bg-blue-500/[0.08]' : 'bg-white/[0.025]') : ''}`}>
+            <V key={d} cls={`flex min-h-12 flex-row items-center gap-2 rounded-xl px-2 py-1.5 ${on ? (own ? 'bg-blue-500/[0.08]' : 'bg-white/[0.025]') : ''}`}>
               <P disabled={disabled} onPress={() => toggle(d)} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={`${DAY_NAMES[d]}: ${on ? 'radi' : 'ne radi'}`}
                 cls={`h-6 w-10 rounded-full ${on ? 'bg-blue-500' : 'bg-white/[0.12]'}`}>
                 <V cls="absolute top-0.5 h-5 w-5 rounded-full bg-white" style={{ left: on ? 18 : 2 }} />
               </P>
               <V cls="min-w-0 flex-1">
-                <T cls={`text-sm font-semibold ${on ? 'text-white' : 'text-slate-500'}`}>{DAY_NAMES[d]}</T>
+                <T cls={`text-[13px] font-semibold ${on ? 'text-white' : 'text-slate-500'}`} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{DAY_NAMES[d]}</T>
                 {on && own ? <T cls="text-[11px] font-medium text-blue-300" onPress={() => !disabled && setDay(d, null)}>kao ostali</T> : null}
               </V>
               {on ? (

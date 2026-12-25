@@ -3,6 +3,8 @@ import { getOwnerContext } from '../../../../utils/ownerAuth';
 import { loadOffers } from '../../../../utils/lastMinuteData';
 import { notifyLastMinute } from '../../../../utils/waitlistNotify';
 import { parseLastMinuteInput, remainingTimes } from '../../../../utils/waitlistRules';
+import { loadCrew } from '../../../../utils/peopleData';
+import { busyByPerson, freePeople } from '../../../../utils/people';
 import { sarajevoToday } from '../../../../utils/reservationFlow';
 import { serviceMinutes } from '../../../../utils/duration';
 import { categoryOf } from '../../../../utils/catalog';
@@ -34,8 +36,12 @@ export async function POST(request: NextRequest) {
   const today = sarajevoToday();
   const { data: taken } = await admin.from('reservations').select('id, reservation_date, duration_minutes, status, created_at, employee_id')
     .eq('business_id', businessId).gte('reservation_date', today + 'T00:00').lte('reservation_date', today + 'T23:59:59');
-  // Baza ne dozvoljava dva termina u isto vrijeme u firmi, ni kod različitih uposlenika.
-  const times = remainingTimes({ service_name: svc.name, offer_date: today, times: v.times, duration_minutes: serviceMinutes(svc.duration, (svc as { details?: unknown }).details, 60) }, taken || []);
+  const minutes = serviceMinutes(svc.duration, (svc as { details?: unknown }).details, 60);
+  // Kalendar po osobi: dovoljno je da je slobodna bar jedna osoba koja radi uslugu.
+  const crew = await loadCrew(admin, businessId);
+  const busy = crew?.perPerson ? busyByPerson(taken || []) : null;
+  const times = remainingTimes({ service_name: svc.name, offer_date: today, times: v.times, duration_minutes: minutes }, busy ? [] : taken || [])
+    .filter((t) => !busy || freePeople(crew!, { id: String(svc.id), duration: minutes, ownerEmployee: svc.employee_id }, today, t, busy).length > 0);
   if (!times.length) return NextResponse.json({ error: 'Ti termini su u međuvremenu zauzeti ili su prošli.' }, { status: 409 });
   const { data: saved, error } = await admin.from('last_minute_offers')
     .upsert({ business_id: businessId, service_id: svc.id, service_name: svc.name, offer_date: today, times, discount_pct: v.discount_pct, removed_at: null }, { onConflict: 'business_id,service_id,offer_date' })

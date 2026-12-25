@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { getCover, listServicePhotos } from '../../../utils/gallery';
 import { retryFetch } from '../../../utils/supabaseRetryFetch';
+import { loadCrew } from '../../../utils/peopleData';
+import { OWNER } from '../../../utils/people';
 import { normalizeSchedule } from '../../../utils/schedule';
 import { applyServiceOrder, SERVICE_ORDER_KEY } from '../../../utils/serviceOrder';
 
@@ -34,7 +36,7 @@ export async function GET(request: NextRequest) {
 
   // Slike usluga i naslovna slika: dva poziva storageu, paralelno.
   // Raspored (pauze, sati po danima) se čita posebno: ako kolona još ne postoji, stranica radi kao prije.
-  const [photos, cover, sched, certRow, staff, extra, prefs] = await Promise.all([
+  const [photos, cover, sched, certRow, staff, extra, prefs, crew] = await Promise.all([
     listServicePhotos(admin, business.id),
     getCover(admin, business.id),
     admin.from('businesses').select('schedule').eq('id', business.id).maybeSingle(),
@@ -45,6 +47,8 @@ export async function GET(request: NextRequest) {
     admin.from('services').select('id, details').eq('business_id', business.id),
     // Vlasnikov redoslijed usluga (iz postavki se čita samo on, ništa drugo ne ide van).
     admin.from('businesses').select('dashboard_prefs').eq('id', business.id).maybeSingle(),
+    // Kalendar po osobi (radno vrijeme i odmor svake osobe). Ako čitanje ne uspije, stranica radi kao prije.
+    loadCrew(admin, business.id).catch((e) => { console.error('Kalendar osoba nije učitan:', e); return null; }),
   ]);
   const serviceOrder = prefs.error ? '' : ((prefs.data?.dashboard_prefs as Record<string, string> | null) || {})[SERVICE_ORDER_KEY];
   const details = new Map((extra.error ? [] : extra.data || []).map((r) => [String(r.id), r.details || {}]));
@@ -61,14 +65,16 @@ export async function GET(request: NextRequest) {
     } catch { return ''; }
   };
   const [ownerPhoto, ...staffPhotos] = await Promise.all([photoOf(ownerRow.data?.id), ...staffRows.map((e) => photoOf(e.user_id))]);
-  const publicStaff = staffRows.map((e, i) => ({ id: e.id, name: e.name, title: e.title, photo: staffPhotos[i] || null }));
-  const owner = ownerRow.data ? { name: String(ownerRow.data.name || ''), photo: ownerPhoto || null } : null;
+  const publicStaff = staffRows.map((e, i) => ({ id: e.id, name: e.name, title: e.title, photo: staffPhotos[i] || null, ...(crew?.perPerson ? { calendar: crew.staff.find((p) => p.id === e.id)?.calendar || null } : {}) }));
+  const owner = ownerRow.data ? { name: String(ownerRow.data.name || ''), photo: ownerPhoto || null, ...(crew?.perPerson ? { calendar: crew.ownerCalendar } : {}) } : null;
   const schedule = sched.error ? null : normalizeSchedule((sched.data as { schedule?: unknown } | null)?.schedule);
   return NextResponse.json({
     business: { ...business, cover_url: cover?.url || '', schedule, certified: !certRow.error && (certRow.data as { certified?: boolean } | null)?.certified === true },
     services: applyServiceOrder(services || [], serviceOrder).map((s) => ({ ...s, details: details.get(String(s.id)) || {}, photos: (photos[s.id] || []).map((p) => p.url) })),
     employees: await attachOffers(admin, publicStaff),
     owner,
+    per_person: !!crew?.perPerson,
+    owner_takes: !!crew?.perPerson && crew.people.some((p) => p.id === OWNER),
   });
 }
 // Uz svakog uposlenika: usluge koje radi i njegova cijena/trajanje (prazno = sve usluge po osnovnoj cijeni).

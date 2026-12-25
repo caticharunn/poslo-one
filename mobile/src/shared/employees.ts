@@ -6,7 +6,8 @@ export const MAX_EMPLOYEES = 20;
 // Usluga koju uposlenik radi; price/duration null = osnovna cijena/trajanje usluge.
 export type EmployeeOffer = { service_id: string; price: number | null; duration: string | null };
 // services: lista usluga koje radi; null ili prazno = radi sve usluge po osnovnoj cijeni.
-export type PublicEmployee = { id: string; name: string; title: string | null; photo?: string | null; services?: EmployeeOffer[] | null };
+// calendar: radno vrijeme i odmor te osobe (utils/people.ts), samo kad firma ima kalendar po osobi.
+export type PublicEmployee = { id: string; name: string; title: string | null; photo?: string | null; services?: EmployeeOffer[] | null; calendar?: unknown };
 
 // Djelatnosti gdje klijent bira kod koga ide (izbor stoji iznad usluga, vlasnik je uvijek prvi).
 export const STAFF_PICK_CATEGORIES = new Set(['beauty-saloni', 'dubinsko-ciscenje', 'agencije-za-ciscenje', 'zdravlje-i-terapije']);

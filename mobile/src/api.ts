@@ -93,7 +93,7 @@ export async function getCatalog() {
   return r.businesses || [];
 }
 
-export type BusinessData = { business: BusinessProfile; services: Service[]; employees?: PublicEmployee[]; owner?: { name: string; photo: string | null } | null };
+export type BusinessData = { business: BusinessProfile; services: Service[]; employees?: PublicEmployee[]; owner?: { name: string; photo: string | null; calendar?: unknown } | null; per_person?: boolean; owner_takes?: boolean };
 // Zadnji učitani profil firme (memorija + telefon): stranica firme se otvori odmah, pa se osvježi sa servera.
 const profileMemory = new Map<string, BusinessData>();
 const profileKey = (slug: string) => `poslo_profile:${slug}`;
@@ -120,7 +120,7 @@ export function prefetchBusinesses(slugs: string[]) {
   for (const slug of slugs.slice(0, 8)) if (slug && !profileMemory.has(slug)) getBusiness(slug).catch(() => {});
 }
 
-export type TakenRow = { reservation_date?: string; duration_minutes?: number; status?: string; service_name?: string };
+export type TakenRow = { reservation_date?: string; duration_minutes?: number; status?: string; service_name?: string; employee_id?: string | null };
 
 export async function getTaken(slug: string) {
   const r = await json<{ data: TakenRow[] }>(await net(`${SITE}/api/narudzbe?business=${encodeURIComponent(slug)}`));

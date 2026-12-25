@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Linking } from 'react-native';
 import { P, T, V } from '../ui';
 import { SheetModal } from '../motion';
+import PeopleGrid from './PeopleGrid';
+import type { Member } from './calendars';
+import type { FirmHours } from '../shared/people';
 import { DateField, TimeSelect } from './pickers';
 import { longToday, timeOf, weekdayShort, monthShort } from './dates';
 import { allowedActions, canCompleteNow, localToday, statusKind, type ReservationAction } from '../shared/reservationFlow';
@@ -21,6 +24,7 @@ export type AgendaReservation = {
   price: string | number | null;
   status: string | null;
   duration_minutes?: number | null;
+  employee_id?: string | null;
 };
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -41,12 +45,13 @@ const TONE: Record<string, { bar: string; label: string; chip: string; text: str
   expired: { bar: '#64748b', label: 'Isteklo', chip: 'bg-white/[0.06]', text: 'text-slate-400' },
 };
 
-export default function DayAgenda({ reservations, busyId, onAction, highlightId, highlightDay }: {
+export default function DayAgenda({ reservations, busyId, onAction, highlightId, highlightDay, people }: {
   reservations: AgendaReservation[];
   busyId: string;
   onAction: (id: string, action: ReservationAction, reservationDate?: string) => Promise<void> | void;
   highlightId?: string;
   highlightDay?: string;
+  people?: { firm: FirmHours; members: Member[]; onPerson: (id: string) => void }; // "Svi": kolona za svaku osobu
 }) {
   const A = useAccent();
   const today = localToday();
@@ -136,7 +141,7 @@ export default function DayAgenda({ reservations, busyId, onAction, highlightId,
       <T cls="text-xs font-semibold uppercase tracking-wider text-slate-500">{longToday(selected)}</T>
 
       {/* Termini */}
-      {rows.length === 0 ? (
+      {people ? <PeopleGrid date={day} firm={people.firm} members={people.members} rows={rows} onOpen={setOpenId} onPerson={people.onPerson} /> : rows.length === 0 ? (
         <T cls="rounded-xl border border-dashed border-white/[0.08] px-3 py-10 text-center text-sm text-slate-500">Nema termina za ovaj dan.</T>
       ) : rows.map((r) => {
         const kind = statusKind(r.status);

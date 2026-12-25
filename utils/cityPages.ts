@@ -2,6 +2,8 @@ import { createClient } from '@supabase/supabase-js';
 import { getCatalogBusinesses } from './catalogData';
 import { categoryOf } from './catalog';
 import { citySlug, firstFreeSlots, type FirstFree } from './freeSlots';
+import { loadCrews } from './peopleData';
+import { personOf, rulesFor } from './people';
 import { bookingMinutes } from './duration';
 import { isStayCategory } from './stay';
 import { retryFetch } from './supabaseRetryFetch';
@@ -54,10 +56,11 @@ export async function getCityFirms(category: string, cs: string): Promise<{ city
   const biz = rows || [];
   const ids = biz.map((b) => b.id);
   const since = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
-  const [{ data: services }, { data: taken }] = await Promise.all([
+  const [{ data: services }, { data: taken }, crews] = await Promise.all([
     admin.from('services').select('business_id, duration, price, price_on_request').in('business_id', ids),
     // Samo ono što treba za zauzetost (bez imena i kontakata klijenata).
-    admin.from('reservations').select('business_id, reservation_date, duration_minutes, status, created_at').in('business_id', ids).gte('reservation_date', since),
+    admin.from('reservations').select('business_id, reservation_date, duration_minutes, status, created_at, employee_id').in('business_id', ids).gte('reservation_date', since),
+    loadCrews(admin, ids).catch(() => null),
   ]);
   const firms: CityFirm[] = catalog.map((c) => {
     const b = biz.find((x) => x.slug === c.slug);
@@ -67,8 +70,17 @@ export async function getCityFirms(category: string, cs: string): Promise<{ city
     const cat = categoryOf(b?.category);
     const inquiry = ['gradjevina-i-radovi', 'solarni-sistemi'].includes(cat) || (svc.length > 0 && svc.every((s) => s.price_on_request));
     const mode: CityFirm['mode'] = isStayCategory(cat) ? 'stay' : inquiry ? 'inquiry' : 'slots';
+    // Kalendar po osobi: prvi slobodan termin kod bilo koga.
+    function firstFree(minutes: number): FirstFree {
+      const rows = (taken || []).filter((t) => t.business_id === b!.id);
+      const crew = crews?.get(b!.id);
+      if (!crew?.perPerson) return firstFreeSlots({ ...b!, category: cat }, rows, minutes);
+      const all = crew.people.map((p) => firstFreeSlots({ ...rulesFor(crew.firm, p.calendar), category: cat }, rows.filter((r) => personOf(r) === p.id), minutes)).filter((x): x is NonNullable<FirstFree> => !!x);
+      const date = all.map((x) => x.date).sort()[0];
+      return date ? { date, times: [...new Set(all.filter((x) => x.date === date).flatMap((x) => x.times))].sort().slice(0, 3) } : null;
+    }
     const free = mode === 'slots' && b
-      ? firstFreeSlots({ ...b, category: cat }, (taken || []).filter((t) => t.business_id === b.id), durations.length ? Math.min(...durations) : 30)
+      ? firstFree(durations.length ? Math.min(...durations) : 30)
       : null;
     return {
       slug: c.slug,

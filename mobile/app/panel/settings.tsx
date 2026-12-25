@@ -9,6 +9,7 @@ import Icon, { type IconName } from '../../src/Icon';
 import { Img, Input, P, T, V } from '../../src/ui';
 import { dashFetch, useBusiness } from '../../src/panel/business';
 import { DateField, Select } from '../../src/panel/pickers';
+import { useCalendars } from '../../src/panel/calendars';
 import { Breaks, Chip, PartDayBlocks, SlotStepPicker, WorkWeek } from '../../src/panel/ScheduleEditor';
 import { CATALOG_CATEGORIES, categoryOf } from '../../src/shared/catalog';
 import { canEditCatalogData, setupEndsAt } from '../../src/shared/plan';
@@ -53,6 +54,7 @@ const snapshotOf = (business: object, schedule: Schedule, ownerName: string) => 
 
 export default function SettingsPage() {
   const { business: ctx, ownerName: ctxOwnerName, refresh } = useBusiness();
+  const { perPerson } = useCalendars();
   // Forma odmah iz podataka firme (bez praznog okvira pri otvaranju).
   const [business, setBusiness] = useState({ id: ctx.id, name: ctx.name, city: ctx.city, category: ctx.category, phone: ctx.phone, owner_email: ctx.owner_email, address: ctx.address, work_start: ctx.work_start, work_end: ctx.work_end, work_days: ctx.work_days as string[], google_review_url: ctx.google_review_url, rebook_weeks: ctx.rebook_weeks as number | null, closed_dates: ctx.closed_dates as string[] });
   const [schedule, setScheduleState] = useState<Schedule>(ctx.schedule || {});
@@ -209,7 +211,7 @@ export default function SettingsPage() {
         </V>
       ) : (
         <V cls={PANEL}>
-          <SectionTitle icon="calendar" title="Radno vrijeme" text={mode === 'poslovi' ? 'Kada se javljate klijentima. Vidi se na vašoj stranici.' : 'Prekidač pali dan. Sati u redu važe samo za taj dan.'} />
+          <SectionTitle icon="calendar" title="Radno vrijeme" text={mode === 'poslovi' ? 'Kada se javljate klijentima. Vidi se na vašoj stranici.' : `Prekidač pali dan. Sati u redu važe samo za taj dan.${perPerson ? ' Važi za sve koji nemaju svoje radno vrijeme.' : ''}`} />
           <V cls={`gap-6 ${locked ? 'opacity-60' : ''}`}>
             <WorkWeek disabled={locked} workDays={business.work_days} setWorkDays={(days) => setBusiness((c) => ({ ...c, work_days: days }))} workStart={business.work_start} workEnd={business.work_end}
               setWorkHours={(start, end) => setBusiness((c) => ({ ...c, work_start: start, work_end: end }))} schedule={schedule} setSchedule={setSchedule} />
@@ -222,7 +224,7 @@ export default function SettingsPage() {
       {/* Zaključani dani i sati */}
       {mode !== 'poslovi' ? (
         <V cls={PANEL}>
-          <SectionTitle icon="calendar" title="Zaključani dani i sati" text="Godišnji odmor, slobodan dan ili samo par sati: klijenti to vrijeme ne mogu zakazati." />
+          <SectionTitle icon="calendar" title="Zaključani dani i sati" text={perPerson ? 'Važi za cijelu firmu. Za jednu osobu (vas ili uposlenika) idite u Termini, izaberite osobu, pa Odmor.' : 'Godišnji odmor, slobodan dan ili samo par sati: klijenti to vrijeme ne mogu zakazati.'} />
           <V cls={`gap-6 ${locked ? 'opacity-60' : ''}`} pointerEvents={locked ? 'none' : 'auto'}>
             <V cls="gap-3">
               <T cls="text-[13px] font-semibold text-slate-200">Zaključaj cijele dane</T>

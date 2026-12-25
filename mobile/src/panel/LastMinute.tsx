@@ -7,8 +7,9 @@ import { SheetModal } from '../motion';
 import { cachedJson, dashFetch, useBusiness } from './business';
 import { useAccent } from './theme';
 import { categoryOf } from '../shared/catalog';
-import { slotAllowed, slotStep, slotsFor } from '../shared/schedule';
-import { durationOf, startMs, statusKind } from '../shared/reservationFlow';
+import { slotStep } from '../shared/schedule';
+import { useCalendars } from './calendars';
+import { ANYONE, busyByPerson, freeTimes, personTimes, rulesFor, wallNow } from '../shared/people';
 import { serviceMinutes } from '../shared/duration';
 import type { SlotRes } from './FreeSlots';
 import { sarajevoToday as todayIso } from '../shared/reservationFlow';
@@ -18,8 +19,6 @@ import { sarajevoToday as todayIso } from '../shared/reservationFlow';
 type Svc = { id: string; name: string; duration?: string | null; price?: number | null; price_on_request?: boolean | null; employee_id?: string | null };
 type Offer = { id: string; service_id: string; service_name: string; discount_pct: number | null; times: string[]; notified: boolean };
 
-const CODES = ['ned', 'pon', 'uto', 'sri', 'cet', 'pet', 'sub'];
-const norm = (d: string) => d.normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 3).toLowerCase();
 const DISCOUNTS = [0, 10, 20, 30];
 
 export default function LastMinute({ reservations }: { reservations: SlotRes[] }) {
@@ -59,29 +58,17 @@ export default function LastMinute({ reservations }: { reservations: SlotRes[] }
   const day = todayIso();
   const category = categoryOf(business.category);
   const step = slotStep(business.schedule, category);
-  const base = { work_start: business.work_start, work_end: business.work_end };
-  const workDays = useMemo(() => new Set((business.work_days || []).map(norm)), [business.work_days]);
-
   // Slobodna današnja vremena za uslugu (isto pravilo kao "Slobodni termini").
+  // Kalendar po osobi: vrijeme je slobodno čim ga ima bar jedna osoba koja radi uslugu.
+  const { crew } = useCalendars();
   const freeToday = useCallback((svc: Svc | undefined) => {
     if (!svc) return [];
-    const d = new Date(`${day}T12:00:00`);
-    const isOpen = workDays.size === 0 ? d.getDay() !== 0 : workDays.has(CODES[d.getDay()]);
-    if (!isOpen || (business.closed_dates || []).includes(day)) return [];
-    const need = serviceMinutes(svc.duration, (svc as { details?: unknown }).details, 60);
-    const taken = reservations
-      .filter((r) => !['cancelled', 'expired'].includes(statusKind(r.status)))
-      .map((r) => { const s = startMs(r.reservation_date); return s === null ? null : { s, e: s + durationOf(r.duration_minutes) * 60000 }; })
-      .filter((x): x is { s: number; e: number } => !!x);
-    const now = Date.now();
-    return slotsFor(day, base, business.schedule, { step, duration: need })
-      .filter((t) => slotAllowed(day, t, need, base, business.schedule))
-      .filter((t) => {
-        const s = startMs(`${day}T${t}:00`) ?? 0;
-        return s > now && !taken.some((b) => s < b.e && s + need * 60000 > b.s);
-      });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [day, workDays, business, reservations, step]);
+    const duration = serviceMinutes(svc.duration, (svc as { details?: unknown }).details, 60);
+    const by = busyByPerson(reservations);
+    const opts = { step, nowKey: wallNow().key };
+    if (crew) return freeTimes(crew, ANYONE, { id: svc.id, duration, ownerEmployee: svc.employee_id }, day, by, opts);
+    return personTimes(rulesFor(business, null), Object.values(by).flat(), day, { duration, ...opts });
+  }, [day, business, reservations, step, crew]);
 
   const service = services.find((s) => s.id === serviceId);
   const free = useMemo(() => freeToday(service), [freeToday, service]);

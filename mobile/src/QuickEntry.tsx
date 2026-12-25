@@ -87,7 +87,7 @@ export default function QuickEntry({ post, services, employees = [], stay, onDon
           </V>
           <V><T cls={LBL}>Trajanje u minutama (neobavezno)</T><Input cls={INP} keyboardType="number-pad" value={minutes} onChangeText={(v) => setMinutes(v.replace(/\D/g, '').slice(0, 3))} placeholder={serviceId ? 'iz usluge' : '60'} /></V>
           {employees.length ? (
-            <V><T cls={LBL}>Kod koga</T><Select value={employeeId} options={[{ value: '', label: 'Bilo ko / nije bitno' }, ...employees.map((e) => ({ value: e.id, label: e.name }))]} onChange={setEmployeeId} label="Kod koga" cls="mt-1 rounded-lg bg-white/[0.05] px-3 py-2.5" /></V>
+            <V><T cls={LBL}>Kod koga</T><Select value={employeeId} options={[{ value: '', label: 'Kod mene (vlasnik)' }, ...employees.map((e) => ({ value: e.id, label: e.name }))]} onChange={setEmployeeId} label="Kod koga" cls="mt-1 rounded-lg bg-white/[0.05] px-3 py-2.5" /></V>
           ) : null}
         </>
       )}

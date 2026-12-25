@@ -14,7 +14,9 @@ import { sendNativeToUsers } from '../../../utils/fcm';
 import { discountedPrice, offerApplies, serviceMatches } from '../../../utils/waitlistRules';
 import { isValidName, isValidPhone, normalizePhone, profileContact } from '../../../utils/customerContact';
 import { normalizeSchedule, slotAllowed } from '../../../utils/schedule';
-import { offerFor, pickEmployeeId } from '../../../utils/employees';
+import { offerFor, pickEmployeeId, STAFF_PICK_CATEGORIES } from '../../../utils/employees';
+import { ANYONE, OWNER, busyByPerson, durationFor, freePeople, peopleFor, personFree, rulesFor } from '../../../utils/people';
+import { loadCrew } from '../../../utils/peopleData';
 import { bookingMinutes, serviceMinutes } from '../../../utils/duration';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -56,12 +58,12 @@ export async function GET(request: NextRequest) {
         }
 
         const result = await supabase.from('reservations')
-            .select('reservation_date, duration_minutes, status, service_name, created_at')
+            .select('reservation_date, duration_minutes, status, service_name, created_at, employee_id')
             .eq('business_id', businessResult.data.id);
         if (result.error) throw result.error;
         // Istekli zahtjevi se odmah prikazuju kao 'Isteklo' (slobodan termin), bez čekanja planera.
         const now = Date.now();
-        const data = (result.data || []).map((r) => ({ reservation_date: r.reservation_date, duration_minutes: r.duration_minutes, service_name: r.service_name, status: effectiveStatus(r, now) }));
+        const data = (result.data || []).map((r) => ({ reservation_date: r.reservation_date, duration_minutes: r.duration_minutes, service_name: r.service_name, status: effectiveStatus(r, now), employee_id: r.employee_id || null }));
         return NextResponse.json({ success: true, data });
     } catch (error: unknown) {
         return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
@@ -164,7 +166,17 @@ export async function POST(request: NextRequest) {
         let employeeName = '';
         // Uposlenikovu uslugu radi samo on: ako klijent nije izabrao osobu, dodijeli se on.
         const serviceOwner = serviceResult.data.employee_id ? String(serviceResult.data.employee_id) : '';
-        const requestedEmployee = body.employee_id || serviceOwner;
+        // Kalendar po osobi: 'owner' = vlasnik, 'any' = bilo ko. Stare aplikacije ne šalju ništa: kod djelatnosti gdje je
+        // vlasnik bio prvi u izboru to znači vlasnik, inače bilo ko.
+        const crew = stayPlan ? null : await loadCrew(supabase, business.id);
+        const perPerson = !!crew?.perPerson;
+        const sentPerson = typeof body.employee_id === 'string' ? body.employee_id : '';
+        const ownerWorks = !!crew?.people.some((p) => p.id === OWNER);
+        const wantsOwner = perPerson && !serviceOwner && (sentPerson === OWNER || (!sentPerson && ownerWorks && STAFF_PICK_CATEGORIES.has(crew!.category)));
+        if (perPerson && sentPerson === OWNER && !ownerWorks) {
+            return NextResponse.json({ success: false, error: 'Vlasnik ne prima termine. Izaberite drugu osobu.' }, { status: 400 });
+        }
+        const requestedEmployee = (sentPerson === OWNER || sentPerson === ANYONE ? '' : body.employee_id) || serviceOwner;
         if (serviceOwner && requestedEmployee !== serviceOwner) {
             return NextResponse.json({ success: false, error: 'Ovu uslugu radi samo jedan uposlenik. Izaberite njega.' }, { status: 400 });
         }
@@ -244,7 +256,8 @@ export async function POST(request: NextRequest) {
 
         // Pauze, zaključani sati i radno vrijeme po danima (ne za apartmane). Ako čitanje rasporeda
         // ne uspije, rezervacija ide kao do sada (bez dodatne provjere), da klijenti nisu blokirani.
-        if (!stayPlan) {
+        // Kod kalendara po osobi to se provjerava niže, za osobu kod koje je termin.
+        if (!stayPlan && !perPerson) {
             const sched = await supabase.from('businesses').select('work_start, work_end, schedule').eq('id', business.id).maybeSingle();
             if (!sched.error && sched.data) {
                 const row = sched.data as { work_start?: string | null; work_end?: string | null; schedule?: unknown };
@@ -258,7 +271,7 @@ export async function POST(request: NextRequest) {
         const checkOutDisplay = stayPlan ? formatToBalkanDate(String(body.stay.check_out)) : '';
         const stayText = stayPlan ? (displayDate + ' (prijava od ' + time + ') - ' + checkOutDisplay + ' (odjava do ' + CHECK_OUT_TIME + '), noćenja: ' + stayPlan.nights) : '';
         const vehicleSuffix = vehicle ? (' - Vozilo: ' + vehicle) : '';
-        const vehicleInfo = (vehicle ? (' | Vozilo: ' + h(vehicle)) : '') + (employeeName ? (' | Kod: ' + h(employeeName)) : '');
+        const vehicleInfo = () => (vehicle ? (' | Vozilo: ' + h(vehicle)) : '') + (employeeName ? (' | Kod: ' + h(employeeName)) : '');
 
         // Server provjerava preklapanje (ne samo javna stranica): otkazani termini se ne računaju.
         const startTime = startMs(reservationDate);
@@ -283,23 +296,46 @@ export async function POST(request: NextRequest) {
                 .eq('service_name', stayPlan ? packageName : packageName + vehicleSuffix)
                 .gte('created_at', since)
                 .order('created_at', { ascending: false })
-                .limit(1);
-            const prior = (same || []).find((r) => !['cancelled', 'expired'].includes(statusKind(r.status)));
+                .limit(10);
+            // Kalendar po osobi: isto vrijeme kod druge osobe (npr. otac i sin) je novi termin, ne ponavljanje.
+            const samePerson = (r: { employee_id?: string | null }) => !perPerson || (!employeeId && !wantsOwner) || (r.employee_id || null) === employeeId;
+            const prior = (same || []).find((r) => samePerson(r) && !['cancelled', 'expired'].includes(statusKind(r.status)));
             if (prior) return NextResponse.json({ success: true, data: [prior], repeated: true });
         }
         const existingResult = await supabase
             .from('reservations')
-            .select('id, reservation_date, duration_minutes, status, created_at, service_name')
+            .select('id, reservation_date, duration_minutes, status, created_at, service_name, employee_id')
             .eq('business_id', business.id);
         if (existingResult.error) throw existingResult.error;
+        // Kalendar po osobi: ko od traženih osoba radi i slobodan je u to vrijeme. Kod "Bilo ko" ih može biti više.
+        const TAKEN_TEXT = stayPlan ? 'Odabrani datumi su upravo zauzeti. Odaberite druge datume.' : 'Odabrani termin je upravo zauzet. Odaberite drugo vrijeme.';
+        let candidates: { id: string | null; name: string; minutes: number }[] = [{ id: employeeId, name: employeeName, minutes: durationMinutes }];
+        if (perPerson && crew) {
+            const service = { id: String(serviceResult.data.id), duration: serviceMinutes(serviceResult.data.duration, (serviceResult.data as { details?: unknown }).details), ownerEmployee: serviceOwner || null };
+            const wanted = employeeId || (wantsOwner ? OWNER : '');
+            // Ako uslugu ne radi niko od onih koji primaju termine, radi je vlasnik.
+            const anyoneList = peopleFor(crew.people, service).length ? crew.people : [{ id: OWNER, name: '', calendar: crew.ownerCalendar, services: null }];
+            const pool = { firm: crew.firm, people: wanted ? crew.people.filter((p) => p.id === wanted) : anyoneList };
+            const free = freePeople(pool, service, datePart, time, busyByPerson(existingResult.data || []));
+            if (!free.length) {
+                const one = wanted ? pool.people[0] : null;
+                const rules = one ? rulesFor(crew.firm, one.calendar) : null;
+                const who = wanted === OWNER ? 'Vlasnik' : employeeName;
+                const away = rules && rules.closed_dates.includes(datePart);
+                const working = !rules || personFree(rules, [], datePart, time, one ? durationFor(one, service) : durationMinutes);
+                return NextResponse.json({ success: false, error: away ? who + ' je taj dan na odmoru. Izaberite drugu osobu ili drugi datum.' : working ? TAKEN_TEXT : who + ' u to vrijeme ne radi. Izaberite drugo vrijeme ili drugu osobu.' }, { status: 409 });
+            }
+            candidates = free.map((p) => ({ id: p.id === OWNER ? null : p.id, name: p.id === OWNER ? '' : p.name, minutes: durationFor(p, service) }));
+        }
         // Kod apartmana je svaka usluga posebna jedinica: preklapanje se gleda samo za isti apartman.
         const sameUnit = <T extends { service_name?: string | null }>(rows: T[]) =>
-            stayPlan ? rows.filter((r) => String(r.service_name || '').trim() === String(packageName).trim()) : rows;
-        if (findConflict({ start: startTime, durationMinutes: durationMinutes }, sameUnit(existingResult.data || []))) {
-            return NextResponse.json({ success: false, error: stayPlan ? 'Odabrani datumi su upravo zauzeti. Odaberite druge datume.' : 'Odabrani termin je upravo zauzet. Odaberite drugo vrijeme.' }, { status: 409 });
+            stayPlan ? rows.filter((r) => String(r.service_name || '').trim() === String(packageName).trim())
+                : perPerson ? rows.filter((r) => ((r as { employee_id?: string | null }).employee_id || null) === employeeId) : rows;
+        if (!perPerson && findConflict({ start: startTime, durationMinutes: durationMinutes }, sameUnit(existingResult.data || []))) {
+            return NextResponse.json({ success: false, error: TAKEN_TEXT }, { status: 409 });
         }
 
-        const insertResult = await supabase.from('reservations').insert([
+        const insertFor = (person: { id: string | null; minutes: number }) => supabase.from('reservations').insert([
             {
                 business_id: business.id,
                 user_id: authData.user.id,
@@ -309,17 +345,28 @@ export async function POST(request: NextRequest) {
                 service_name: stayPlan ? packageName : packageName + vehicleSuffix,
                 price: price,
                 reservation_date: reservationDate,
-                duration_minutes: durationMinutes,
-                ...(employeeId ? { employee_id: employeeId } : {}),
+                duration_minutes: person.minutes,
+                ...(person.id ? { employee_id: person.id } : {}),
                 // Automatska potvrda (zadano): termin je odmah potvrđen. Ručna potvrda: čeka vlasnika.
                 status: autoConfirm ? STATUS_LABEL.confirmed : 'Na cekanju'
             }
         ]).select();
+        // "Bilo ko": ako je osobu neko u istom trenutku uzeo, baza odbije upis i proba se sljedeća slobodna osoba.
+        let insertResult = await insertFor(candidates[0]);
+        let taker = candidates[0];
+        for (const next of candidates.slice(1)) {
+            if (insertResult.error?.code !== '23P01') break;
+            taker = next;
+            insertResult = await insertFor(next);
+        }
+        employeeId = taker.id;
+        employeeName = taker.name;
+        durationMinutes = taker.minutes;
 
         if (insertResult.error) {
             // Baza (trigger poslo_reservation_guard) odbija preklapanje i kod istovremenih zahtjeva.
             if (insertResult.error.code === '23P01') {
-                return NextResponse.json({ success: false, error: stayPlan ? 'Odabrani datumi su upravo zauzeti. Odaberite druge datume.' : 'Odabrani termin je upravo zauzet. Odaberite drugo vrijeme.' }, { status: 409 });
+                return NextResponse.json({ success: false, error: TAKEN_TEXT }, { status: 409 });
             }
             console.error("Greska pri upisu u Supabase:", insertResult.error);
             return NextResponse.json({ success: false, error: insertResult.error.message }, { status: 500 });
@@ -330,7 +377,7 @@ export async function POST(request: NextRequest) {
         if (created) {
             const afterResult = await supabase
                 .from('reservations')
-                .select('id, reservation_date, duration_minutes, status, created_at, service_name')
+                .select('id, reservation_date, duration_minutes, status, created_at, service_name, employee_id')
                 .eq('business_id', business.id)
                 .neq('id', created.id);
             const earlier = sameUnit(afterResult.data || []).filter(function (o: { created_at?: string }) {
@@ -392,7 +439,7 @@ export async function POST(request: NextRequest) {
                     (stayPlan
                         ? '<p style="font-size:14px;margin:0 0 16px 0;"><b>Boravak:</b> ' + h(stayText) + '</p>'
                         : '<p style="font-size:14px;margin:0 0 4px 0;"><b>Datum:</b> ' + h(displayDate) + '</p>' +
-                          '<p style="font-size:14px;margin:0 0 16px 0;"><b>Vrijeme:</b> ' + h(time) + vehicleInfo + '</p>') +
+                          '<p style="font-size:14px;margin:0 0 16px 0;"><b>Vrijeme:</b> ' + h(time) + vehicleInfo() + '</p>') +
                     '<p style="font-size:14px;margin:0 0 4px 0;"><b>Klijent:</b> ' + h(clientName) + '</p>' +
                     '<p style="font-size:14px;margin:0 0 4px 0;"><b>Telefon:</b> ' + h(clientPhone) + '</p>' +
                     '<p style="font-size:14px;margin:0 0 16px 0;"><b>E-mail:</b> ' + h(clientEmail || 'Nije naveden') + '</p>' +
@@ -428,7 +475,7 @@ export async function POST(request: NextRequest) {
                             ? displayDate + ' (check-in from ' + time + ') - ' + checkOutDisplay + ' (check-out until ' + CHECK_OUT_TIME + '), nights: ' + stayPlan.nights
                             : stayText) + '</p>'
                         : '<p style="font-size:14px;margin:0 0 4px 0;"><b>' + (en ? 'Date' : 'Datum') + ':</b> ' + h(displayDate) + '</p>' +
-                          '<p style="font-size:14px;margin:0 0 16px 0;"><b>' + (en ? 'Time' : 'Vrijeme') + ':</b> ' + h(time) + vehicleInfo + '</p>';
+                          '<p style="font-size:14px;margin:0 0 16px 0;"><b>' + (en ? 'Time' : 'Vrijeme') + ':</b> ' + h(time) + vehicleInfo() + '</p>';
                     const clientEmailHtml =
                         '<table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;font-family:Arial,sans-serif;color:#1f2937;">' +
                         '<tr><td style="padding:20px 0;">' +

@@ -5,6 +5,8 @@ import { sendNativeToUsers } from './fcm';
 import { categoryOf } from './catalog';
 import { isStayCategory } from './stay';
 import { sarajevoToday } from './reservationFlow';
+import { loadCrew } from './peopleData';
+import { OWNER, personFree, rulesFor } from './people';
 import {
   WAITLIST_COOLDOWN_MIN, freedDays, lastMinuteMessage, matchWaitlist, serviceMatches, slotStillFree, waitlistMessage,
   type FreedSlot, type WaitlistEntry,
@@ -75,6 +77,16 @@ export async function notifyWaitlist(admin: SupabaseClient, businessId: unknown,
     const matched = matchWaitlist(rows as WaitlistEntry[], slot, now, stay);
     if (!matched.length) return 0;
 
+    // Osoba (ili firma) je u to vrijeme na odmoru ili ne radi: termin nije stvarno slobodan, pa se nikome ne javlja.
+    const crew = stay ? null : await loadCrew(admin, businessId);
+    if (crew) {
+      const emp = slot.employee_id ? String(slot.employee_id) : '';
+      const person = emp ? crew.staff.find((p) => p.id === emp) : crew.people.find((p) => p.id === OWNER);
+      if (crew.perPerson && (!person || !crew.people.some((p) => p.id === person.id))) return 0;
+      const raw = String(slot.reservation_date || '');
+      if (!personFree(rulesFor(crew.firm, crew.perPerson ? person?.calendar : null), [], raw.slice(0, 10), raw.slice(11, 16), Number(slot.duration_minutes) || 60)) return 0;
+    }
+
     // Termin mora i dalje biti slobodan (npr. vlasnik ga je odmah dao drugome).
     const { data: others } = await admin
       .from('reservations')
@@ -82,7 +94,7 @@ export async function notifyWaitlist(admin: SupabaseClient, businessId: unknown,
       .eq('business_id', businessId)
       .gte('reservation_date', shift(days.first, -62))
       .lte('reservation_date', days.last + 'T23:59:59');
-    if (!slotStillFree(slot, (others || []) as never[], stay, now)) return 0;
+    if (!slotStillFree(slot, (others || []) as never[], stay, now, !!crew?.perPerson)) return 0;
 
     // Atomarno označi ko je obaviješten (dva istovremena otkazivanja ne šalju istu obavijest dvaput).
     const cutoff = new Date(now - WAITLIST_COOLDOWN_MIN * 60000).toISOString();
