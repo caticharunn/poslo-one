@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireMasterAdmin } from '../../../../utils/masterAuth';
-import { BANK_KEYS, bankReference } from '../../../../utils/billingAccess';
+import { BANK_KEYS, accessUntilMs, bankReference, hasAutoRenewal, inFreePeriod, paymentStartMs } from '../../../../utils/billingAccess';
 
 // Master panel: podaci za uplatnicu i ručna potvrda uplata.
 export async function GET(request: NextRequest) {
@@ -9,13 +9,17 @@ export async function GET(request: NextRequest) {
   const { admin } = auth;
   const [{ data: cfg }, { data: firms }] = await Promise.all([
     admin.from('billing_config').select('key, value').like('key', 'bank:%'),
-    admin.from('businesses').select('id, name, owner_email, plan, plan_until, billing_status, billing_provider, created_at').order('created_at', { ascending: false }),
+    admin.from('businesses').select('id, name, status, owner_email, plan, plan_until, billing_status, billing_provider, created_at').order('created_at', { ascending: false }),
   ]);
   const bank: Record<string, string> = {};
   for (const row of cfg || []) bank[String(row.key).slice(5)] = String(row.value || '');
   return NextResponse.json({
     bank,
-    firms: (firms || []).map((f) => ({ ...f, reference: bankReference(f.id) })),
+    // access_until: do kada firma stvarno ima pristup (besplatnih 30 dana teče samo od prijave); null = bez isteka.
+    firms: (firms || []).map((f) => {
+      const until = hasAutoRenewal(f) ? Infinity : accessUntilMs(f);
+      return { ...f, reference: bankReference(f.id), access_until: Number.isFinite(until) ? new Date(until).toISOString() : null, free_period: inFreePeriod(f), pay_from: new Date(paymentStartMs(f)).toISOString() };
+    }),
   });
 }
 
@@ -46,12 +50,11 @@ export async function POST(request: NextRequest) {
   if (!id || !plan || !Number.isInteger(months) || months < 1 || months > 12) {
     return NextResponse.json({ error: 'Izaberite firmu, paket i broj mjeseci (1–12).' }, { status: 400 });
   }
-  const { data: firm } = await auth.admin.from('businesses').select('plan_until, billing_provider').eq('id', id).maybeSingle();
+  const { data: firm } = await auth.admin.from('businesses').select('created_at, plan_until, billing_provider, billing_status').eq('id', id).maybeSingle();
   if (!firm) return NextResponse.json({ error: 'Firma nije pronađena.' }, { status: 404 });
   if (firm.billing_provider === 'free') return NextResponse.json({ error: 'Ova firma ima trajno besplatan pristup.' }, { status: 409 });
   if (firm.billing_provider === 'dodo') return NextResponse.json({ error: 'Ova firma plaća karticom preko Dodoa.' }, { status: 409 });
-  const start = Math.max(Date.now(), firm.plan_until ? Date.parse(firm.plan_until) : 0);
-  const until = new Date(start);
+  const until = new Date(paymentStartMs(firm));
   until.setMonth(until.getMonth() + months);
   const { error } = await auth.admin
     .from('businesses')
