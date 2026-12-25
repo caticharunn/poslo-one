@@ -31,7 +31,7 @@ export type FirmFacts = {
   services: number;
   recent: number; // termini i upiti u zadnjih 30 dana
   lastSeen: number | null;
-  app: boolean;
+  app: boolean; // uključene obavijesti u aplikaciji (aplikacija može biti instalirana i bez njih)
   until: number | null; // null = bez isteka
 };
 export type Reason = { level: 'red' | 'amber'; short: string; text: string };
@@ -49,7 +49,7 @@ export function callReasons(f: FirmFacts, now: number): Reason[] {
   const away = f.lastSeen === null ? null : Math.floor((now - f.lastSeen) / DAY);
   if (away === null) out.push({ level: 'amber', short: 'Nije ulazio', text: 'Još nije ulazio u panel.' });
   else if (away >= 7) out.push({ level: 'amber', short: 'Dugo nije ulazio', text: `Nije ulazio u panel ${days(away)}.` });
-  if (!f.app) out.push({ level: 'amber', short: 'Nema aplikaciju', text: 'Nema aplikaciju ili u njoj nije uključio obavijesti.' });
+  if (!f.app) out.push({ level: 'amber', short: 'Bez obavijesti', text: 'Ne dobija obavijesti na telefon: nisu uključene u aplikaciji ili aplikacija nije instalirana.' });
   if (f.services > 0 && f.recent === 0 && now - f.createdAt >= 14 * DAY) {
     out.push({ level: 'amber', short: 'Nema termina', text: 'Bez ijednog termina i upita u zadnjih 30 dana.' });
   }

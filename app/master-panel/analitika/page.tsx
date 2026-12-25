@@ -159,7 +159,7 @@ export default function AnalyticsPage() {
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="text-xs text-slate-400">
-                    {["Firma", "Termini", "Otkazano", "Upiti", "Usluge", "Ocjena", "U panelu", "Aplikacija", "Stanje"].map((h) => <th key={h} className="pb-2 pr-3 font-medium">{h}</th>)}
+                    {["Firma", "Termini", "Otkazano", "Upiti", "Usluge", "Ocjena", "U panelu", "Obavijesti", "Stanje"].map((h) => <th key={h} className="pb-2 pr-3 font-medium">{h}</th>)}
                   </tr>
                 </thead>
                 <tbody className="align-top tabular-nums text-slate-200">
@@ -175,7 +175,7 @@ export default function AnalyticsPage() {
                       <td className="py-3 pr-3">{f.services}</td>
                       <td className="py-3 pr-3">{f.rating === null ? "–" : `${String(f.rating).replace(".", ",")} (${f.reviews})`}</td>
                       <td className="py-3 pr-3">{seenLabel(f.lastSeen)}</td>
-                      <td className="py-3 pr-3">{f.app ? "Da" : "Ne"}</td>
+                      <td className="py-3 pr-3">{f.app ? "Uključene" : "Isključene"}</td>
                       <td className="py-3"><Badge tone={state(f).tone}>{state(f).text}</Badge></td>
                     </tr>
                   ))}
@@ -199,7 +199,7 @@ export default function AnalyticsPage() {
                       ["Otkazano", pct(f.cancelled, f.bookings)],
                       ["Usluge", f.services],
                       ["U panelu", seenLabel(f.lastSeen)],
-                      ["Aplikacija", f.app ? "Da" : "Ne"],
+                      ["Obavijesti", f.app ? "Uključene" : "Isključene"],
                       ...(f.rating === null ? [] : [["Ocjena", `${String(f.rating).replace(".", ",")} (${f.reviews})`]]),
                     ] as [string, string | number][]).map(([k, v]) => (
                       <div key={k} className="min-w-0"><dt className="text-xs text-slate-400">{k}</dt><dd className="mt-0.5">{v}</dd></div>
