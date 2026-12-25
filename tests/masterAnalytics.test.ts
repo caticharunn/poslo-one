@@ -29,7 +29,7 @@ test('koga nazvati: razlozi i redoslijed', () => {
   assert.deepEqual(list({ until: now + 7 * DAY }), ['Uskoro ističe']);
   assert.deepEqual(list({ until: now + 8 * DAY }), []);
   assert.deepEqual(list({ until: now - 1 }), ['Isteklo']);
-  assert.deepEqual(list({ until: null, app: false }), ['Nema aplikaciju']);
+  assert.deepEqual(list({ until: null, app: false }), ['Bez obavijesti']);
   assert.deepEqual(list({ recent: 0 }), ['Nema termina']);
   assert.deepEqual(list({ recent: 0, createdAt: now - 13 * DAY }), []); // nova firma
   assert.deepEqual(list({ lastSeen: null }), ['Nije ulazio']);
