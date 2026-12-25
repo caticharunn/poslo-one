@@ -136,6 +136,7 @@ export function routeFor(url: unknown): string {
   if (page) return `/firma/${page[1]}`;
   if (path === '/termini' || path.startsWith('/termini/')) return '/termini';
   if (path === '/obavijesti' || path === '/obavijesti/') return '/obavijesti';
+  if (path === '/uposlenik' || path === '/uposlenik/') return '/uposlenik';
   if (path === '/dashboard' || path === '/dashboard/') return '/panel';
   const m = path.match(/^\/dashboard\/([a-z-]+)/);
   const PANEL = ['reservations', 'customers', 'inquiries', 'services', 'settings', 'paket', 'recenzije', 'izgled', 'kalendar', 'preporuke', 'qr-poster', 'obavijesti'];

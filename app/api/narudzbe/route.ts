@@ -11,6 +11,7 @@ import { FLEX_TAG, NONREF_TAG, normalizeRates, stayQuote } from '../../../utils/
 import { retryFetch } from '../../../utils/supabaseRetryFetch';
 import { isDemoBlocked, DEMO_BLOCK_MESSAGE } from '../../../utils/demoAccount';
 import { sendNativeToUsers } from '../../../utils/fcm';
+import { notifyEmployee } from '../../../utils/employeeNotify';
 import { discountedPrice, offerApplies, serviceMatches } from '../../../utils/waitlistRules';
 import { isValidName, isValidPhone, normalizePhone, profileContact } from '../../../utils/customerContact';
 import { normalizeSchedule, slotAllowed } from '../../../utils/schedule';
@@ -389,7 +390,8 @@ export async function POST(request: NextRequest) {
             }
 
             // Push obavijest vlasniku ove firme (business_id), bez podataka klijenta.
-            await notifyBusinessPush(supabase, business.id, buildReservationPayload({
+            // Uposlenikov termin ide samo uposleniku; ako do njega ne može stići, dobija ga vlasnik.
+            if (!(await notifyEmployee(supabase, business.id, 'new', created))) await notifyBusinessPush(supabase, business.id, buildReservationPayload({
                 reservationId: String(created.id),
                 kind: 'new-reservation',
                 service: packageName + (employeeName ? ' (' + employeeName + ')' : ''),

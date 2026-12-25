@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { AppHeader } from '../src/chrome';
+import NotifyCard from '../src/NotifyCard';
 import { count } from '../src/plural';
 import { Input, P, T, V, useC } from '../src/ui';
 import { supabase } from '../src/supabase';
@@ -128,6 +129,7 @@ export default function Uposlenik() {
         <T cls="text-sm text-slate-400">{data.employee?.name}{data.employee?.title ? ` · ${data.employee.title}` : ''}</T>
       </V>
 
+      <NotifyCard kind="uposlenik" />
       {schedule ? <Tabs value={tab} onChange={setTab} options={[['termini', 'Termini'], ['radno', 'Radno vrijeme'], ['odmor', 'Odmor']] as const} /> : null}
       {schedule && tab === 'radno' ? <WorkHours person="me" who="" firm={schedule.firm} calendar={calendar} save={save} /> : null}
       {schedule && tab === 'odmor' ? <TimeOff person="me" firm={schedule.firm} calendar={calendar} rows={data.reservations} save={save} onAction={act} /> : null}
@@ -164,7 +166,7 @@ export default function Uposlenik() {
             </V>
           ))}
         </V>
-        <T cls="text-[11px] text-slate-500">{data.can_edit ? 'Vlasnik vam je dozvolio da sami uređujete usluge i cijene (dobija obavijest o izmjenama). Svoje termine sami pomjerate i otkazujete; klijent i vlasnik dobiju obavijest.' : 'Cijene i usluge određuje vlasnik firme. Svoje termine sami pomjerate i otkazujete; klijent i vlasnik dobiju obavijest.'}</T>
+        <T cls="text-[11px] text-slate-500">{data.can_edit ? 'Vlasnik vam je dozvolio da sami uređujete usluge i cijene (dobija obavijest o izmjenama). Svoje termine sami pomjerate i otkazujete; klijent dobije obavijest.' : 'Cijene i usluge određuje vlasnik firme. Svoje termine sami pomjerate i otkazujete; klijent dobije obavijest.'}</T>
       </V>
       {data.can_edit && token ? <MyServicesEditor token={token} onSaved={() => { void load(); }} /> : null}
       </>) : null}
