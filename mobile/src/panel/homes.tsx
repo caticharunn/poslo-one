@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { Linking, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import Icon from '../Icon';
+import NotifyCard from '../NotifyCard';
 import { P, T, V, LG } from '../ui';
 import { hexA } from '../tw';
 import { cachedJson, dashFetch, useBusiness } from './business';
@@ -263,6 +264,7 @@ export function StayHome() {
   return (
     <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 12 }}>
       {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-4"><T cls="text-sm text-red-200">{error}</T></V> : null}
+      <NotifyCard kind="smjestaj" />
       <Hero title={first ? `${greeting()}, ${first}` : greeting()} sub={`${business.name}${business.city ? ` · ${business.city}` : ''}`} loading={loading} stats={stats}
         action={<HeroButton icon="calendar" label="Kalendar zauzetosti" href="/panel/kalendar" />} />
       <V cls={PANEL}>

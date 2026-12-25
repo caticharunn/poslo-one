@@ -1,4 +1,5 @@
 import { count, plural } from '../../src/plural';
+import NotifyCard from '../../src/NotifyCard';
 import FreeSlots, { type SlotRes } from '../../src/panel/FreeSlots';
 import LastMinute from '../../src/panel/LastMinute';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -314,6 +315,7 @@ export function TerminiHome({ view = 'home' }: { view?: 'home' | 'stats' }) {
         <T cls="text-sm text-slate-400" numberOfLines={1}>{name}{biz.city ? ` · ${biz.city}` : ''}</T>
       </V>
 
+      <NotifyCard kind="termini" />
       <FreeSlots reservations={reservations as unknown as SlotRes[]} onBooked={() => { void load(); }} />
       <LastMinute reservations={reservations as unknown as SlotRes[]} />
 
