@@ -32,6 +32,16 @@ export function accessUntilMs(row: BillingRow) {
   return trialEndMs(row);
 }
 
+// Od kada teče novi plaćeni period: kraj besplatnih 30 dana ili već plaćenog, da firma ne izgubi nijedan dan.
+export function paymentStartMs(row: BillingRow, now = Date.now()) {
+  const until = accessUntilMs(row);
+  return Number.isFinite(until) ? Math.max(now, until) : now;
+}
+
+// Traje li sada besplatni period (nije plaćeno ni produženo preko njega).
+export const inFreePeriod = (row: BillingRow) =>
+  !hasAutoRenewal(row) && row.billing_provider !== 'free' && !isGrandfathered(row) && !['active', 'paid'].includes(String(row.billing_status || ''));
+
 export function hasPaidAccess(row: BillingRow, now = Date.now()) {
   if (row.billing_provider === 'free') return true; // trajno besplatno (vlasnik platforme)
   if (hasAutoRenewal(row)) return true;

@@ -14,6 +14,9 @@ type Firm = {
   billing_provider: string | null;
   created_at: string | null;
   reference: string;
+  access_until: string | null; // null = bez isteka
+  free_period: boolean;
+  pay_from: string;
 };
 
 const BANK_FIELDS: { key: string; label: string; placeholder: string }[] = [
@@ -40,6 +43,15 @@ const fmt = (iso: string | null) => {
   const d = new Date(iso);
   return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}.`;
 };
+
+// "Besplatno do 23.01.2027. (još 29 dana)": računa se samo od dana prijave firme.
+function accessLabel(f: Firm): { text: string; soon: boolean } {
+  if (!f.access_until) return { text: f.billing_provider === "free" ? "Vlasnik platforme" : "Bez isteka", soon: false };
+  const left = Math.ceil((new Date(f.access_until).getTime() - Date.now()) / 86400000);
+  if (left <= 0) return { text: `${f.free_period ? "Besplatni period istekao" : "Isteklo"} ${fmt(f.access_until)}`, soon: true };
+  const days = `još ${left} ${left % 10 === 1 && left % 100 !== 11 ? "dan" : "dana"}`;
+  return { text: `${f.free_period ? "Besplatno do" : "Plaćeno do"} ${fmt(f.access_until)} (${days})`, soon: left <= 7 };
+}
 
 export default function MasterBillingPage() {
   const [bank, setBank] = useState<Record<string, string>>({});
@@ -120,7 +132,7 @@ export default function MasterBillingPage() {
         method: "PATCH",
         body: { businessId: editing.id, plan: edit.plan, until: clear ? null : edit.until },
       });
-      setNotice(res.planUntil ? `„${editing.name}”: paket vrijedi do ${fmt(res.planUntil)}` : `„${editing.name}”: datum isteka je uklonjen.`);
+      setNotice(res.planUntil ? `„${editing.name}”: paket vrijedi do ${fmt(res.planUntil)}` : `„${editing.name}”: ponovo važi 30 dana od prijave.`);
       setEditing(null);
       await load();
     } catch (e) {
@@ -198,13 +210,7 @@ export default function MasterBillingPage() {
                       <Badge tone="blue">{f.plan === "starter" ? "Starter" : "Pro"}</Badge>
                       {f.billing_provider && <Badge tone="gray">{PROVIDER[f.billing_provider] || f.billing_provider}</Badge>}
                       {st && <Badge tone={st.tone}>{st.label}</Badge>}
-                      {f.plan_until ? (
-                        <span className={`text-[11px] ${new Date(f.plan_until).getTime() < Date.now() + 7 * 86400000 ? "font-semibold text-amber-400" : "text-slate-400"}`}>Ističe {fmt(f.plan_until)}</span>
-                      ) : f.billing_provider === "free" ? (
-                        <span className="text-[11px] text-slate-400">Vlasnik platforme</span>
-                      ) : (
-                        <Badge tone="amber">Datum isteka nije postavljen</Badge>
-                      )}
+                      <span className={`text-[11px] ${accessLabel(f).soon ? "font-semibold text-amber-400" : "text-slate-400"}`}>{accessLabel(f).text}</span>
                     </div>
                   </div>
                   {f.billing_provider !== "dodo" && f.billing_provider !== "free" && (
@@ -213,7 +219,7 @@ export default function MasterBillingPage() {
                       type="button"
                       className={btnGhost}
                       onClick={() => {
-                        setEdit({ plan: f.plan === "starter" ? "starter" : "pro", until: toInput(f.plan_until) });
+                        setEdit({ plan: f.plan === "starter" ? "starter" : "pro", until: toInput(f.access_until) });
                         setEditing(f);
                       }}
                     >
@@ -241,7 +247,7 @@ export default function MasterBillingPage() {
       {editing && (
         <Modal title={`Uredi: ${editing.name || ""}`} onClose={() => !busy && setEditing(null)}>
           <div className="space-y-4">
-            <p className="text-sm text-slate-300">Postavi paket i datum do kojeg firma ima pristup (npr. kraj probe ili dogovor). Plaćanje se ovdje ne evidentira; za uplatu koristi „Potvrdi uplatu”.</p>
+            <p className="text-sm text-slate-300">Besplatnih 30 dana teče samo od dana prijave, pa ovo treba samo za poseban dogovor (npr. duža proba). Plaćanje se ovdje ne evidentira; za uplatu koristi „Potvrdi uplatu”.</p>
             <label className="block space-y-1.5">
               <span className={labelCls}>Paket</span>
               <select className={inputCls} value={edit.plan} onChange={(e) => setEdit((v) => ({ ...v, plan: e.target.value }))}>
@@ -255,7 +261,7 @@ export default function MasterBillingPage() {
             </label>
             <div className="flex flex-wrap justify-end gap-2">
               {editing.plan_until && (
-                <button type="button" className={btnGhost} disabled={busy} onClick={() => saveEdit(true)}>Ukloni datum</button>
+                <button type="button" className={btnGhost} disabled={busy} onClick={() => saveEdit(true)}>Vrati na 30 dana od prijave</button>
               )}
               <button type="button" className={btnGhost} disabled={busy} onClick={() => setEditing(null)}>Odustani</button>
               <button type="button" className={btnPrimary} disabled={busy} onClick={() => saveEdit()}>{busy ? "Spremam..." : "Sačuvaj"}</button>
@@ -268,7 +274,7 @@ export default function MasterBillingPage() {
         <Modal title={`Potvrdi uplatu: ${confirming.name || ""}`} onClose={() => !busy && setConfirming(null)}>
           <div className="space-y-4">
             <p className="text-sm text-slate-300">
-              Provjerite da je uplata s pozivom na broj <span className="font-mono text-white">{confirming.reference}</span> stigla na račun. Paket se produžava od {fmt(confirming.plan_until && Date.parse(confirming.plan_until) > Date.now() ? confirming.plan_until : new Date().toISOString())}.
+              Provjerite da je uplata s pozivom na broj <span className="font-mono text-white">{confirming.reference}</span> stigla na račun. Paket se produžava od {fmt(confirming.pay_from)}
             </p>
             <label className="block space-y-1.5">
               <span className={labelCls}>Paket</span>

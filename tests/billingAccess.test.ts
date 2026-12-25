@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bankReference, hasPaidAccess, planExpired, requiresPaymentSetup } from '../utils/billingAccess.ts';
+import { accessUntilMs, bankReference, hasPaidAccess, inFreePeriod, paymentStartMs, planExpired, requiresPaymentSetup } from '../utils/billingAccess.ts';
 import { trialDaysLeft, mapDodoStatus, verifyDodoSignature } from '../utils/dodo.ts';
 import crypto from 'node:crypto';
 
@@ -66,4 +66,18 @@ test('planExpired: istekao datum zaključava, besplatne i stare firme ne', () =>
   assert.equal(planExpired({ created_at: '2026-09-01T10:00:00Z', plan_until: null }, now), false); // stara firma
   assert.equal(planExpired({ created_at: '2026-11-21T10:00:00Z', plan_until: '2026-12-01T00:00:00Z', billing_provider: 'free' }, now), false);
   assert.equal(planExpired({ created_at: '2026-11-21T10:00:00Z', plan_until: '2026-12-01T00:00:00Z', billing_provider: 'dodo', billing_status: 'active' }, now), false);
+});
+
+test('besplatnih 30 dana teče samo od prijave; uplata ih ne pojede', () => {
+  const firm = { created_at: '2026-12-24T17:46:00Z' };
+  const at = Date.parse('2026-12-25T12:00:00Z');
+  const end = Date.parse('2027-01-23T17:46:00Z');
+  assert.equal(accessUntilMs(firm), end);
+  assert.equal(inFreePeriod(firm), true);
+  assert.equal(paymentStartMs(firm, at), end); // plaćeno usred probe: novi period kreće poslije nje
+  assert.equal(paymentStartMs({ ...firm, plan_until: '2027-03-01T00:00:00Z' }, at), Date.parse('2027-03-01T00:00:00Z'));
+  assert.equal(paymentStartMs(firm, end + 86400000), end + 86400000); // isteklo: od danas
+  assert.equal(paymentStartMs({ created_at: '2026-10-01T00:00:00Z' }, at), at); // stara firma bez isteka: od danas
+  assert.equal(inFreePeriod({ ...firm, billing_provider: 'bank', billing_status: 'active' }), false);
+  assert.equal(inFreePeriod({ billing_provider: 'free' }), false);
 });
