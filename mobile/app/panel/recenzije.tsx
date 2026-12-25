@@ -1,3 +1,4 @@
+import { count } from '../../src/plural';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { router } from 'expo-router';
@@ -81,7 +82,7 @@ export default function ReviewsPage() {
           <Stars value={avg.average} />
         </V>
         <V cls="min-w-0 flex-1" style={{ minWidth: 200 }}>
-          <T cls="text-sm text-slate-400">{avg.count ? `${avg.count} recenzija na vašoj stranici.` : 'Još nema recenzija.'}</T>
+          <T cls="text-sm text-slate-400">{avg.count ? `${count(avg.count, 'recenzija', 'recenzije', 'recenzija')} na vašoj stranici.` : 'Još nema recenzija.'}</T>
           <T cls="mt-1 text-xs text-slate-500">Nakon termina klijent na vašoj stranici dobije mogućnost da vas ocijeni. Lošu recenziju ne možete obrisati, ali možete javno odgovoriti ili je prijaviti ako je neprimjerena ili lažna.</T>
         </V>
       </V>

@@ -12,15 +12,15 @@ import { FavHeart, useFavorites } from '../src/favorites';
 
 // Omiljene firme klijenta (spremljene uz račun).
 const TEXT = {
-  bs: { title: 'Omiljene firme', sub: 'Firme koje ste označili srcem. Ostaju sačuvane i na novom telefonu.', empty: 'Još nemate omiljenih firmi. Dodirnite srce kod firme da je dodate ovdje.', login: 'Prijavite se da vidite omiljene firme.', signIn: 'Prijava', browse: 'Pogledaj firme' },
-  en: { title: 'Favourite businesses', sub: 'Businesses you marked with a heart. They stay saved on a new phone too.', empty: 'No favourites yet. Tap the heart on a business to add it here.', login: 'Sign in to see your favourites.', signIn: 'Sign in', browse: 'Browse businesses' },
+  bs: { title: 'Omiljene firme', sub: 'Firme koje ste označili srcem. Ostaju sačuvane i na novom telefonu.', empty: 'Još nemate omiljenih firmi. Dodirnite srce kod firme da je dodate ovdje.', login: 'Prijavite se da vidite omiljene firme.', signIn: 'Prijava', browse: 'Pogledaj firme', failed: 'Omiljene firme nisu učitane. Provjerite internet i pokušajte ponovo.', retry: 'Pokušaj ponovo' },
+  en: { title: 'Favourite businesses', sub: 'Businesses you marked with a heart. They stay saved on a new phone too.', empty: 'No favourites yet. Tap the heart on a business to add it here.', login: 'Sign in to see your favourites.', signIn: 'Sign in', browse: 'Browse businesses', failed: 'Favourites were not loaded. Check your internet and try again.', retry: 'Try again' },
 };
 
 export default function Omiljene() {
   const col = useC();
   const t = useT(TEXT);
   const { lang } = useLang();
-  const { list, loaded, loggedIn } = useFavorites();
+  const { list, loaded, failed, retry, loggedIn } = useFavorites();
   return (
     <View style={{ flex: 1, backgroundColor: col('#030712') }}>
       <AppHeader back />
@@ -31,6 +31,11 @@ export default function Omiljene() {
           <V cls="mt-4 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-6">
             <T cls="text-center text-sm text-slate-300">{t.login}</T>
             <P onPress={() => router.push('/prijava')} cls="rounded-xl bg-blue-600 px-6 py-3"><T cls="text-sm font-bold text-white">{t.signIn}</T></P>
+          </V>
+        ) : !loaded && failed ? (
+          <V cls="mt-4 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+            <T cls="text-center text-sm text-slate-300">{t.failed}</T>
+            <P onPress={retry} cls="rounded-xl bg-blue-600 px-6 py-3"><T cls="text-sm font-bold text-white">{t.retry}</T></P>
           </V>
         ) : !loaded ? (
           <V cls="gap-3">{[0, 1, 2].map((i) => <V key={i} cls="h-20 rounded-2xl border border-white/10 bg-[#0b0f19]" />)}</V>

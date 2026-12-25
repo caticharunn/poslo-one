@@ -1,3 +1,4 @@
+import { escapeHtml } from '../../../../utils/marketingEmail';
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeCron, withCronLock } from '../../../../utils/cronAuth';
 import { createClient } from '@supabase/supabase-js';
@@ -64,9 +65,9 @@ export async function GET(request: NextRequest) {
           html:
             '<div style="font-family:Arial,sans-serif;max-width:600px;color:#1f2937">' +
             '<h2 style="color:#2563eb">Podsjetnik na termin</h2>' +
-            '<p>Pozdrav' + (row.customer_name ? ' ' + String(row.customer_name) : '') + ', podsjećamo te da imaš termin kod <b>' + (name || 'firme') + '</b>.</p>' +
-            '<p><b>Usluga:</b> ' + String(row.service_name || '') + '<br><b>Termin:</b> ' + when + '</p>' +
-            '<p>Ako ne možeš doći, otkaži termin na vrijeme u aplikaciji POSLO ONE (Termini).</p></div>',
+            '<p>Pozdrav' + (row.customer_name ? ' ' + escapeHtml(String(row.customer_name)) : '') + ', podsjećamo vas da imate termin kod <b>' + escapeHtml(name || 'firme') + '</b>.</p>' +
+            '<p><b>Usluga:</b> ' + escapeHtml(String(row.service_name || '')) + '<br><b>Termin:</b> ' + when + '</p>' +
+            '<p>Ako ne možete doći, otkažite termin na vrijeme u aplikaciji POSLO ONE (Termini).</p></div>',
         });
         return !result.error || nativeSent > 0;
       }, async (row) => {
@@ -79,7 +80,7 @@ export async function GET(request: NextRequest) {
         }
         const time = String(row.reservation_date || '').split('T')[1]?.slice(0, 5) || '';
         return (await sendNativeToUsers(admin, [uid], {
-          title: 'Uskoro imaš termin u ' + time,
+          title: 'Uskoro imate termin u ' + time,
           body: String(row.service_name || 'Termin') + (name ? ' kod ' + name : '') + '. Vidimo se!',
           url: 'https://poslo.one/termini',
         })).sent > 0;

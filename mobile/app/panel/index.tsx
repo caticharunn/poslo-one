@@ -1,3 +1,4 @@
+import { count, plural } from '../../src/plural';
 import FreeSlots, { type SlotRes } from '../../src/panel/FreeSlots';
 import LastMinute from '../../src/panel/LastMinute';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -17,6 +18,7 @@ import { BookingLinkCard, JobsSummaryCard, MonthlyGoal } from '../../src/panel/c
 import { usePref } from '../../src/panel/prefs';
 import { useLocalSearchParams } from 'expo-router';
 import { useAccent } from '../../src/panel/theme';
+import { parsePrice } from '../../src/panel/price';
 import { CountUp, GrowBar, GrowFill, useEntry } from '../../src/panel/anim';
 
 // Kontrolna ploča (Danas): prepisano iz app/dashboard/page.tsx (TerminiHome).
@@ -24,13 +26,6 @@ import { CountUp, GrowBar, GrowFill, useEntry } from '../../src/panel/anim';
 type Res = { id: string; user_id?: string | null; customer_name: string | null; customer_phone: string | null; customer_email: string | null; service_name: string | null; reservation_date: string | null; status: string | null; price: string | number | null };
 type NewStatus = 'Potvrđeno' | 'Završeno' | 'Otkazano';
 
-function parsePrice(value: unknown) {
-  let n = String(value ?? '').replace(/[^\d,.-]/g, '');
-  if (n.includes(',')) n = n.replace(/\./g, '').replace(',', '.');
-  else n = n.replace(/\.(?=\d{3}$)/, '');
-  const p = Number.parseFloat(n);
-  return Number.isFinite(p) ? p : 0;
-}
 const norm = (v: unknown) => String(v ?? '').trim().toLocaleLowerCase('bs').replace(/đ/g, 'dj').normalize('NFD').replace(/[̀-ͯ]/g, '');
 const isCancelled = (v: unknown) => ['otkazano', 'cancelled', 'canceled', 'isteklo', 'expired'].includes(norm(v));
 const isCompleted = (v: unknown) => ['zavrseno', 'completed', 'finished'].includes(norm(v));
@@ -68,6 +63,7 @@ function Trend({ value }: { value: number | null }) {
 function untilText(d: Date) {
   const min = Math.round((d.getTime() - Date.now()) / 60000);
   if (min < 0 || min >= 12 * 60) return '';
+  if (min === 0) return ' · sada';
   return min < 60 ? ` · za ${min} min` : ` · za ${Math.floor(min / 60)} h`;
 }
 
@@ -178,7 +174,7 @@ export function TerminiHome({ view = 'home' }: { view?: 'home' | 'stats' }) {
     try {
       const res = await dashFetch('/api/dashboard');
       const d = await res.json();
-      if (!res.ok) throw new Error(d.error || 'Dashboard nije moguće učitati.');
+      if (!res.ok) throw new Error(d.error || 'Podatke nije moguće učitati.');
       const fresh: DashData = { business: d.business || {}, reservations: d.reservations || [], serviceCount: d.serviceCount || 0 };
       dashMemory[ctxBiz.id] = fresh;
       AsyncStorage.setItem(dashKey(ctxBiz.id), JSON.stringify(fresh)).catch(() => {});
@@ -228,9 +224,11 @@ export function TerminiHome({ view = 'home' }: { view?: 'home' | 'stats' }) {
     const prevMonth = `${pd.getFullYear()}-${String(pd.getMonth() + 1).padStart(2, '0')}`;
     const revenueOf = (items: Res[]) => items.reduce((s, r) => s + (isCompleted(r.status) ? parsePrice(r.price) : 0), 0);
     const todayItems = reservations.filter((r) => dateKey(r.reservation_date) === today);
-    const monthItems = reservations.filter((r) => dateKey(r.reservation_date).slice(0, 7) === month);
-    const prevItems = reservations.filter((r) => { const k = dateKey(r.reservation_date); return k.slice(0, 7) === prevMonth && Number(k.slice(8, 10)) <= now.getDate(); });
-    const customers = new Set(reservations.map((r) => String(r.user_id || r.customer_email || r.customer_phone || r.customer_name || '').trim().toLocaleLowerCase('bs')).filter(Boolean));
+    // "Ovaj mjesec" ne broji otkazane; poređenje s prošlim mjesecom gleda iste dane (1. do danas).
+    const monthItems = reservations.filter((r) => !isCancelled(r.status) && dateKey(r.reservation_date).slice(0, 7) === month);
+    const monthToDate = monthItems.filter((r) => Number(dateKey(r.reservation_date).slice(8, 10)) <= now.getDate());
+    const prevItems = reservations.filter((r) => { if (isCancelled(r.status)) return false; const k = dateKey(r.reservation_date); return k.slice(0, 7) === prevMonth && Number(k.slice(8, 10)) <= now.getDate(); });
+    const people = (items: Res[]) => new Set(items.map((r) => String(r.user_id || r.customer_email || r.customer_phone || r.customer_name || '').trim().toLocaleLowerCase('bs')).filter(Boolean)).size;
     const withDate = reservations.filter((r) => Boolean(r.reservation_date) && !Number.isNaN(new Date(r.reservation_date as string).getTime()));
     const time = (r: Res) => new Date(r.reservation_date as string).getTime();
     const upcoming = withDate.filter((r) => isOpen(r.status) && time(r) >= now.getTime()).sort((a, b) => time(a) - time(b));
@@ -260,9 +258,9 @@ export function TerminiHome({ view = 'home' }: { view?: 'home' | 'stats' }) {
       today: todayItems.length,
       todayList: todayItems.filter((r) => !isCancelled(r.status) && r.reservation_date && !Number.isNaN(new Date(r.reservation_date).getTime())).sort((a, b) => time(a) - time(b)),
       month: monthItems.length, completed: reservations.filter((r) => isCompleted(r.status)).length, cancelled,
-      cancelRate: reservations.length ? Math.round((cancelled / reservations.length) * 100) : 0, customers: customers.size,
+      cancelRate: reservations.length ? Math.round((cancelled / reservations.length) * 100) : 0, customers: people(reservations), customersMonth: people(monthItems),
       revenueToday: revenueOf(todayItems), revenueMonth, revenueTotal: revenueOf(reservations),
-      monthTrend: trendOf(monthItems.length, prevItems.length), revenueTrend: trendOf(revenueMonth, revenueOf(prevItems)),
+      monthTrend: trendOf(monthToDate.length, prevItems.length), revenueTrend: trendOf(revenueMonth, revenueOf(prevItems)),
       upcoming, pending, days, topServices, weekdays, bestHour, recent: reservations.slice(0, 5),
     };
   }, [reservations]);
@@ -339,7 +337,7 @@ export function TerminiHome({ view = 'home' }: { view?: 'home' | 'stats' }) {
 
       {/* Moj dan */}
       <V cls={PANEL}>
-        <Title title={`Danas · ${loading ? '–' : data.todayList.length} ${data.todayList.length === 1 ? 'termin' : 'termina'}`} hint={<P onPress={() => router.replace('/panel/reservations')}><T cls="text-xs font-semibold" style={{ color: A.b400 }}>Kalendar ›</T></P>} />
+        <Title title={`Danas · ${loading ? '–' : data.todayList.length} ${plural(data.todayList.length, 'termin', 'termina', 'termina')}`} hint={<P onPress={() => router.replace('/panel/reservations')}><T cls="text-xs font-semibold" style={{ color: A.b400 }}>Kalendar ›</T></P>} />
         {loading ? <V cls="h-16 rounded-lg bg-white/5" /> : data.todayList.length === 0 ? (
           <V cls="items-center rounded-lg border border-dashed border-white/10 px-4 py-8">
             <T cls="text-center text-sm font-medium text-slate-300">Danas nema zakazanih termina</T>
@@ -417,7 +415,7 @@ export function TerminiHome({ view = 'home' }: { view?: 'home' | 'stats' }) {
         <V>
           <T cls="mb-2 px-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Ovaj mjesec</T>
           <V cls="flex flex-row gap-2">
-            {[{ l: 'Prihod', v: loading ? '–' : money(data.revenueMonth) }, { l: 'Termini', v: loading ? '–' : String(data.month) }, { l: 'Klijenti', v: loading ? '–' : String(data.customers) }].map((x) => (
+            {[{ l: 'Prihod', v: loading ? '–' : money(data.revenueMonth) }, { l: 'Termini', v: loading ? '–' : String(data.month) }, { l: 'Klijenti', v: loading ? '–' : String(data.customersMonth) }].map((x) => (
               <V key={x.l} cls={`${PANEL} flex-1 px-3 py-3`}><T cls="text-[11px] text-slate-500">{x.l}</T><T cls="mt-1 text-lg font-bold text-white" numberOfLines={1}>{x.v}</T></V>
             ))}
           </V>
@@ -502,7 +500,7 @@ export function TerminiHome({ view = 'home' }: { view?: 'home' | 'stats' }) {
         ) : (
           <>
             <Bars entry={entry} height={110} items={data.weekdays.map((d) => ({ key: d.label, label: d.label, value: d.count, on: d.count === weekdayMax }))} />
-            {data.bestHour ? <T cls="mt-3 border-t border-white/[0.06] pt-3 text-xs text-slate-400">Najtraženiji sat: <T cls="font-semibold text-white">{String(data.bestHour[0]).padStart(2, '0')}:00</T> ({data.bestHour[1]} rezervacija)</T> : null}
+            {data.bestHour ? <T cls="mt-3 border-t border-white/[0.06] pt-3 text-xs text-slate-400">Najtraženiji sat: <T cls="font-semibold text-white">{String(data.bestHour[0]).padStart(2, '0')}:00</T> ({count(data.bestHour[1], 'rezervacija', 'rezervacije', 'rezervacija')})</T> : null}
           </>
         )}
       </V>

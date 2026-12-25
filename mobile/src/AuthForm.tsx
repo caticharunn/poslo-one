@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable } from 'react-native';
 import Icon from './Icon';
 import { Input, P, T, V, LG } from './ui';
-import { useLang } from './lang';
+import { useLang, useT } from './lang';
 import { supabase } from './supabase';
 import { SITE } from './theme';
 import { authErrorText } from './shared/authErrors';
@@ -14,9 +14,9 @@ import { router } from 'expo-router';
 const TEXT = {
   bs: {
     confirmEmail: 'Poslali smo vam e-mail. Otvorite link u njemu da potvrdite nalog, pa se prijavite. Provjerite i folder Spam.', loginFailed: 'Prijava nije uspjela. Pokušajte ponovo.',
-    bookings: 'POSLO ONE · rezervacije', createAccount: 'Kreiraj korisnički račun', login: 'Prijavi se',
+    bookings: 'POSLO ONE · rezervacije', createAccount: 'Napravite račun', login: 'Prijavite se',
     why: 'Vaš račun čuva rezervacije, pokazuje vaše zakazane termine i omogućava brže ponovno zakazivanje.',
-    fullName: 'Ime i prezime', password: 'Lozinka', wait: 'Molimo sačekajte...', register: 'Registruj se',
+    fullName: 'Ime i prezime', email: 'E-mail', password: 'Lozinka', wait: 'Molimo sačekajte...', register: 'Registrujte se',
     haveAccount: 'Već imate račun? Prijavite se', or: 'ili', google: 'Nastavi s Googleom', noAccount: 'Nemate račun? Registrujte se', forgot: 'Zaboravili ste lozinku?',
     news: 'Želim primati novosti i ponude od POSLO ONE na e-mail. Odjava je moguća bilo kada.',
   },
@@ -24,7 +24,7 @@ const TEXT = {
     confirmEmail: 'Check your email and confirm your account, then log in.', loginFailed: 'Login failed. Please try again.',
     bookings: 'POSLO ONE · bookings', createAccount: 'Create an account', login: 'Log in',
     why: 'Your account keeps your bookings, shows your appointments and makes booking again faster.',
-    fullName: 'Full name', password: 'Password', wait: 'Please wait...', register: 'Sign up',
+    fullName: 'Full name', email: 'Email', password: 'Password', wait: 'Please wait...', register: 'Sign up',
     haveAccount: 'Already have an account? Log in', or: 'or', google: 'Continue with Google', noAccount: "Don't have an account? Sign up", forgot: 'Forgot password?',
     news: 'I want to receive news and offers from POSLO ONE by email. You can unsubscribe anytime.',
   },
@@ -34,7 +34,7 @@ const inputClass = 'mt-2 w-full rounded-xl border border-[#16264a] bg-[#050a18] 
 
 export default function AuthForm({ onDone }: { onDone?: () => void }) {
   const { lang } = useLang();
-  const t = TEXT[lang];
+  const t = useT(TEXT);
   const [isRegistering, setIsRegistering] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -117,7 +117,7 @@ export default function AuthForm({ onDone }: { onDone?: () => void }) {
           {isRegistering ? (
             <V><T cls="text-sm text-slate-300">{t.fullName}</T><Input value={name} onChangeText={setName} autoComplete="name" cls={inputClass} /></V>
           ) : null}
-          <V><T cls="text-sm text-slate-300">Email</T><Input value={email} onChangeText={setEmail} autoComplete="email" keyboardType="email-address" autoCapitalize="none" textContentType="emailAddress" cls={inputClass} /></V>
+          <V><T cls="text-sm text-slate-300">{t.email}</T><Input value={email} onChangeText={setEmail} autoComplete="email" keyboardType="email-address" autoCapitalize="none" textContentType="emailAddress" cls={inputClass} /></V>
           <V>
             <T cls="text-sm text-slate-300">{t.password}</T>
             <V cls="relative">

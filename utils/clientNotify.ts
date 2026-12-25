@@ -43,7 +43,7 @@ export function buildClientMessage(kind: ClientNotifyKind, partnerName: string, 
     cancelled: {
       subject: `Termin otkazan - ${partnerName}`,
       title: 'Vaš termin je otkazan',
-      text: 'Firma je otkazala ovaj termin. Za novi termin ili dodatna pitanja kontaktirajte firmu ili zakažite ponovo preko platforme.',
+      text: 'Firma je otkazala ovaj termin. Za novi termin ili dodatna pitanja kontaktirajte firmu ili zakažite ponovo u aplikaciji POSLO ONE.',
     },
     declined: {
       subject: `Zahtjev za termin nije prihvaćen - ${partnerName}`,

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView } from 'react-native';
-import { T, V } from '../../src/ui';
+import { P, T, V } from '../../src/ui';
+import { count } from '../../src/plural';
 import { cachedJson, dashFetch } from '../../src/panel/business';
 import { useAccent } from '../../src/panel/theme';
 import { HIDE_PRICING } from '../../src/store';
@@ -19,16 +20,22 @@ const STATUS_TEXT: Record<string, string> = {
   active: 'Aktivna', pending: 'Čeka potvrdu', paid: 'Plaćeno unaprijed', bank_pending: 'Čeka uplatu', cancelled: 'Otkazana', suspended: 'Zaustavljena (neuspjela naplata)', expired: 'Istekla',
 };
 const planName = (p: string | null | undefined) => (p === 'pro' ? 'Pro' : 'Starter');
+const days = (n: number) => count(Math.max(0, n), 'dan', 'dana', 'dana');
 const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
 
 export default function BillingPage() {
   const A = useAccent();
   const [s, setS] = useState<Status | null>(() => cachedJson<Status>('/api/billing/status') || null);
   const [refreshing, setRefreshing] = useState(false);
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
     try {
       const res = await dashFetch('/api/billing/status');
-      if (res.ok) setS((await res.json()) as Status);
+      if (!res.ok) throw new Error('status');
+      setS((await res.json()) as Status);
+      setFailed(false);
+    } catch {
+      setFailed(true);
     } finally {
       setRefreshing(false);
     }
@@ -51,23 +58,22 @@ export default function BillingPage() {
   let summary = 'Nemate aktivnu pretplatu.';
   if (s) {
     if (free) summary = 'Trajno besplatan pristup. Ništa ne plaćate.';
-    else if (paidOnce && s.planUntil) summary = `Plaćeno do ${fmt(s.planUntil)}. Nema automatskog obnavljanja${daysLeft !== null && daysLeft <= 7 ? ` – ističe za ${daysLeft} ${daysLeft === 1 ? 'dan' : 'dana'}, produžite paket ispod.` : ', podsjetit ćemo vas prije isteka.'}`;
-    else if (dodoSub && active && s.planUntil) summary = s.trialDaysLeft > 0 ? `Besplatni period traje još ${s.trialDaysLeft} ${s.trialDaysLeft === 1 ? 'dan' : 'dana'}. Prva naplata oko ${fmt(s.planUntil)}.` : `Sljedeća naplata oko ${fmt(s.planUntil)}.`;
+    else if (paidOnce && s.planUntil) summary = `Plaćeno do ${fmt(s.planUntil)}. Nema automatskog obnavljanja${daysLeft !== null && daysLeft <= 7 ? ` – ističe za ${days(daysLeft)}. Za produženje nam pišite na info@poslo.one.` : ', podsjetit ćemo vas prije isteka.'}`;
+    else if (dodoSub && active && s.planUntil) summary = s.trialDaysLeft > 0 ? `Besplatni period traje još ${days(s.trialDaysLeft)}. Prva naplata oko ${fmt(s.planUntil)}.` : `Sljedeća naplata oko ${fmt(s.planUntil)}.`;
     else if (s.billingStatus === 'cancelled' && s.planUntil) summary = `Pretplata je otkazana. Paket vrijedi do ${fmt(s.planUntil)}.`;
     else if (onBank && active && s.planUntil) summary = `Plaćeno uplatnicom do ${fmt(s.planUntil)}.`;
     else if (onBank) summary = `Plaćanje uplatnicom. ${s.planUntil ? `Paket vrijedi do ${fmt(s.planUntil)}, a uplata se potvrđuje kad stigne na račun.` : 'Uplata se potvrđuje kad stigne na račun.'}`;
     else if (active && s.planUntil) summary = `Sljedeća naplata oko ${fmt(s.planUntil)}.`;
-    else if (s.billingStatus === 'suspended') summary = 'Naplata nije uspjela. Ažurirajte karticu preko „Upravljaj pretplatom”.';
-    else if (s.requiresPayment) summary = 'Besplatni period je istekao. Izaberite paket da nastavite, vaši podaci su sačuvani.';
-    else if (!provider && s.accessUntil && daysLeft !== null && daysLeft > 0) summary = `Besplatni period traje do ${fmt(s.accessUntil)} (još ${daysLeft} ${daysLeft === 1 ? 'dan' : 'dana'}).`;
-    else if (s.trialDaysLeft > 0) summary = `Besplatni period traje još ${s.trialDaysLeft} ${s.trialDaysLeft === 1 ? 'dan' : 'dana'}.`;
+    else if (s.billingStatus === 'suspended') summary = 'Naplata nije uspjela. Pišite nam na info@poslo.one da je riješimo.';
+    else if (s.requiresPayment) summary = 'Besplatni period je istekao. Vaši podaci su sačuvani. Za nastavak nam pišite na info@poslo.one.';
+    else if (!provider && s.accessUntil && daysLeft !== null && daysLeft > 0) summary = `Besplatni period traje do ${fmt(s.accessUntil)} (još ${days(daysLeft)}).`;
+    else if (s.trialDaysLeft > 0) summary = `Besplatni period traje još ${days(s.trialDaysLeft)}.`;
   }
   // iOS: samo stanje paketa, bez naplate, kartica i poziva na kupovinu (pravila App Storea).
   if (s && HIDE_PRICING) {
-    const dl = (n: number) => `${n} ${n === 1 ? 'dan' : 'dana'}`;
     if (free) summary = 'Trajno besplatan pristup.';
     else if (s.requiresPayment) summary = 'Pristup panelu trenutno nije aktivan. Vaši podaci su sačuvani.';
-    else if (s.trialDaysLeft > 0) summary = `Besplatni period traje još ${dl(s.trialDaysLeft)}.`;
+    else if (s.trialDaysLeft > 0) summary = `Besplatni period traje još ${days(s.trialDaysLeft)}.`;
     else if (!provider && s.accessUntil && daysLeft !== null && daysLeft > 0) summary = `Besplatni period traje do ${fmt(s.accessUntil)}.`;
     else if (s.planUntil) summary = `Paket vrijedi do ${fmt(s.planUntil)}.`;
     else summary = 'Paket je aktivan.';
@@ -84,7 +90,12 @@ export default function BillingPage() {
       ) : null}
       <V cls={PANEL}>
         <T cls="text-xs font-medium uppercase tracking-wider text-slate-400">Trenutno</T>
-        {!s ? <V cls="mt-3 h-12 rounded-lg bg-white/5" /> : (
+        {!s && failed ? (
+          <V cls="mt-2 gap-3">
+            <T cls="text-sm text-slate-300">Podatke o paketu nije moguće učitati. Provjerite internet i pokušajte ponovo.</T>
+            <P onPress={() => { setFailed(false); void load(); }} cls="self-start rounded-[10px] bg-blue-500 px-4 py-2.5"><T cls="text-sm font-semibold text-white">Pokušaj ponovo</T></P>
+          </V>
+        ) : !s ? <V cls="mt-3 h-12 rounded-lg bg-white/5" /> : (
           <V cls="mt-2">
             <T display cls="text-2xl font-bold text-white">
               {planName(s.plan)}

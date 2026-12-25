@@ -98,9 +98,9 @@ function CompactList({ packages, selected, onPick, t, width, thumbs }: { package
                 {pkg.badge ? <T cls="mb-0.5 text-[10px] font-bold uppercase tracking-widest text-blue-400">{pkg.badge}</T> : null}
                 <T cls="text-base font-bold text-white" numberOfLines={on ? undefined : 2}>{pkg.name}</T>
                 <V cls="mt-0.5 flex flex-row items-center gap-1">
-                  <Icon name="clock" size={12} color="#9ca3af" />
-                  <T cls="text-[11px] font-semibold text-gray-400">{pkg.duration}</T>
-                  {!on && hasMore ? <T cls="text-[11px] text-gray-500"> · {t.moreInfo}</T> : null}
+                  {pkg.duration ? <Icon name="clock" size={12} color="#9ca3af" /> : null}
+                  {pkg.duration ? <T cls="text-[11px] font-semibold text-gray-400">{pkg.duration}</T> : null}
+                  {!on && hasMore ? <T cls="text-[11px] text-gray-500">{pkg.duration ? ' · ' : ''}{t.moreInfo}</T> : null}
                 </V>
               </V>
               <V cls="items-end gap-1.5">
@@ -137,7 +137,7 @@ function BigCard({ pkg, on, onPick, t, width, stay }: { pkg: Pkg; on: boolean; o
               </V>
             ) : null}
             <T cls={`${stay ? 'text-2xl' : 'text-xl'} font-extrabold text-white`}>{pkg.name}</T>
-            {!stay ? (
+            {!stay && pkg.duration ? (
               <V cls="mt-1 flex flex-row items-center gap-1">
                 <Icon name="clock" size={14} color="#9ca3af" />
                 <T cls="text-[11px] font-semibold text-gray-400">{t.duration}: </T>

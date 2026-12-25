@@ -42,11 +42,11 @@ export default function CalendarSync({ onChanged }: { onChanged?: () => void }) 
   return (
     <V cls="rounded-[14px] border border-white/[0.06] bg-gray-900 p-4">
       <T cls="text-base font-semibold text-white">Booking.com kalendar</T>
-      <T cls="mt-1 text-sm text-slate-400">Rezervacije sa Bookinga se same zatvore u POSLO ONE, svake 2 minute.</T>
+      <T cls="mt-1 text-sm text-slate-400">Rezervacije s Bookinga se same upišu u POSLO ONE, svake 2 minute.</T>
       {err ? <T cls="mt-3 text-sm text-red-300">{err}</T> : null}
       {msg ? <T cls="mt-3 text-sm text-emerald-400">{msg}</T> : null}
       {units === null ? <V cls="mt-4 h-20 rounded-xl bg-white/[0.03]" /> : units.length === 0 ? (
-        <T cls="mt-4 text-sm text-slate-400">Prvo dodajte smještajne jedinice u Usluge.</T>
+        <T cls="mt-4 text-sm text-slate-400">Prvo dodajte smještaj u „Smještajne jedinice”.</T>
       ) : (
         <V cls="mt-4 gap-4">
           {units.map((u) => (
@@ -88,7 +88,7 @@ export default function CalendarSync({ onChanged }: { onChanged?: () => void }) 
             '4. Zalijepite ga ovdje kod tog apartmana i stisnite Poveži.',
           ]} />
           <Guide title="Šta radi, a šta ne" items={[
-            '• Rezervacija sa Bookinga se ovdje zatvori za oko 2 minute.',
+            '• Rezervacija s Bookinga se ovdje upiše za oko 2 minute.',
             '• Prenose se samo zauzeti dani, bez imena gosta i cijene.',
             '• Otkazano na Bookingu se ovdje samo oslobodi.',
             '• Rezervacija preko POSLO ONE ne ide sama na Booking.',

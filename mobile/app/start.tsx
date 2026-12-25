@@ -30,7 +30,7 @@ const TEXT = {
     cats: ['Frizeri', 'Praonice', 'Apartmani', 'Zdravlje', 'Solari', 'Gradnja'],
     search: 'Frizer u Mostaru…', confirmed: 'Termin je potvrđen', confirmedSub: 'Sutra u 10:30 · dobit ćeš podsjetnik',
     reminder: 'Podsjetnik', reminderSub: 'Tvoj termin je sutra u 10:30',
-    welcome: 'Dobro došao', welcomeSub: 'Prijavi se da zakažeš prvi termin.',
+    welcome: 'Dobro došli', welcomeSub: 'Prijavi se da zakažeš prvi termin.',
     appleError: 'Prijava s Appleom nije uspjela. Pokušaj ponovo.', guest: 'Nastavi bez prijave',
     google: 'Nastavi s Googleom', email: 'Prijavi se e-mailom', owner: 'Imaš firmu?', register: 'Registruj je besplatno',
     googleError: 'Prijava s Googleom nije uspjela. Pokušaj ponovo.',

@@ -1,11 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { PublicEmployee } from './shared/employees';
+import { JOBS_CATEGORIES, STAY_SLUG } from './shared/panelMode';
 import { SITE } from './theme';
 import { supabase } from './supabase';
 
 // Aplikacija koristi iste API rute kao poslo.one, pa su podaci isti na webu, iOS-u i Androidu.
 
-export type CatalogBusiness = { slug: string; name: string; city: string; category: string; logo_url: string; rating?: number; reviews?: number; certified?: boolean; sponsored?: boolean };
+export type CatalogBusiness = { slug: string; name: string; city: string; category: string; logo_url: string; rating?: number; reviews?: number; certified?: boolean; sponsored?: boolean; inquiry?: boolean };
+
+// Šta klijent radi kod firme: zakazuje termin, rezerviše noćenje ili šalje upit (sve usluge "na upit").
+export const ctaOf = (b: { category: string; inquiry?: boolean }): 'book' | 'stay' | 'inquiry' =>
+  b.category === STAY_SLUG ? 'stay' : b.inquiry || JOBS_CATEGORIES.includes(b.category) ? 'inquiry' : 'book';
 
 export type Service = {
   id: string;
@@ -42,6 +47,7 @@ export type MyReservation = {
   service_name: string;
   price: string | number | null;
   reservation_date: string;
+  duration_minutes?: number | null;
   status: string;
   business_name: string;
   business_slug: string;
@@ -121,8 +127,8 @@ export async function getTaken(slug: string) {
   return r.data || [];
 }
 
-export async function book(input: { slug: string; service: Service; date: string; time: string; durationMinutes: number; employeeId?: string }) {
-  const r = await json<{ data?: { id: string; status?: string }[] }>(
+export async function book(input: { slug: string; service: Service; date: string; time: string; durationMinutes: number; employeeId?: string; lang?: 'bs' | 'en' }) {
+  const r = await json<{ data?: { id: string; status?: string; price?: string | number | null }[] }>(
     await net(`${SITE}/api/narudzbe`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
@@ -133,7 +139,7 @@ export async function book(input: { slug: string; service: Service; date: string
         reservation_date: `${input.date}T${input.time}:00`,
         duration_minutes: input.durationMinutes,
         ...(input.employeeId ? { employee_id: input.employeeId } : {}),
-        lang: 'bs',
+        lang: input.lang || 'bs',
         status: 'Na čekanju',
       }),
     }),
@@ -175,7 +181,7 @@ export function logoOf(url: string | null | undefined, slug?: string | null): st
   return u.startsWith('/') ? `${SITE}${u}` : u;
 }
 
-export type OwnerSummary = { name: string; logo: string | null; slug: string; today: number; newInquiries: number; state?: 'active' | 'pending' | 'expired' };
+export type OwnerSummary = { name: string; logo: string | null; slug: string; today: number; newInquiries: number; jobs?: boolean; stay?: boolean; state?: 'active' | 'pending' | 'expired' };
 
 // Kartica "Tvoj biznis" na početnoj (isti API kao na webu); null ako korisnik nema firmu.
 export async function ownerSummary(): Promise<OwnerSummary | null> {
@@ -224,13 +230,13 @@ export async function postReview(slug: string, rating: number, comment: string) 
   }));
 }
 
-export async function bookStay(input: { slug: string; serviceId: string; serviceName: string; checkIn: string; checkOut: string; checkInAt: string; rate?: 'flex' | 'nonref' }) {
-  const r = await json<{ data?: { id: string; status?: string }[] }>(await net(`${SITE}/api/narudzbe`, {
+export async function bookStay(input: { slug: string; serviceId: string; serviceName: string; checkIn: string; checkOut: string; checkInAt: string; rate?: 'flex' | 'nonref'; lang?: 'bs' | 'en' }) {
+  const r = await json<{ data?: { id: string; status?: string; price?: string | number | null }[] }>(await net(`${SITE}/api/narudzbe`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
     body: JSON.stringify({
       business_slug: input.slug, service_id: input.serviceId, service_name: input.serviceName,
-      reservation_date: `${input.checkIn}T${input.checkInAt}:00`, stay: { check_in: input.checkIn, check_out: input.checkOut, rate: input.rate || 'flex' }, lang: 'bs', status: 'Na čekanju',
+      reservation_date: `${input.checkIn}T${input.checkInAt}:00`, stay: { check_in: input.checkIn, check_out: input.checkOut, rate: input.rate || 'flex' }, lang: input.lang || 'bs', status: 'Na čekanju',
     }),
   }));
   return r.data?.[0];

@@ -3,6 +3,7 @@ import { Pressable } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Icon from '../Icon';
 import { Input, P, T, V } from '../ui';
+import { useT } from '../lang';
 import { postReview, reviewsFor, type ReviewsData } from '../api';
 import { Stars } from './Stars';
 
@@ -15,7 +16,7 @@ const TEXT = {
     once: 'Recenziju objavljujete jednom i poslije je nije moguće mijenjati.', placeholder: 'Kako ste bili zadovoljni? (nije obavezno)',
     send: 'Objavi recenziju', sending: 'Slanje...', thanks: 'Hvala! Vaša recenzija je objavljena.',
     onlyClients: 'Recenziju mogu ostaviti klijenti nakon termina kod ove firme.', signIn: 'Prijavite se i nakon termina ostavite recenziju.',
-    reply: 'Odgovor firme', more: 'Prikaži još',
+    reply: 'Odgovor firme', more: 'Prikaži još', error: 'Recenzija nije objavljena. Pokušajte ponovo.',
   },
   en: {
     title: 'Reviews', none: 'No reviews yet. Be the first after your appointment.',
@@ -24,7 +25,7 @@ const TEXT = {
     once: 'You can post a review once and it cannot be changed afterwards.', placeholder: 'How satisfied were you? (optional)',
     send: 'Post review', sending: 'Sending...', thanks: 'Thank you! Your review is published.',
     onlyClients: 'Reviews can be left by clients after an appointment with this business.', signIn: 'Sign in and leave a review after your appointment.',
-    reply: 'Response from the business', more: 'Show more',
+    reply: 'Response from the business', more: 'Show more', error: 'The review was not posted. Please try again.',
   },
 };
 
@@ -34,7 +35,7 @@ const fmtDate = (iso: string) => {
 };
 
 export default function Reviews({ slug, lang, onLoaded }: { slug: string; lang: 'bs' | 'en'; onLoaded?: () => void }) {
-  const t = TEXT[lang];
+  const t = useT(TEXT);
   const [data, setData] = useState<ReviewsData | null>(null);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
@@ -62,7 +63,7 @@ export default function Reviews({ slug, lang, onLoaded }: { slug: string; lang: 
       setMsg(t.thanks);
       await load();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Greška');
+      setErr(e instanceof Error ? e.message : t.error);
       void load(); // npr. recenzija je već objavljena s drugog uređaja
     } finally {
       setBusy(false);
@@ -76,7 +77,7 @@ export default function Reviews({ slug, lang, onLoaded }: { slug: string; lang: 
         <T display cls="text-xl font-bold text-white">{t.title}</T>
         {data.count > 0 ? (
           <V cls="flex items-center gap-2">
-            <T cls="text-2xl font-extrabold text-white">{data.average.toFixed(1).replace('.', ',')}</T>
+            <T cls="text-2xl font-extrabold text-white">{lang === 'en' ? data.average.toFixed(1) : data.average.toFixed(1).replace('.', ',')}</T>
             <V>
               <Stars value={data.average} />
               <T cls="text-[11px] text-gray-400">{t.reviews(data.count)}</T>

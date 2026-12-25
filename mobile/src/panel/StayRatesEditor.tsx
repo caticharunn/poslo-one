@@ -38,7 +38,7 @@ export default function StayRatesEditor({ value, onChange, base }: { value: Stay
   return (
     <V cls="gap-3 rounded-xl border border-white/10 p-3">
       <T cls="text-sm font-semibold text-white">Cijene po noći</T>
-      <T cls="text-[11px] text-slate-500">Osnovna cijena je cijena usluge ispod{base ? ` (${base} KM)` : ''}. Sve ostalo je neobavezno.</T>
+      <T cls="text-[11px] text-slate-500">Osnovna cijena je cijena upisana iznad{base ? ` (${base} KM)` : ''}. Sve ostalo je neobavezno.</T>
 
       <V><T cls="text-xs font-medium text-slate-300">Petak i subota (KM po noći)</T>
         <Input cls={INPUT} keyboardType="decimal-pad" placeholder="kao osnovna" value={weekend} onChangeText={(v) => { setWeekend(v); emit({ weekend: v }); }} /></V>

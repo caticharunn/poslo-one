@@ -100,7 +100,7 @@ export function Breaks({ schedule, setSchedule, workDays, disabled }: { schedule
   return (
     <V>
       <T cls="text-[13px] font-semibold text-slate-200">Pauza tokom dana</T>
-      <T cls="mt-0.5 text-[11px] text-slate-500">U pauzi niko ne može zakazati, a ni termin koji bi upao u nju.</T>
+      <T cls="mt-0.5 text-[11px] text-slate-500">U pauzi niko ne može zakazati. Ne nudi se ni termin koji bi trajao preko nje.</T>
       {breaks.length > 0 ? (
         <V cls="mt-3 flex flex-row flex-wrap gap-2">
           {breaks.map((b, i) => <Chip key={`${b.start}-${b.end}-${i}`} text={`${b.start}–${b.end} · ${daysLabel(b.days)}`} tone="border-blue-500/30 bg-blue-500/10" textTone="text-blue-100" x={A.b300} label={`Ukloni pauzu ${b.start}–${b.end}`} onRemove={() => !disabled && setSchedule((s) => ({ ...s, breaks: (s.breaks || []).filter((_, j) => j !== i) }))} />)}

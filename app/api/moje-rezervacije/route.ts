@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
 
         const result = await supabase
             .from('reservations')
-            .select('id, business_id, service_name, price, reservation_date, status')
+            .select('id, business_id, service_name, price, reservation_date, duration_minutes, status')
             .eq('user_id', user.id)
             .order('reservation_date', { ascending: true });
         if (result.error) throw result.error;
@@ -47,6 +47,7 @@ export async function GET(request: NextRequest) {
             service_name: r.service_name,
             price: r.price,
             reservation_date: r.reservation_date,
+            duration_minutes: r.duration_minutes,
             status: r.status,
             business_name: names[r.business_id] || '',
             business_slug: meta[r.business_id]?.slug || '',

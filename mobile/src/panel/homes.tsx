@@ -1,3 +1,4 @@
+import { count } from '../plural';
 import React, { useMemo, useState } from 'react';
 import { Linking, ScrollView } from 'react-native';
 import { router } from 'expo-router';
@@ -18,7 +19,7 @@ import { CHECK_OUT_TIME, checkInTime } from '../shared/stay';
 
 const km = (n: number) => `${n.toLocaleString('bs-BA', { maximumFractionDigits: 2 })} KM`;
 const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
-const greeting = () => { const h = new Date().getHours(); return h < 11 ? 'Dobro jutro' : h < 18 ? 'Dobar dan' : 'Dobro veče'; };
+const greeting = () => { const h = new Date().getHours(); return h >= 5 && h < 11 ? 'Dobro jutro' : h >= 11 && h < 18 ? 'Dobar dan' : 'Dobro veče'; };
 
 function Hero({ title, sub, action, stats, loading }: { title: string; sub: string; action: React.ReactNode; stats: { label: string; value: string; hint: string; tone?: string }[]; loading: boolean }) {
   // Verzija 2: pozdrav bez kartice, ispod mirne kartice s brojevima.
@@ -64,7 +65,7 @@ function ago(iso?: string | null) {
   const h = Math.round(min / 60);
   if (h < 24) return `prije ${h} h`;
   const d = Math.round(h / 24);
-  return d === 1 ? 'jučer' : `prije ${d} dana`;
+  return d === 1 ? 'jučer' : `prije ${count(d, 'dan', 'dana', 'dana')}`;
 }
 
 export function JobsHome() {
@@ -104,7 +105,7 @@ export function JobsHome() {
     { label: 'Novi upiti', value: String(byStage.new?.length || 0), hint: 'čekaju vaš odgovor', tone: (byStage.new?.length || 0) > 0 ? 'text-amber-300' : 'text-white' },
     { label: 'Ponude čekaju', value: String(byStage.offer?.length || 0), hint: offerValue ? `vrijednost ${km(offerValue)}` : 'poslane ponude' },
     { label: 'Dogovoreni poslovi', value: String(byStage.agreed?.length || 0), hint: sum.owed ? `klijenti duguju ${km(sum.owed)}` : 'u toku' },
-    { label: 'Zarada ovaj mjesec', value: km(sum.monthRevenue), hint: `dobit ${km(sum.monthProfit)}` },
+    { label: 'Naplaćeno ovaj mjesec', value: km(sum.monthRevenue), hint: `čista zarada ${km(sum.monthProfit)}` },
   ];
   return (
     <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 12 }}>
@@ -150,7 +151,7 @@ export function JobsHome() {
             );
           })}
         </V>
-        <T cls="mt-3 text-xs text-slate-400">Ove godine: {sum.yearDone} završenih poslova · {km(sum.yearRevenue)} naplaćeno</T>
+        <T cls="mt-3 text-xs text-slate-400">Ove godine: {count(sum.yearDone, 'završen posao', 'završena posla', 'završenih poslova')} · {km(sum.yearRevenue)} naplaćeno</T>
       </V>
       <LinkCard />
     </ScrollView>
@@ -158,7 +159,7 @@ export function JobsHome() {
 }
 
 const DOW = ['Ned', 'Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub'];
-const COLORS = ['bg-blue-500', 'bg-violet-500', 'bg-emerald-500', 'bg-amber-500', 'bg-pink-500', 'bg-cyan-500'];
+const COLORS = ['bg-blue-500', 'bg-violet-500', 'bg-emerald-500', 'bg-pink-500', 'bg-cyan-500']; // bez narandžaste: ona znači "zaključano"
 const weekday = (k: string) => { const [y, m, d] = k.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
 
 export function OccupancyGrid({ rows, units, start, days, closed, today, onToggleClosed }: { rows: StayRes[]; units: string[]; start: string; days: number; closed: string[]; today: string; onToggleClosed?: (day: string) => void }) {
@@ -207,12 +208,12 @@ export function OccupancyGrid({ rows, units, start, days, closed, today, onToggl
           })}
         </V>
       </ScrollView>
-      <T cls="mt-3 text-[11px] text-slate-400">Obojeno: gosti (klik za detalje) · Šrafirano: zaključano{onToggleClosed ? ' · Klik na datum gore zaključava ili otključava cijeli dan' : ''}</T>
+      <T cls="mt-3 text-[11px] text-slate-400">Obojeno: gosti (dodirnite za detalje) · Narandžasto: zaključano{onToggleClosed ? ' · Dodir na datum gore zaključava ili otključava cijeli dan' : ''}</T>
       {picked && range ? (
         <V cls="mt-3 flex flex-row flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-white/[0.04] p-3">
           <T cls="text-sm font-semibold text-white">{picked.customer_name || 'Gost'}</T>
           <T cls="text-sm text-slate-300">{picked.service_name}</T>
-          <T cls="text-sm text-slate-300">{range.checkIn.split('-').reverse().join('.')}. – {range.checkOut.split('-').reverse().join('.')}. · {range.nights} {range.nights === 1 ? 'noć' : 'noći'}</T>
+          <T cls="text-sm text-slate-300">{range.checkIn.split('-').reverse().join('.')}. – {range.checkOut.split('-').reverse().join('.')}. · {count(range.nights, 'noć', 'noći', 'noći')}</T>
           {picked.price ? <T cls="text-sm text-blue-300">{String(picked.price)}</T> : null}
           {picked.customer_phone ? <T cls="text-sm font-semibold text-blue-300" onPress={() => Linking.openURL(`tel:${picked.customer_phone}`)}>{picked.customer_phone}</T> : null}
           <P onPress={() => setPicked(null)} cls="ml-auto"><T cls="text-xs text-slate-400">Zatvori</T></P>
@@ -233,7 +234,7 @@ function GuestRow({ r, tag, tone, text, first }: { r: StayRes; tag: string; tone
       <V cls={`rounded-md px-2 py-0.5 ${tone}`}><T cls={`text-[11px] font-bold ${text}`}>{tag}</T></V>
       <V cls="min-w-0 flex-1">
         <T cls="text-sm font-semibold text-white" numberOfLines={1}>{r.customer_name || 'Gost'}</T>
-        <T cls="text-xs text-slate-400" numberOfLines={1}>{r.service_name}{range ? ` · ${range.nights} ${range.nights === 1 ? 'noć' : 'noći'}` : ''}</T>
+        <T cls="text-xs text-slate-400" numberOfLines={1}>{r.service_name}{range ? ` · ${count(range.nights, 'noć', 'noći', 'noći')}` : ''}</T>
       </V>
       {r.customer_phone ? <P onPress={() => Linking.openURL(`tel:${r.customer_phone}`)} accessibilityLabel="Nazovi" cls="h-9 w-9 items-center justify-center rounded-lg bg-white/[0.05]"><Icon name="phone" size={16} color={A.b300} /></P> : null}
     </V>

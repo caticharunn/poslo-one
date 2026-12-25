@@ -1,10 +1,13 @@
+import { count } from '../plural';
 import React, { useEffect, useState } from 'react';
 import { Linking } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import Icon from '../Icon';
 import { Input, P, T, V, LG } from '../ui';
-import { cachedJson, dashFetch } from './business';
+import { cachedJson, dashFetch, useBusiness } from './business';
+import { categoryOf } from '../shared/catalog';
+import { panelModeOf } from '../shared/panelMode';
 import { usePref } from './prefs';
 import QR from './QR';
 import { summarizeJobs, type JobRow } from '../shared/jobs';
@@ -17,8 +20,17 @@ const INPUT = 'mt-2 w-full rounded-[8px] bg-white/[0.05] px-3 py-2.5 text-base t
 const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
 const fmt = (n: number) => `${n.toLocaleString('bs-BA', { maximumFractionDigits: 2 })} KM`;
 
+// Tekst kartice zavisi od vrste firme: termini, smještaj ili upiti.
+const LINK_TEXT = {
+  termini: { title: 'Link za rezervacije', hint: 'Zalijepite link na kojem klijenti zakazuju termin', wa: 'Zakažite termin online', qr: 'Klijent skenira telefonom i odmah zakaže.' },
+  smjestaj: { title: 'Link za rezervacije', hint: 'Zalijepite link na kojem gosti rezervišu smještaj', wa: 'Rezervišite smještaj online', qr: 'Gost skenira telefonom i odmah rezerviše.' },
+  poslovi: { title: 'Link za upite', hint: 'Zalijepite link na kojem vam klijenti šalju upite', wa: 'Pošaljite nam upit online', qr: 'Klijent skenira telefonom i odmah pošalje upit.' },
+};
+
 export function BookingLinkCard({ link, defaultLink = '', onSave }: { link: string; defaultLink?: string; onSave: (l: string) => void }) {
   const A = useAccent();
+  const { business } = useBusiness();
+  const text = LINK_TEXT[panelModeOf(categoryOf(business.category), business.jobs_enabled)];
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [copied, setCopied] = useState(false);
@@ -39,14 +51,14 @@ export function BookingLinkCard({ link, defaultLink = '', onSave }: { link: stri
       <V cls="mb-4 flex flex-row items-start gap-3">
         <V cls="h-8 w-8 items-center justify-center rounded-lg bg-blue-500/10"><Icon name="link" size={16} color={A.b400} /></V>
         <V cls="flex-1">
-          <T cls="text-sm font-semibold text-white">Link za rezervacije</T>
+          <T cls="text-sm font-semibold text-white">{text.title}</T>
           <T cls="mt-0.5 text-xs text-slate-400">Podijelite ga na Instagramu i WhatsAppu ili odštampajte QR kod za radnju.</T>
         </V>
       </V>
       {isEditing ? (
         <V cls="gap-3">
           <V>
-            <T cls="text-xs font-medium text-slate-300">Zalijepite link na kojem klijenti zakazuju termin</T>
+            <T cls="text-xs font-medium text-slate-300">{text.hint}</T>
             <Input cls={INPUT} keyboardType="url" autoCapitalize="none" value={draft} onChangeText={setDraft} onSubmitEditing={save} placeholder="https://poslo.one/..." />
           </V>
           <V cls="flex flex-row gap-2">
@@ -59,7 +71,7 @@ export function BookingLinkCard({ link, defaultLink = '', onSave }: { link: stri
           <V cls="rounded-[8px] border border-white/10 bg-gray-950/70 px-3 py-2.5"><T cls="text-sm text-blue-300" numberOfLines={1}>{link}</T></V>
           <V cls="flex flex-row flex-wrap items-center gap-2">
             <P onPress={copy} cls={BTN}><Icon name={copied ? 'check' : 'copy'} size={16} color={A.b400} /><T cls="text-sm font-medium text-slate-200">{copied ? 'Kopirano' : 'Kopiraj'}</T></P>
-            <P onPress={() => Linking.openURL(`https://wa.me/?text=${encodeURIComponent(`Zakažite termin online: ${link}`)}`)} cls={BTN}><Icon name="message" size={16} color="#34d399" /><T cls="text-sm font-medium text-slate-200">WhatsApp</T></P>
+            <P onPress={() => Linking.openURL(`https://wa.me/?text=${encodeURIComponent(`${text.wa}: ${link}`)}`)} cls={BTN}><Icon name="message" size={16} color="#34d399" /><T cls="text-sm font-medium text-slate-200">WhatsApp</T></P>
             <P onPress={() => setShowQr((v) => !v)} cls={BTN}><Icon name="qr" size={16} color={A.b400} /><T cls="text-sm font-medium text-slate-200">{showQr ? 'Sakrij QR' : 'QR kod'}</T></P>
             <P onPress={() => { setDraft(link); setEditing(true); }} cls="px-2 py-2"><T cls="text-xs font-medium text-slate-400">Promijeni link</T></P>
             {defaultLink && link !== defaultLink ? <P onPress={() => onSave('')} cls="px-2 py-2"><T cls="text-xs font-medium text-slate-400">Vrati zadani link</T></P> : null}
@@ -68,7 +80,7 @@ export function BookingLinkCard({ link, defaultLink = '', onSave }: { link: stri
             <V cls="flex flex-row flex-wrap items-center gap-4">
               <V cls="rounded-xl bg-white p-2"><QR value={link} size={168} /></V>
               <V cls="flex-1 gap-2" style={{ minWidth: 160 }}>
-                <T cls="text-xs text-slate-400">Odštampajte ga i stavite na izlog, vizit-kartu ili račun. Klijent skenira telefonom i odmah zakazuje.</T>
+                <T cls="text-xs text-slate-400">Odštampajte ga i stavite na izlog, vizit-kartu ili račun. {text.qr}</T>
                 <P onPress={() => router.replace('/panel/qr-poster')} cls={`${BTN} self-start`}><T cls="text-sm font-medium text-slate-200">QR poster za print</T></P>
               </V>
             </V>
@@ -120,7 +132,7 @@ export function MonthlyGoal({ revenue, loading, businessId }: { revenue: number;
           <V cls="mt-4 h-2.5 overflow-hidden rounded-full bg-white/10">
             {pct >= 100 ? <V cls="h-full rounded-full bg-emerald-500" style={{ width: '100%' }} /> : <LG colors={[A.b600, A.b400]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: '100%', width: `${pct}%`, borderRadius: 999 }} />}
           </V>
-          <T cls="mt-3 text-xs text-slate-400">{pct >= 100 ? 'Cilj je ostvaren. Čestitamo!' : `${pct}% ostvareno. Do cilja fali ${fmt(remaining)}, a do kraja mjeseca ${daysLeft} ${daysLeft === 1 ? 'dan' : 'dana'}.`}</T>
+          <T cls="mt-3 text-xs text-slate-400">{pct >= 100 ? 'Cilj je ostvaren. Čestitamo!' : `${pct}% ostvareno. Do cilja fali ${fmt(remaining)}, ${daysLeft === 0 ? 'a danas je zadnji dan mjeseca' : `a do kraja mjeseca ${count(daysLeft, 'dan', 'dana', 'dana')}`}.`}</T>
         </V>
       )}
     </V>
@@ -154,8 +166,8 @@ export function JobsSummaryCard({ onRevenue }: { onRevenue?: (n: number) => void
       </V>
       {!sum ? <V cls="mt-3 h-20 rounded-xl bg-white/5" /> : (
         <V cls="mt-3 flex flex-row flex-wrap justify-between gap-y-2">
-          <V cls={tile}><T cls="text-[11px] text-gray-400">Zarada ovaj mjesec</T><T cls={`mt-0.5 text-lg font-bold ${sum.monthProfit < 0 ? 'text-red-300' : 'text-emerald-300'}`}>{fmt(sum.monthProfit)}</T></V>
-          <V cls={tile}><T cls="text-[11px] text-gray-400">Ove godine</T><T cls="mt-0.5 text-lg font-bold text-white">{fmt(sum.yearProfit)}</T></V>
+          <V cls={tile}><T cls="text-[11px] text-gray-400">Čista zarada ovaj mjesec</T><T cls={`mt-0.5 text-lg font-bold ${sum.monthProfit < 0 ? 'text-red-300' : 'text-emerald-300'}`}>{fmt(sum.monthProfit)}</T></V>
+          <V cls={tile}><T cls="text-[11px] text-gray-400">Čista zarada ove godine</T><T cls="mt-0.5 text-lg font-bold text-white">{fmt(sum.yearProfit)}</T></V>
           <V cls={tile}><T cls="text-[11px] text-gray-400">Klijenti duguju</T><T cls={`mt-0.5 text-lg font-bold ${sum.owed > 0 ? 'text-amber-300' : 'text-white'}`}>{fmt(sum.owed)}</T></V>
           <V cls={tile}><T cls="text-[11px] text-gray-400">U toku</T><T cls="mt-0.5 text-lg font-bold text-white">{sum.open}</T></V>
         </V>

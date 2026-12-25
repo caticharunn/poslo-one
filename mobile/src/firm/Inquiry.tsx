@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { Input, P, T, V } from '../ui';
 import { sendInquiry } from '../api';
+import { useAuth } from '../auth';
+import { profileContact } from '../shared/customerContact';
 import type { BookingText } from '../shared/bookingText';
 
 // Upit firmi: prepisano iz components/InquiryForm.tsx (šalje na /api/business-inquiry).
 export default function Inquiry({ businessSlug, t, service, services, messagePlaceholder }: {
   businessSlug: string; t: BookingText; service?: string; services?: string[]; messagePlaceholder?: string;
 }) {
+  const { user } = useAuth();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -16,6 +19,16 @@ export default function Inquiry({ businessSlug, t, service, services, messagePla
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+  // Izabrana usluga s liste iznad; upisani tekst ostaje netaknut.
+  useEffect(() => { if (service) setChosen(service); }, [service]);
+  // Prijavljenom klijentu se ime, telefon i e-mail popune iz profila (samo prazna polja).
+  useEffect(() => {
+    if (!user) return;
+    const c = profileContact(user);
+    setName((v) => v || c.name || '');
+    setPhone((v) => v || c.phone || '');
+    setEmail((v) => v || c.email || '');
+  }, [user]);
   const input = 'w-full rounded-xl border border-white/10 bg-[#030712] px-4 py-3 text-base text-white';
 
   const submit = async () => {

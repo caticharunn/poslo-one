@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Linking, RefreshControl, ScrollView, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { AppHeader } from '../src/chrome';
+import { count } from '../src/plural';
 import { Input, P, T, V, useC } from '../src/ui';
 import { supabase } from '../src/supabase';
 import { SITE } from '../src/theme';
@@ -41,6 +42,9 @@ export default function Uposlenik() {
   const [refreshing, setRefreshing] = useState(false);
   const [token, setToken] = useState('');
 
+  // Kad raspored već stoji na ekranu, neuspjelo osvježavanje ga ne sklanja.
+  const shown = useRef(false);
+  const fail = () => setState(shown.current ? 'ok' : 'error');
   const load = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return setState('login');
@@ -50,11 +54,12 @@ export default function Uposlenik() {
       const result = await response.json().catch(() => ({}));
       if (response.status === 401) return setState('login');
       if (response.status === 403) return setState('not-employee');
-      if (!response.ok) return setState('error');
+      if (!response.ok) return fail();
       setData(result);
+      shown.current = true;
       setState('ok');
     } catch {
-      setState('error');
+      fail();
     }
   }, []);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
@@ -63,7 +68,7 @@ export default function Uposlenik() {
     <View style={{ flex: 1, backgroundColor: col('#030712') }}>
       <AppHeader back />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor="#fff" />}>
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={col('#ffffff')} />}>
         {children}
       </ScrollView>
     </View>
@@ -84,7 +89,7 @@ export default function Uposlenik() {
     </V>,
   );
   if (state === 'error' || !data) return box(
-    <V cls="rounded-xl border border-red-800 bg-red-950/50 p-4"><T cls="text-sm text-red-200">Raspored nije moguće učitati. Povucite prema dole da pokušate ponovo.</T></V>,
+    <V cls="rounded-xl border border-red-800 bg-red-950/50 p-4"><T cls="text-sm text-red-200">Raspored nije moguće učitati. Povucite prema dolje da pokušate ponovo.</T></V>,
   );
 
   const now = Date.now();
@@ -103,7 +108,7 @@ export default function Uposlenik() {
         <V cls="flex-1 rounded-2xl bg-white/[0.04] p-4">
           <T cls="text-xs text-slate-400">Promet ovaj mjesec</T>
           <T cls="mt-1 text-2xl font-extrabold text-emerald-300">{km(data.earnings.thisMonth)}</T>
-          <T cls="text-[11px] text-slate-500">{data.earnings.completedThisMonth} završenih termina</T>
+          <T cls="text-[11px] text-slate-500">{count(data.earnings.completedThisMonth, 'završen termin', 'završena termina', 'završenih termina')}</T>
           {data.own_percent != null ? <T cls="mt-1 text-xs font-semibold text-emerald-200">Moj dio ({data.own_percent}%): {km(Math.round(data.earnings.thisMonth * data.own_percent) / 100)}</T> : null}
         </V>
         <V cls="flex-1 rounded-2xl bg-white/[0.04] p-4">

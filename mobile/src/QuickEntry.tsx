@@ -14,6 +14,7 @@ type Props = {
 };
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dayAfter = (k: string) => { const [y, m, d] = k.split('-').map(Number); return iso(new Date(y, m - 1, d + 1)); };
 const INP = 'mt-1 rounded-lg bg-white/[0.05] px-3 py-2.5 text-base text-white';
 const LBL = 'text-xs font-medium text-slate-300';
 
@@ -67,22 +68,22 @@ export default function QuickEntry({ post, services, employees = [], stay, onDon
         <T cls="font-bold text-white">{stay ? 'Brzi unos: zauzmi smještaj' : 'Brzi unos: termin ili zauzeto'}</T>
         <P onPress={() => setOpen(false)}><T cls="text-xs text-slate-400">Zatvori</T></P>
       </V>
-      <T cls="text-[11px] text-slate-500">Za dogovor telefonom ili kad neko upadne kasno. Odmah je potvrđeno i zauzme kalendar. Klijentu se ništa ne šalje.</T>
+      <T cls="text-[11px] text-slate-500">Za dogovor telefonom ili kad neko dođe bez najave. Odmah je potvrđeno i zauzme kalendar. Klijentu se ništa ne šalje.</T>
       {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-2.5"><T cls="text-sm text-red-200">{error}</T></V> : null}
 
       <V><T cls={LBL}>{stay ? 'Smještaj (jedinica)' : 'Usluga'}</T><Select value={serviceId} options={serviceOptions} onChange={setServiceId} label={stay ? 'Smještaj' : 'Usluga'} cls="mt-1 rounded-lg bg-white/[0.05] px-3 py-2.5" /></V>
 
       {stay ? (
         <V cls="flex-row gap-3">
-          <V cls="flex-1"><T cls={LBL}>Dolazak</T><DateField value={checkIn} onChange={setCheckIn} cls="mt-1 rounded-lg bg-white/[0.05] px-3" /></V>
-          <V cls="flex-1"><T cls={LBL}>Odlazak</T><DateField value={checkOut} min={checkIn} onChange={setCheckOut} cls="mt-1 rounded-lg bg-white/[0.05] px-3" /></V>
+          <V cls="flex-1"><T cls={LBL}>Dolazak</T><DateField value={checkIn} onChange={(v) => { setCheckIn(v); if (checkOut <= v) setCheckOut(dayAfter(v)); }} cls="mt-1 rounded-lg bg-white/[0.05] px-3" /></V>
+          <V cls="flex-1"><T cls={LBL}>Odlazak</T><DateField value={checkOut} min={dayAfter(checkIn)} onChange={setCheckOut} cls="mt-1 rounded-lg bg-white/[0.05] px-3" /></V>
         </V>
       ) : (
         <>
           {!serviceId ? <V><T cls={LBL}>Opis (neobavezno)</T><Input cls={INP} maxLength={150} value={label} onChangeText={setLabel} placeholder="npr. Zauzeto, Privatno" /></V> : null}
           <V cls="flex-row gap-3">
             <V cls="flex-1"><T cls={LBL}>Datum</T><DateField value={date} onChange={setDate} cls="mt-1 rounded-lg bg-white/[0.05] px-3" /></V>
-            <V cls="flex-1"><TimeSelect label="Vrijeme" value={time} onChange={setTime} /></V>
+            <V cls="flex-1"><T cls={`${LBL} mb-1`}>Vrijeme</T><TimeSelect label="Vrijeme" value={time} onChange={setTime} /></V>
           </V>
           <V><T cls={LBL}>Trajanje u minutama (neobavezno)</T><Input cls={INP} keyboardType="number-pad" value={minutes} onChangeText={(v) => setMinutes(v.replace(/\D/g, '').slice(0, 3))} placeholder={serviceId ? 'iz usluge' : '60'} /></V>
           {employees.length ? (

@@ -94,7 +94,7 @@ Poruka: ${message || 'Nema poruke'}`;
               </h2>
 
               <p>
-                Hvala ti na povjerenju! Uspješno smo primili tvoj zahtjev za
+                Hvala na povjerenju! Uspješno smo primili vaš zahtjev za
                 <strong>POSLO ONE</strong>.
               </p>
 

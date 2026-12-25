@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { Input, P, T, V } from '../../src/ui';
-import { cachedJson, dashFetch } from '../../src/panel/business';
+import { count } from '../../src/plural';
+import { cachedJson, dashFetch, useBusiness } from '../../src/panel/business';
 import { ANNOUNCEMENT_KINDS, KIND_LABELS, periodText, type AnnouncementKind } from '../../src/shared/announcements';
 
 // Obavijesti klijentima: isto kao app/dashboard/obavijesti/page.tsx (isti API).
@@ -31,6 +32,7 @@ async function call(method: 'GET' | 'POST', body?: unknown) {
 }
 
 export default function AnnouncementsScreen() {
+  const { business } = useBusiness();
   const [data, setData] = useState<Overview | null>(() => cachedJson<Overview>('/api/dashboard/announcements') || null);
   const [error, setError] = useState('');
   const [kind, setKind] = useState<AnnouncementKind>('vacation');
@@ -64,7 +66,7 @@ export default function AnnouncementsScreen() {
     setBusy(true); setError('');
     try {
       const r = await call('POST', { kind, title, body, starts_on: s, ends_on: e });
-      setDone(`Poslano: ${r.push_sent} na mobitel, ${r.email_sent} e-mailom (od ukupno ${r.recipients} klijenata).`);
+      setDone(`Poslano: ${r.push_sent} na mobitel, ${r.email_sent} e-mailom (od ukupno ${count(r.recipients, 'klijenta', 'klijenta', 'klijenata')}).`);
       setBody(''); setConfirm(false);
       await load();
     } catch (err) {
@@ -78,7 +80,7 @@ export default function AnnouncementsScreen() {
     <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 16 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">Obavijesti klijentima</T>
-        <T cls="mt-1 text-sm text-slate-400">Javite svim klijentima koji su barem jednom rezervisali kod vas: godišnji odmor, zatvaranje, novo radno vrijeme i druge važne promjene.</T>
+        <T cls="mt-1 text-sm text-slate-400">{business.jobs_enabled ? 'Obavijest dobiju klijenti koji su kod vas rezervisali kroz aplikaciju. Klijentima iz upita se javite telefonom ili e-mailom.' : 'Javite svim klijentima koji su barem jednom rezervisali kod vas: godišnji odmor, zatvaranje, novo radno vrijeme i druge važne promjene.'}</T>
       </V>
 
       <V cls="flex flex-row gap-2">
@@ -142,7 +144,7 @@ export default function AnnouncementsScreen() {
           </P>
         ) : (
           <V cls="rounded-lg border border-amber-400/30 bg-amber-500/10 p-3">
-            <T cls="text-sm text-amber-100">Obavijest će dobiti {data?.reachable ?? 0} klijenata ({data?.push ?? 0} na mobitel, {data?.email ?? 0} e-mailom). Poslana obavijest se ne može povući.</T>
+            <T cls="text-sm text-amber-100">Obavijest će dobiti {count(data?.reachable ?? 0, 'klijent', 'klijenta', 'klijenata')} ({data?.push ?? 0} na mobitel, {data?.email ?? 0} e-mailom). Poslana obavijest se ne može povući.</T>
             <V cls="mt-3 flex flex-row gap-2">
               <P onPress={() => setConfirm(false)} cls="flex-1 rounded-lg border border-white/15 py-2.5"><T cls="text-center text-sm text-slate-200">Odustani</T></P>
               <P disabled={busy} onPress={() => void send()} cls={`flex-1 rounded-lg bg-blue-500 py-2.5 ${busy ? 'opacity-50' : ''}`}><T cls="text-center text-sm font-semibold text-white">{busy ? 'Šaljem…' : 'Da, pošalji svima'}</T></P>

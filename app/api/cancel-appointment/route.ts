@@ -7,6 +7,7 @@ import { FLEX_TAG, isNonrefPrice, normalizeRates } from '../../../utils/stayRate
 import { notifyBusinessPush } from '../../../utils/pushSender';
 import { retryFetch } from '../../../utils/supabaseRetryFetch';
 import { notifyWaitlist } from '../../../utils/waitlistNotify';
+import { escapeHtml } from '../../../utils/marketingEmail';
 
 // Posiljalac mora biti na domeni koja je verifikovana u Resendu
 const FROM_EMAIL = 'POSLO ONE <info@poslo.one>';
@@ -138,7 +139,7 @@ export async function POST(request: NextRequest) {
         }
 
         if (!reservation) {
-            return NextResponse.json({ success: false, error: "Rezervacija nije pronadjena." }, { status: 404 });
+            return NextResponse.json({ success: false, error: "Rezervacija nije pronađena." }, { status: 404 });
         }
 
         const displayDate = formatToBalkanDate(reservation.date) || reservation.date;
@@ -153,30 +154,32 @@ export async function POST(request: NextRequest) {
                 console.error("RESEND_API_KEY nije postavljen u okruzenju!");
             } else {
                 const resend = new Resend(resendApiKey);
+                const h = (v: unknown) => escapeHtml(String(v ?? ''));
+                const priceText = reservation.price ? ' (' + h(reservation.price) + ')' : '';
 
                 const ownerHtml =
                     '<table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;font-family:Arial,sans-serif;color:#1f2937;">' +
                     '<tr><td style="padding:20px 0;">' +
                     '<h2 style="color:#dc2626;margin:0 0 10px 0;font-size:20px;">Rezervacija je otkazana</h2>' +
-                    '<p style="font-size:14px;margin:0 0 16px 0;">Klijent je otkazao svoj termin na platformi.</p>' +
-                    '<p style="font-size:14px;margin:0 0 4px 0;"><b>Biznis:</b> ' + reservation.partnerName + '</p>' +
-                    '<p style="font-size:14px;margin:0 0 4px 0;"><b>Usluga:</b> ' + reservation.packageName + ' (' + reservation.price + ')</p>' +
-                    '<p style="font-size:14px;margin:0 0 16px 0;"><b>Otkazani termin:</b> ' + displayDate + ' u ' + reservation.time + '</p>' +
-                    '<p style="font-size:14px;margin:0 0 4px 0;"><b>Ime klijenta:</b> ' + reservation.clientName + '</p>' +
-                    '<p style="font-size:14px;margin:0 0 4px 0;"><b>Telefon:</b> ' + reservation.clientPhone + '</p>' +
-                    '<p style="font-size:14px;margin:0 0 16px 0;"><b>Email:</b> ' + (reservation.clientEmail || 'Nije naveden') + '</p>' +
-                    '<p style="font-size:13px;color:#6b7280;margin:0;">' + reservation.partnerName + ' & POSLO ONE</p>' +
+                    '<p style="font-size:14px;margin:0 0 16px 0;">Klijent je otkazao termin.</p>' +
+                    '<p style="font-size:14px;margin:0 0 4px 0;"><b>Firma:</b> ' + h(reservation.partnerName) + '</p>' +
+                    '<p style="font-size:14px;margin:0 0 4px 0;"><b>Usluga:</b> ' + h(reservation.packageName) + priceText + '</p>' +
+                    '<p style="font-size:14px;margin:0 0 16px 0;"><b>Otkazani termin:</b> ' + h(displayDate) + (reservation.time ? ' u ' + h(reservation.time) : '') + '</p>' +
+                    '<p style="font-size:14px;margin:0 0 4px 0;"><b>Ime klijenta:</b> ' + h(reservation.clientName) + '</p>' +
+                    '<p style="font-size:14px;margin:0 0 4px 0;"><b>Telefon:</b> ' + h(reservation.clientPhone) + '</p>' +
+                    '<p style="font-size:14px;margin:0 0 16px 0;"><b>E-mail:</b> ' + h(reservation.clientEmail || 'Nije naveden') + '</p>' +
+                    '<p style="font-size:13px;color:#6b7280;margin:0;">' + h(reservation.partnerName) + ' &amp; POSLO ONE</p>' +
                     '</td></tr></table>';
 
                 const clientHtml =
                     '<table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;font-family:Arial,sans-serif;color:#1f2937;">' +
                     '<tr><td style="padding:20px 0;">' +
                     '<h2 style="color:#dc2626;margin:0 0 10px 0;font-size:20px;">Termin je otkazan</h2>' +
-                    '<p style="font-size:14px;margin:0 0 16px 0;">Postovani ' + reservation.clientName + ', vas termin je uspjesno otkazan.</p>' +
-                    '<p style="font-size:14px;margin:0 0 4px 0;"><b>Usluga:</b> ' + reservation.partnerName + ' - ' + reservation.packageName + ' (' + reservation.price + ')</p>' +
-                    '<p style="font-size:14px;margin:0 0 16px 0;"><b>Otkazani termin:</b> ' + displayDate + ' u ' + reservation.time + '</p>' +
-                    '<p style="font-size:14px;margin:0 0 16px 0;">Novi termin možeš zakazati bilo kada u aplikaciji POSLO ONE.</p>' +
-                    '<p style="font-size:13px;color:#6b7280;margin:0;">S poštovanjem,<br>' + reservation.partnerName + ' & POSLO ONE</p>' +
+                    '<p style="font-size:14px;margin:0 0 16px 0;">Pozdrav ' + h(reservation.clientName) + ', vaš termin je uspješno otkazan.</p>' +
+                    '<p style="font-size:14px;margin:0 0 4px 0;"><b>Usluga:</b> ' + h(reservation.partnerName) + ' - ' + h(reservation.packageName) + priceText + '</p>' +
+                    '<p style="font-size:14px;margin:0 0 16px 0;"><b>Otkazani termin:</b> ' + h(displayDate) + (reservation.time ? ' u ' + h(reservation.time) : '') + '</p>' +
+                    '<p style="font-size:14px;margin:0 0 16px 0;">Novi termin možete zakazati bilo kada u aplikaciji POSLO ONE.</p>' +
+                    '<p style="font-size:13px;color:#6b7280;margin:0;">S poštovanjem,<br>' + h(reservation.partnerName) + ' &amp; POSLO ONE</p>' +
                     '</td></tr></table>';
 
                 // Mail vlasniku
@@ -221,7 +224,7 @@ export async function POST(request: NextRequest) {
             console.error("E-mail za otkazivanje nije poslan:", emailErr);
         }
 
-        return NextResponse.json({ success: true, message: "Rezervacija je uspjesno otkazana i obavjestenja su poslana." });
+        return NextResponse.json({ success: true, message: "Rezervacija je uspješno otkazana i obavijesti su poslane." });
     } catch (error: any) {
         return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }

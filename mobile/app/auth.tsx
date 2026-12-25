@@ -2,10 +2,12 @@ import React, { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { supabase } from '../src/supabase';
+import { useC } from '../src/ui';
 
 // Povratak s Google prijave (posloone:///auth?code=...). Na nekim Android telefonima sistem otvori ovaj link
 // kao ekran umjesto da ga preda prijavi; ovdje se prijava završi i korisnik se vrati tamo gdje je bio.
 export default function AuthReturn() {
+  const col = useC();
   const { code } = useLocalSearchParams<{ code?: string }>();
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export default function AuthReturn() {
   }, [code]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#030712', alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ flex: 1, backgroundColor: col('#030712'), alignItems: 'center', justifyContent: 'center' }}>
       <ActivityIndicator color="#93c5fd" />
     </View>
   );

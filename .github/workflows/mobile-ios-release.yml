@@ -25,7 +25,7 @@ jobs:
         run: |
           set -o pipefail
           run() { "$@" 2>&1 | tee -a ../expo.log; }
-          run npm install --no-audit --no-fund expo@latest
+          run npm install --no-audit --no-fund expo@58
           run npx expo install react react-native react-dom react-native-web expo-router expo-status-bar expo-constants expo-linking \
             expo-splash-screen expo-updates expo-font @expo/vector-icons react-native-safe-area-context react-native-screens \
             @react-native-async-storage/async-storage react-native-url-polyfill @supabase/supabase-js \

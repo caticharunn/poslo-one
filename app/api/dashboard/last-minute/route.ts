@@ -34,8 +34,8 @@ export async function POST(request: NextRequest) {
   const today = sarajevoToday();
   const { data: taken } = await admin.from('reservations').select('id, reservation_date, duration_minutes, status, created_at, employee_id')
     .eq('business_id', businessId).gte('reservation_date', today + 'T00:00').lte('reservation_date', today + 'T23:59:59');
-  const pool = (taken || []).filter((r) => !svc.employee_id || !r.employee_id || r.employee_id === svc.employee_id);
-  const times = remainingTimes({ service_name: svc.name, offer_date: today, times: v.times, duration_minutes: serviceMinutes(svc.duration, (svc as { details?: unknown }).details, 60) }, pool);
+  // Baza ne dozvoljava dva termina u isto vrijeme u firmi, ni kod različitih uposlenika.
+  const times = remainingTimes({ service_name: svc.name, offer_date: today, times: v.times, duration_minutes: serviceMinutes(svc.duration, (svc as { details?: unknown }).details, 60) }, taken || []);
   if (!times.length) return NextResponse.json({ error: 'Ti termini su u međuvremenu zauzeti ili su prošli.' }, { status: 409 });
   const { data: saved, error } = await admin.from('last_minute_offers')
     .upsert({ business_id: businessId, service_id: svc.id, service_name: svc.name, offer_date: today, times, discount_pct: v.discount_pct, removed_at: null }, { onConflict: 'business_id,service_id,offer_date' })

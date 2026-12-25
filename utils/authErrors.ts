@@ -4,12 +4,12 @@ type Lang = 'bs' | 'en';
 const RULES: { match: RegExp; bs: string; en: string }[] = [
   {
     match: /invalid login credentials/i,
-    bs: 'Pogrešan e-mail ili lozinka. Ako ste se registrovali preko Googlea, kliknite „Nastavi s Googleom”. Lozinku možete i obnoviti preko „Zaboravili ste lozinku?”.',
+    bs: 'Pogrešan e-mail ili lozinka. Ako ste se registrovali preko Googlea, izaberite „Nastavi s Googleom”. Lozinku možete i obnoviti preko „Zaboravili ste lozinku?”.',
     en: 'Wrong email or password. If you signed up with Google, use “Continue with Google”. You can also reset your password via “Forgot password?”.',
   },
   {
     match: /already registered|already been registered|user already exists/i,
-    bs: 'Ovaj e-mail već ima nalog. Prijavite se, ili kliknite „Nastavi s Googleom” ako ste se tako registrovali.',
+    bs: 'Ovaj e-mail već ima nalog. Prijavite se, ili izaberite „Nastavi s Googleom” ako ste se tako registrovali.',
     en: 'This email already has an account. Log in, or use “Continue with Google” if you signed up that way.',
   },
   {

@@ -56,13 +56,13 @@ test('apartman: oslobođene su noći boravka, dan odjave nije', () => {
   assert.deepEqual(freedDays({ reservation_date: '2027-01-05T10:00', duration_minutes: 60 }), { first: '2027-01-05', last: '2027-01-05' });
   assert.equal(matchWaitlist([entry({ user_id: 'u2', date_from: '2027-01-07', date_to: '2027-01-09' })], slot, NOW, true).length, 1);
   assert.equal(matchWaitlist([entry({ user_id: 'u2', date_from: '2027-01-08', date_to: '2027-01-12' })], slot, NOW, true).length, 0);
-  assert.equal(waitlistMessage('Vila Sunce', slot, true).body, 'Zakaži prije drugih: Apartman 1, 5.1. – 8.1.');
+  assert.equal(waitlistMessage('Vila Sunce', slot, true).body, 'Zakažite prije drugih: Apartman 1, 5.1. – 8.1.');
 });
 
 test('poruka: firma, usluga, datum i vrijeme', () => {
   const m = waitlistMessage('AutoSjaj Mostar', { reservation_date: '2027-01-07T10:30', duration_minutes: 60, service_name: 'Pranje - Vozilo: Golf' }, false);
   assert.equal(m.title, 'Oslobodio se termin: AutoSjaj Mostar');
-  assert.equal(m.body, 'Zakaži prije drugih: Pranje, 7.1. u 10:30');
+  assert.equal(m.body, 'Zakažite prije drugih: Pranje, 7.1. u 10:30');
 });
 
 test('usluga: tačno ime ili s dodatkom', () => {
@@ -110,6 +110,6 @@ test('last minute: cijena, preostala vremena i važenje', () => {
   assert.equal(offerApplies(o, 's1', '2026-12-20', '12:00', NOW), false);
   assert.equal(offerApplies(o, 's2', '2026-12-20', '11:00', NOW), false);
   assert.equal(offerApplies(o, 's1', '2026-12-20', '11:00', Date.parse('2026-12-21T09:00:00Z')), false);
-  assert.equal(lastMinuteMessage('AutoSjaj', { service_name: 'Pranje', times: ['11:00', '14:00'], discount_pct: 20 }).body, 'Danas Pranje -20%: 11:00, 14:00. Zakaži dok je slobodno.');
-  assert.equal(lastMinuteMessage('AutoSjaj', { service_name: 'Pranje', times: ['11:00'], discount_pct: null }).body, 'Danas Pranje: 11:00. Zakaži dok je slobodno.');
+  assert.equal(lastMinuteMessage('AutoSjaj', { service_name: 'Pranje', times: ['11:00', '14:00'], discount_pct: 20 }).body, 'Danas Pranje -20%: 11:00, 14:00. Zakažite dok je slobodno.');
+  assert.equal(lastMinuteMessage('AutoSjaj', { service_name: 'Pranje', times: ['11:00'], discount_pct: null }).body, 'Danas Pranje: 11:00. Zakažite dok je slobodno.');
 });
