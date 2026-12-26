@@ -25,12 +25,16 @@ export default function FirmPromo({ slug }: { slug: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    loadBusinessProfile(slug).then((p) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Loša veza (npr. skeniran QR kod na ulici): pokušaj još dva puta prije povratka na početnu.
+    const load = (left: number) => loadBusinessProfile(slug).then((p) => {
       if (cancelled) return;
       if (p?.business?.name) setBiz(p.business as Biz);
+      else if (left > 0) timer = setTimeout(() => load(left - 1), 1500);
       else router.replace('/');
     });
-    return () => { cancelled = true; };
+    load(2);
+    return () => { cancelled = true; clearTimeout(timer); };
   }, [slug, router]);
 
   return (
