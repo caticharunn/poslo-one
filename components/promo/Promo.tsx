@@ -293,6 +293,10 @@ const GET = {
     done: 'Biznis je prijavljen',
     doneSub: 'Instaliraj aplikaciju POSLO ONE i prijavi se istim e-mailom i lozinkom (ili Google nalogom). Tvoj biznis te već čeka.',
     confirm: 'Prvo potvrdi e-mail: otvori link koji smo ti poslali.',
+    confirmedTitle: 'E-mail je potvrđen',
+    confirmedSub: 'Vrati se u aplikaciju POSLO ONE i prijavi se. Ako je još nemaš, preuzmi je ovdje.',
+    expiredTitle: 'Link više ne važi',
+    expiredSub: 'Možda je e-mail već potvrđen: probaj se prijaviti u aplikaciji POSLO ONE. Ako ne uspije, zatraži novi e-mail u aplikaciji.',
     home: 'Na početnu',
   },
   en: {
@@ -301,17 +305,21 @@ const GET = {
     done: 'Your business is listed',
     doneSub: 'Install the POSLO ONE app and sign in with the same e-mail and password (or Google account). Your business is waiting.',
     confirm: 'First confirm your e-mail: open the link we sent you.',
+    confirmedTitle: 'Your e-mail is confirmed',
+    confirmedSub: 'Go back to the POSLO ONE app and sign in. If you do not have it yet, get it here.',
+    expiredTitle: 'This link is no longer valid',
+    expiredSub: 'Your e-mail may already be confirmed: try signing in to the POSLO ONE app. If that fails, request a new e-mail in the app.',
     home: 'Back to home',
   },
 };
 
-export function PromoGetApp({ registered = false, confirm = false }: { registered?: boolean; confirm?: boolean }) {
+export function PromoGetApp({ registered = false, confirm = false, link }: { registered?: boolean; confirm?: boolean; link?: 'confirmed' | 'expired' }) {
   const t = useT(GET);
   return (
     <Shell>
       <div className="mx-auto max-w-xl text-center">
-        <h1 className="text-3xl font-black tracking-tight md:text-5xl">{registered ? t.done : t.title}</h1>
-        <p className="mt-4 text-lg leading-relaxed text-slate-400">{registered ? t.doneSub : t.sub}</p>
+        <h1 className="text-3xl font-black tracking-tight md:text-5xl">{link === 'confirmed' ? t.confirmedTitle : link === 'expired' ? t.expiredTitle : registered ? t.done : t.title}</h1>
+        <p className="mt-4 text-lg leading-relaxed text-slate-400">{link === 'confirmed' ? t.confirmedSub : link === 'expired' ? t.expiredSub : registered ? t.doneSub : t.sub}</p>
         {confirm ? <p className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm font-semibold text-amber-300">{t.confirm}</p> : null}
         <StoreButtons className="mt-8" align="center" />
         <Link href="/" className="mt-8 inline-block text-sm text-slate-500 hover:text-white">{t.home}</Link>
