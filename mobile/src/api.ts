@@ -103,6 +103,8 @@ export async function getBusiness(slug: string) {
   AsyncStorage.setItem(profileKey(slug), JSON.stringify(data)).catch(() => {});
   return data;
 }
+/** Profil koji je već u memoriji (učitan s liste): bez čekanja, za prvi prikaz. */
+export const readyBusiness = (slug: string): BusinessData | null => profileMemory.get(slug) || null;
 export async function cachedBusiness(slug: string): Promise<BusinessData | null> {
   const mem = profileMemory.get(slug);
   if (mem) return mem;
