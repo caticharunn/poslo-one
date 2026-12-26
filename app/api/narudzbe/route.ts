@@ -375,6 +375,8 @@ export async function POST(request: NextRequest) {
 
         // Zaštita od istovremenih zahtjeva: ako se nakon upisa pojavi stariji preklapajući zapis, ovaj se povlači.
         const created = insertResult.data && insertResult.data[0];
+        // true = uposlenik je dobio obavijest o svom terminu; tada vlasniku ne ide ni obavijest ni e-mail.
+        let employeeTold = false;
         if (created) {
             const afterResult = await supabase
                 .from('reservations')
@@ -391,7 +393,8 @@ export async function POST(request: NextRequest) {
 
             // Push obavijest vlasniku ove firme (business_id), bez podataka klijenta.
             // Uposlenikov termin ide samo uposleniku; ako do njega ne može stići, dobija ga vlasnik.
-            if (!(await notifyEmployee(supabase, business.id, 'new', created))) await notifyBusinessPush(supabase, business.id, buildReservationPayload({
+            employeeTold = await notifyEmployee(supabase, business.id, 'new', created);
+            if (!employeeTold) await notifyBusinessPush(supabase, business.id, buildReservationPayload({
                 reservationId: String(created.id),
                 kind: 'new-reservation',
                 service: packageName + (employeeName ? ' (' + employeeName + ')' : ''),
@@ -449,7 +452,9 @@ export async function POST(request: NextRequest) {
                     '</td></tr></table>';
 
                 // Obavijest ide samo vlasniku TE firme; bez owner_email se ne šalje nikome drugom.
-                if (business.owner_email) {
+                if (employeeTold) {
+                    // Uposlenikov termin: vlasnik ga vidi u kalendaru.
+                } else if (business.owner_email) {
                     const ownerResult = await resend.emails.send({
                         from: fromHeader,
                         to: business.owner_email,

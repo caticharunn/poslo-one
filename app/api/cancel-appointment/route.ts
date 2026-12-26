@@ -30,6 +30,8 @@ export async function POST(request: NextRequest) {
         }
 
         let reservation: any = null;
+        // true = uposlenik je dobio obavijest o svom terminu; tada vlasniku ne ide ni obavijest ni e-mail.
+        let employeeTold = false;
 
         const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
         const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -127,7 +129,8 @@ export async function POST(request: NextRequest) {
                 // Oslobođen termin: javi onima na listi čekanja (ne i klijentu koji je otkazao).
                 await notifyWaitlist(supabase, data.business_id, { reservation_date: data.reservation_date, duration_minutes: data.duration_minutes, service_name: data.service_name, user_id: data.user_id, employee_id: data.employee_id });
                 if (data.business_id) {
-                    if (!(await notifyEmployee(supabase, data.business_id, 'cancelled', data))) await notifyBusinessPush(supabase, data.business_id, buildReservationPayload({
+                    employeeTold = await notifyEmployee(supabase, data.business_id, 'cancelled', data);
+                    if (!employeeTold) await notifyBusinessPush(supabase, data.business_id, buildReservationPayload({
                         reservationId: String(data.id),
                         kind: 'cancelled-reservation',
                         service: data.service_name,
@@ -184,7 +187,9 @@ export async function POST(request: NextRequest) {
                     '</td></tr></table>';
 
                 // Mail vlasniku
-                if (reservation.ownerEmail) {
+                if (employeeTold) {
+                    // Uposlenikov termin: vlasnik ga vidi u kalendaru.
+                } else if (reservation.ownerEmail) {
                 const ownerResult = await resend.emails.send({
                     from: FROM_EMAIL,
                     to: reservation.ownerEmail,
