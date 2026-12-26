@@ -16,6 +16,7 @@ import { categoryOf } from '../../src/shared/catalog';
 import { isStayCategory } from '../../src/shared/stay';
 import { useAccent } from '../../src/panel/theme';
 import { priceLabel as priceText } from '../../src/panel/price';
+import { useBarSpace } from '../../src/BottomBar';
 
 // Rezervacije i kalendar: prepisano iz app/dashboard/reservations/page.tsx i Board.tsx (prikaz za mobitel).
 
@@ -48,6 +49,7 @@ const PREVIEW = 20;
 
 
 export default function Reservations() {
+  const barSpace = useBarSpace();
   const A = useAccent();
   const { business, refresh: refreshBusiness } = useBusiness();
   // Kalendar po osobi: '' = svi, 'owner' = vlasnik, inače uposlenik.
@@ -266,7 +268,7 @@ export default function Reservations() {
       initialNumToRender={8}
       windowSize={7}
       ItemSeparatorComponent={() => <V cls="h-3" />}
-      contentContainerStyle={{ padding: 12, paddingBottom: 48 }}
+      contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24 }}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
       keyboardDismissMode="interactive"

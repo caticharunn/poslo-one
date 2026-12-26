@@ -4,6 +4,8 @@ import { Slot, router, usePathname } from 'expo-router';
 import { Easing } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../src/Icon';
+import BottomBar from '../../src/BottomBar';
+import { GlassArea } from '../../src/Glass';
 import { Img, Input, P, T, V, useC } from '../../src/ui';
 import { useAuth } from '../../src/auth';
 import { logoOf } from '../../src/api';
@@ -155,6 +157,18 @@ function Shell() {
 
   return (
     <View style={{ flex: 1, backgroundColor: A.g950 }}>
+      {/* Donja traka lebdi preko sadržaja, ista kao u aplikaciji. */}
+      <GlassArea
+        over={(
+          <BottomBar
+            accent={A.b300}
+            items={[
+              ...bottom.map((item) => ({ key: item.href, label: labelOf(item), icon: item.icon, active: isActive(item), onPress: () => go(item) })),
+              { key: 'more', label: 'Više', icon: 'menu' as const, active: false, onPress: () => setMenu(true) },
+            ]}
+          />
+        )}
+      >
       {/* Zaglavlje */}
       <V cls="flex flex-row items-center justify-between border-b border-white/[0.06] bg-gray-900 px-3" style={{ paddingTop: insets.top, height: 64 + insets.top }}>
         <V cls="flex min-w-0 flex-1 flex-row items-center gap-3">
@@ -175,22 +189,7 @@ function Shell() {
         </Animated.View>
       </View>
 
-      {/* Donji meni */}
-      <V cls="flex flex-row border-t border-white/[0.07] bg-gray-900/95" style={{ paddingBottom: insets.bottom }}>
-        {bottom.map((item) => {
-          const active = isActive(item);
-          return (
-            <P key={item.href} onPress={() => go(item)} cls="min-h-[60px] flex-1 items-center justify-center gap-1">
-              <Icon name={item.icon} size={22} color={active ? A.b300 : '#6b7280'} />
-              <T cls={`text-[11px] font-semibold ${active ? 'text-blue-300' : 'text-gray-500'}`}>{labelOf(item)}</T>
-            </P>
-          );
-        })}
-        <P onPress={() => setMenu(true)} cls="min-h-[60px] flex-1 items-center justify-center gap-1">
-          <Icon name="menu" size={22} color="#6b7280" />
-          <T cls="text-[11px] font-semibold text-gray-500">Više</T>
-        </P>
-      </V>
+      </GlassArea>
 
       {/* Meni s lijeve strane: otvara se povlačenjem prsta udesno i prati prst, kao na webu (useSwipeMenu). */}
       <Animated.View pointerEvents={menu ? 'auto' : 'none'} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.6)', opacity: drag.interpolate({ inputRange: [0, drawerW], outputRange: [0, 1], extrapolate: 'clamp' }) }}>

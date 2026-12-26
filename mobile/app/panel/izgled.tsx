@@ -4,6 +4,7 @@ import Icon from '../../src/Icon';
 import { P, T, V, ThemeCtx } from '../../src/ui';
 import { usePref } from '../../src/panel/prefs';
 import { ACCENTS } from '../../src/panel/theme';
+import { useBarSpace } from '../../src/BottomBar';
 
 // Izgled panela: prepisano iz app/dashboard/izgled/page.tsx. Ista postavka kao na webu (sinhronizuje se s nalogom).
 type Surface = 'midnight' | 'graphite';
@@ -16,6 +17,7 @@ const SURFACES: { value: Surface; label: string; text: string; bg: string; card:
 const PANEL = 'rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
 
 export default function AppearancePage() {
+  const barSpace = useBarSpace();
   const [raw, setRaw] = usePref('poslo-theme');
   let theme = DEFAULT;
   try { if (raw) theme = { ...DEFAULT, ...JSON.parse(raw) }; } catch { /* zadano */ }
@@ -23,7 +25,7 @@ export default function AppearancePage() {
   const current = ACCENTS.find((a) => a.hex.toLowerCase() === theme.accent.toLowerCase());
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }}>
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24, gap: 20 }}>
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">Izgled panela</T>
         <T cls="mt-1 text-sm text-slate-400">Izaberite boju i pozadinu. Panel se mijenja odmah, samo za vas, i pamti se uz vaš nalog.</T>

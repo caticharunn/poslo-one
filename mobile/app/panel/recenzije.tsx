@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import Icon from '../../src/Icon';
 import { Input, P, T, V } from '../../src/ui';
 import { cachedJson, dashFetch, useBusiness } from '../../src/panel/business';
+import { useBarSpace } from '../../src/BottomBar';
 
 // Recenzije: prepisano iz app/dashboard/recenzije/page.tsx.
 
@@ -29,6 +30,7 @@ async function call(method: 'GET' | 'PATCH', body?: unknown) {
 }
 
 export default function ReviewsPage() {
+  const barSpace = useBarSpace();
   const { business } = useBusiness();
   const cachedRev = cachedJson<{ reviews?: Review[]; average?: number; count?: number }>('/api/dashboard/reviews');
   const [reviews, setReviews] = useState<Review[]>(cachedRev?.reviews || []);
@@ -68,7 +70,7 @@ export default function ReviewsPage() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">Recenzije</T>
         <T cls="mt-1 text-sm text-slate-400">

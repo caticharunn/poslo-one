@@ -17,6 +17,7 @@ import { isStayCategory } from '../../src/shared/stay';
 import StayRatesEditor from '../../src/panel/StayRatesEditor';
 import { blockMinutes, parseDurationMinutes } from '../../src/shared/duration';
 import { normalizeRates, type StayRates } from '../../src/shared/stayRates';
+import { useBarSpace } from '../../src/BottomBar';
 
 // Usluge i cijene: prepisano iz app/dashboard/services/page.tsx.
 
@@ -38,6 +39,7 @@ function Radio({ on, label, onPress }: { on: boolean; label: string; onPress: ()
 }
 
 export default function ServicesPage() {
+  const barSpace = useBarSpace();
   const { business } = useBusiness();
   const locked = !canEditCatalogData(business.plan, business.created_at);
   const setupUntil = business.plan === 'starter' && !locked ? setupEndsAt(business.created_at) : 0;
@@ -142,7 +144,7 @@ export default function ServicesPage() {
   } }]);
 
   return (
-    <ScrollView ref={scroller} scrollEnabled={scrollOn} contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
+    <ScrollView ref={scroller} scrollEnabled={scrollOn} contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <V cls="gap-3">
         <V>
           <T display cls="text-3xl font-bold tracking-tight text-white">{stay ? 'Smještajne jedinice' : 'Usluge i cijene'}</T>

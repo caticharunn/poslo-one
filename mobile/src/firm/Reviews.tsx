@@ -34,7 +34,7 @@ const fmtDate = (iso: string) => {
   return Number.isNaN(d.getTime()) ? '' : `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}.`;
 };
 
-export default function Reviews({ slug, lang, onLoaded }: { slug: string; lang: 'bs' | 'en'; onLoaded?: () => void }) {
+export default function Reviews({ slug, lang, onLoaded }: { slug: string; lang: 'bs' | 'en'; onLoaded?: (d: ReviewsData) => void }) {
   const t = useT(TEXT);
   const [data, setData] = useState<ReviewsData | null>(null);
   const [rating, setRating] = useState(0);
@@ -50,7 +50,7 @@ export default function Reviews({ slug, lang, onLoaded }: { slug: string; lang: 
     const json = await reviewsFor(slug).catch(() => null);
     if (json && !json.unavailable) {
       setData(json);
-      loadedRef.current?.();
+      loadedRef.current?.(json);
     }
   }, [slug]);
   useEffect(() => { void load(); }, [load]);

@@ -14,6 +14,7 @@ import { BookingLinkCard } from './cards';
 import { STAGE_LABEL, num, stageOf, summarizeJobs, type JobRow, type JobStage } from '../shared/jobs';
 import { addDays, dayKey, occupancyMap, stayRange, stayStats, type StayRes } from '../shared/stayStats';
 import { CHECK_OUT_TIME, checkInTime } from '../shared/stay';
+import { useBarSpace } from '../BottomBar';
 
 // Kontrolne ploče za Poslove i Smještaj + kalendar zauzetosti:
 // prepisano iz app/dashboard/_components/JobsHome.tsx, StayHome.tsx i OccupancyGrid.tsx.
@@ -70,6 +71,7 @@ function ago(iso?: string | null) {
 }
 
 export function JobsHome() {
+  const barSpace = useBarSpace();
   const A = useAccent();
   const { business, ownerName } = useBusiness();
   const [jobs, setJobs] = useState<Job[] | null>(() => {
@@ -109,7 +111,7 @@ export function JobsHome() {
     { label: 'Naplaćeno ovaj mjesec', value: km(sum.monthRevenue), hint: `čista zarada ${km(sum.monthProfit)}` },
   ];
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 12 }}>
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24, gap: 12 }}>
       {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-4"><T cls="text-sm text-red-200">{error}</T></V> : null}
       <Hero title={first ? `${greeting()}, ${first}` : greeting()} sub={`${business.name}${business.city ? ` · ${business.city}` : ''}`} loading={loading} stats={stats}
         action={<HeroButton icon="briefcase" label="Otvori poslove" href="/panel/inquiries" />} />
@@ -243,6 +245,7 @@ function GuestRow({ r, tag, tone, text, first }: { r: StayRes; tag: string; tone
 }
 
 export function StayHome() {
+  const barSpace = useBarSpace();
   const { business, ownerName } = useBusiness();
   const { rows, units, error } = useStayData(business.slug);
   const today = dayKey(new Date());
@@ -262,7 +265,7 @@ export function StayHome() {
     ...s.arrivalsTomorrow.map((r) => ({ r, tag: 'Sutra', tone: 'bg-blue-500/15', text: 'text-blue-300' })),
   ];
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 12 }}>
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24, gap: 12 }}>
       {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-4"><T cls="text-sm text-red-200">{error}</T></V> : null}
       <NotifyCard kind="smjestaj" />
       <Hero title={first ? `${greeting()}, ${first}` : greeting()} sub={`${business.name}${business.city ? ` · ${business.city}` : ''}`} loading={loading} stats={stats}

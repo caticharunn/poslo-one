@@ -1,10 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Linking, Modal, ScrollView, View, useWindowDimensions } from 'react-native';
-import Image from '../../src/CImage';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, Alert, Animated, AppState, Modal, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Stack, router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../src/Icon';
 import { Input, P, T, V, LG, useC } from '../../src/ui';
 import { AppHeader } from '../../src/chrome';
+import { GlassArea } from '../../src/Glass';
+import FirmHero, { FirmActions, FirmTop, heroHeight } from '../../src/firm/FirmHero';
+import BookBar, { useBookBarSpace } from '../../src/firm/BookBar';
+import BookingDone, { type Done } from '../../src/firm/BookingDone';
+import { useMode } from '../../src/mode';
+import { successFeel, tapFeel } from '../../src/haptics';
 import { useLang, useT } from '../../src/lang';
 import { useAuth } from '../../src/auth';
 import { supabase } from '../../src/supabase';
@@ -32,7 +39,7 @@ import SunSolution, { SUN_SLUG } from '../../src/firm/SunSolution';
 import LastMinuteCard from '../../src/firm/LastMinuteCard';
 import Waitlist from '../../src/firm/Waitlist';
 import StayRateOptions from '../../src/firm/StayRateOptions';
-import { FavHeart } from '../../src/favorites';
+import { placeOf } from '../../src/when';
 import { workDaysText } from '../../src/workDays';
 import { normalizeRates, stayQuote, type RateOption } from '../../src/shared/stayRates';
 
@@ -86,12 +93,28 @@ function FirmaPage() {
   const step2Y = useRef(0);
   // Obavijest "Kako je bilo?" otvara firmu s ?recenzija=1: kad se recenzije učitaju, pomjeri ekran na njih.
   const reviewsY = useRef(0);
+  // Vrh stranice: kad naslovna slika ode gore, iza dugmadi se pojavi traka s imenom firme.
+  const insets = useSafeAreaInsets();
+  const { resolved } = useMode();
+  const focused = useIsFocused();
+  const bookBar = useBookBarSpace();
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const [pastHero, setPastHero] = useState(false);
+  const [rating, setRating] = useState<{ average: number; count: number } | null>(null);
+  const topH = insets.top + 54;
+  // Donja traka s cijenom se skloni kad je na ekranu dugme za potvrdu (ili obrazac za upit).
+  const bodyY = useRef(0);
+  const step3Y = useRef(0);
+  const viewH = useRef(0);
+  const lastY = useRef(0);
+  const [atEnd, setAtEnd] = useState(false);
   const reviewsScrolled = useRef(false);
-  const onReviewsLoaded = useCallback(() => {
+  const onReviewsLoaded = useCallback((d: { average: number; count: number }) => {
+    setRating({ average: d.average, count: d.count });
     if (!recenzija || reviewsScrolled.current) return;
     reviewsScrolled.current = true;
-    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, reviewsY.current - 12), animated: true }), 400);
-  }, [recenzija]);
+    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, bodyY.current + reviewsY.current - topH - 12), animated: true }), 400);
+  }, [recenzija, topH]);
 
   // Last minute ponuda s Početne (?lm=id): kad se ponude učitaju, ekran se pomjeri na njih.
   const lmY = useRef(0);
@@ -117,7 +140,7 @@ function FirmaPage() {
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
   const [sending, setSending] = useState(false);
-  const [success, setSuccess] = useState<{ service: string; price: string; date: string; checkOut?: string; status: string } | null>(null);
+  const [success, setSuccess] = useState<Done | null>(null);
   const [showMine, setShowMine] = useState(false);
   const [toCancel, setToCancel] = useState<CustomerReservation | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -247,9 +270,10 @@ function FirmaPage() {
   useEffect(() => {
     if (!lm || lmScrolled.current || !lmVisible.length) return;
     lmScrolled.current = true;
-    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, lmY.current - 12), animated: true }), 400);
-  }, [lm, lmVisible.length]);
+    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, bodyY.current + lmY.current - topH - 12), animated: true }), 400);
+  }, [lm, lmVisible.length, topH]);
   const pickLastMinute = (o: LastMinuteOffer, tm: string) => {
+    tapFeel();
     const pkg = packages.find((p) => p.serviceId === o.service_id);
     if (!pkg) return;
     setSelected(pkg);
@@ -259,14 +283,15 @@ function FirmaPage() {
     setResTime(tm);
     setCalYear(Number(lmDay.slice(0, 4)));
     setCalMonth(Number(lmDay.slice(5, 7)) - 1);
-    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, step2Y.current - 12), animated: true }), 50);
+    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, bodyY.current + step2Y.current - topH - 12), animated: true }), 50);
   };
 
   const pickPackage = (pkg: Pkg) => {
+    tapFeel();
     setSelected(pkg);
     setResTime('');
     if (isStay && selected?.id !== pkg.id) { setResDate(''); setCheckOut(''); setRateOpt('flex'); }
-    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, step2Y.current - 12), animated: true }), 50);
+    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, bodyY.current + step2Y.current - topH - 12), animated: true }), 50);
   };
 
   const submit = async () => {
@@ -300,8 +325,10 @@ function FirmaPage() {
         price: shown === 'Na upit' ? t.priceOnRequest : shown,
         date: isStay ? `${resDate}T${stayCheckInAt}` : `${resDate}T${resTime}`,
         checkOut: isStay ? checkOut : undefined,
+        minutes: isStay ? undefined : dur,
         status: row?.status || 'Na čekanju',
       });
+      successFeel();
       setSelected(null); setResDate(''); setResTime(''); setCheckOut('');
       loadTaken(); loadMine(); loadOffers();
     } catch (e: any) {
@@ -355,64 +382,72 @@ function FirmaPage() {
   const cells: (number | null)[] = [...Array.from({ length: lead }, () => null), ...Array.from({ length: new Date(calYear, calMonth + 1, 0).getDate() }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(null);
 
+  const place = placeOf(biz.address, biz.city);
+  const heroH = heroHeight(insets.top, !!biz.cover_url);
+  const mapUrl = place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${biz.name}, ${place}`)}` : '';
+  const actions = [
+    ...(biz.phone ? [{ icon: 'phone' as const, label: t.call, sub: biz.phone, url: `tel:${biz.phone.replace(/[^\d+]/g, '')}` }] : []),
+    ...(mapUrl ? [{ icon: 'mapPin' as const, label: String(t.map).replace(/\s*↗$/, ''), sub: biz.city || biz.address, url: mapUrl }] : []),
+    ...(biz.work_start && biz.work_end ? [isStay
+      ? { icon: 'clock' as const, label: `${t.checkIn}: ${stayCheckInAt}`, sub: `${t.checkOut}: ${CHECK_OUT_TIME}` }
+      : { icon: 'clock' as const, label: `${biz.work_start} – ${biz.work_end}`, sub: biz.work_days.length > 0 ? workDaysText(biz.work_days, lang === 'en') : undefined }] : []),
+  ];
+  const picked = isStay ? !!(resDate && checkOut) : !!(resDate && resTime);
+  const measureEnd = () => {
+    const end = inquiryOnly ? step2Y.current : step2Y.current + step3Y.current;
+    const next = end > 0 && lastY.current + viewH.current - bookBar - 90 > bodyY.current + end;
+    setAtEnd((cur) => (cur === next ? cur : next));
+  };
+  const onScrollY = (y: number) => {
+    lastY.current = y;
+    const past = y > heroH - topH - 12;
+    setPastHero((cur) => (cur === past ? cur : past));
+    measureEnd();
+  };
+  const goStep = (y: number) => scrollRef.current?.scrollTo({ y: Math.max(0, bodyY.current + y - topH - 12), animated: true });
+  const barStyle = pastHero && resolved === 'light' ? 'dark' : 'light';
+
   return (
     <View style={{ flex: 1, backgroundColor: col('#030712') }}>
-      <AppHeader back />
-      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+      <Stack.Screen options={{ statusBarStyle: barStyle }} />
+      {focused ? <StatusBar style={barStyle} /> : null}
+      <GlassArea
+        over={(
+          <>
+            <FirmTop name={biz.name} scroll={scrollY} from={heroH - topH} past={pastHero} back={lang === 'en' ? 'Back' : 'Nazad'} fav={{ slug: String(slug), name: biz.name, city: biz.city || '', category: biz.category || '', logo_url: biz.logo_url || '' }} />
+            <BookBar
+              show={!!selected && !atEnd}
+              title={selected ? `${selected.name}${picked ? ` · ${isStay ? `${balkan(resDate)} – ${balkan(checkOut)}` : `${balkan(resDate)} ${t.at} ${resTime}`}` : ''}` : ''}
+              price={!selected ? '' : isStay ? (stayTotal !== null ? `${stayTotal.toLocaleString('bs-BA')} KM` : selected.price === 'Na upit' ? t.priceOnRequest : `${selected.price} ${t.perNight}`) : shownPrice === 'Na upit' ? t.priceOnRequest : shownPrice}
+              step={inquiryOnly ? 'inquiry' : picked ? 'review' : isStay ? 'stay' : resDate ? 'time' : 'day'}
+              onPress={() => { tapFeel(); goStep(picked && !inquiryOnly ? step2Y.current + step3Y.current : step2Y.current); }}
+            />
+          </>
+        )}
+      >
+      <Animated.ScrollView
+        ref={scrollRef}
+        contentContainerStyle={{ paddingBottom: bookBar + 24 }}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; }}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true, listener: (e: any) => onScrollY(e.nativeEvent.contentOffset.y) })}
+      >
+        <FirmHero
+          name={biz.name}
+          category={biz.category ? categoryLabel(biz.category, lang) : ''}
+          place={place}
+          cover={biz.cover_url}
+          logo={logo}
+          onCoverError={() => setBiz({ ...biz, cover_url: '' })}
+          rating={rating ? { ...rating, text: lang === 'en' ? rating.average.toFixed(1) : rating.average.toFixed(1).replace('.', ',') } : null}
+          certified={biz.certified ? t.certified : ''}
+          slots={packages.length > 0 && !inquiryOnly ? t.slotsAvailable : ''}
+        />
+        <View onLayout={(e) => { bodyY.current = e.nativeEvent.layout.y; }} style={{ paddingHorizontal: 16, marginTop: 14 }}>
         <V cls="space-y-10">
           {/* "Moji zakazani termini" je uklonjeno s firme (17.12.2026): svi termini i otkazivanje su u donjoj traci Termini. */}
-          {packages.length > 0 && !inquiryOnly ? <V cls="flex flex-wrap items-center gap-2">
-            <V cls="flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-2">
-              <V cls="h-2 w-2 rounded-full bg-emerald-400" />
-              <T cls="text-xs font-semibold text-emerald-400">{t.slotsAvailable}</T>
-            </V>
-          </V> : null}
-
-          {/* Kartica firme */}
-          <V cls="overflow-hidden rounded-3xl border border-white/10">
-            <LG colors={['#0e172a', '#0b0f19']} style={{ padding: 24 }}>
-              {biz.cover_url ? (
-                <Image source={{ uri: biz.cover_url }} onError={() => setBiz({ ...biz, cover_url: '' })} style={{ marginHorizontal: -24, marginTop: -24, marginBottom: 20, height: 200 }} resizeMode="cover" />
-              ) : null}
-              <V cls="space-y-3">
-                {biz.certified ? (
-                  <V cls="self-start rounded-full border border-blue-500/20 bg-blue-500/10 px-3 py-1">
-                    <T cls="text-xs font-bold uppercase tracking-wider text-blue-400">{t.certified}</T>
-                  </V>
-                ) : null}
-                <V cls="flex items-center gap-4">
-                  {logo ? <Image source={{ uri: logo }} resizeMode="contain" style={{ width: 64, height: 64, borderRadius: 16 }} /> : null}
-                  <V cls="min-w-0 flex-1">
-                    <T display cls="text-3xl font-black tracking-tight text-white">{biz.name}</T>
-                    {biz.category ? <T cls="mt-1 text-sm font-medium text-blue-300/90">{categoryLabel(biz.category, lang)}</T> : null}
-                  </V>
-                  <FavHeart size={20} fav={{ slug: String(slug), name: biz.name, city: biz.city || '', category: biz.category || '', logo_url: biz.logo_url || '' }} />
-                </V>
-                <V cls="flex flex-wrap items-center gap-2 pt-1">
-                  {biz.address || biz.city ? (
-                    <P onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([biz.name, biz.address, biz.city].filter(Boolean).join(', '))}`)} cls="flex items-center gap-1.5 rounded-lg border border-white/5 bg-white/5 px-3 py-1.5">
-                      <Icon name="mapPin" size={14} color="#60a5fa" />
-                      <T cls="text-xs font-medium text-gray-300">{[biz.address, biz.city].filter(Boolean).join(', ')}</T>
-                      <T cls="text-[10px] font-semibold text-blue-300">{t.map}</T>
-                    </P>
-                  ) : null}
-                  {biz.phone ? (
-                    <P onPress={() => Linking.openURL(`tel:${biz.phone.replace(/[^\d+]/g, '')}`)} cls="flex items-center gap-1.5 rounded-lg border border-white/5 bg-white/5 px-3 py-1.5">
-                      <Icon name="phone" size={14} color="#60a5fa" />
-                      <T cls="text-xs font-medium text-gray-300">{biz.phone}</T>
-                      <T cls="text-[10px] font-semibold text-blue-300">{t.call}</T>
-                    </P>
-                  ) : null}
-                  {biz.work_start && biz.work_end ? (
-                    <V cls="flex items-center gap-1.5 rounded-lg border border-white/5 bg-white/5 px-3 py-1.5">
-                      <Icon name="clock" size={14} color="#60a5fa" />
-                      <T cls="text-xs font-medium text-blue-400">{isStay ? `${t.checkIn}: ${t.checkInFrom} ${stayCheckInAt} · ${t.checkOut}: ${t.checkOutUntil} ${CHECK_OUT_TIME}` : `${biz.work_days.length > 0 ? `${workDaysText(biz.work_days, lang === 'en')}: ` : ''}${biz.work_start} – ${biz.work_end}`}</T>
-                    </V>
-                  ) : null}
-                </V>
-              </V>
-            </LG>
-          </V>
+          {actions.length ? <FirmActions items={actions} /> : null}
 
           {!isStay && !inquiryOnly && lmVisible.length ? (
             <View onLayout={(e) => { lmY.current = e.nativeEvent.layout.y; }}>
@@ -524,7 +559,7 @@ function FirmaPage() {
                                         {times.map((tm) => {
                                           const on = resTime === tm;
                                           return (
-                                            <P key={tm} onPress={() => setResTime(tm)} cls={`items-center rounded-xl border py-2 ${on ? 'border-blue-400 bg-blue-600' : 'border-white/10 bg-[#030712]'}`} style={{ width: '23%', transform: on ? [{ scale: 1.05 }] : undefined }}>
+                                            <P key={tm} onPress={() => { tapFeel(); setResTime(tm); }} cls={`items-center rounded-xl border py-2 ${on ? 'border-blue-400 bg-blue-600' : 'border-white/10 bg-[#030712]'}`} style={{ width: '23%', transform: on ? [{ scale: 1.05 }] : undefined }}>
                                               <T cls={`text-xs font-bold ${on ? 'text-white' : 'text-gray-300'}`}>{tm}</T>
                                             </P>
                                           );
@@ -552,7 +587,7 @@ function FirmaPage() {
                 </V>
 
                 {/* 3. Pregled i potvrda */}
-                <V cls="space-y-4">
+                <V cls="space-y-4" onLayout={(e) => { step3Y.current = e.nativeEvent.layout.y; measureEnd(); }}>
                   <Step n={3} title={t.reviewTitle} />
                   <V cls="overflow-hidden rounded-3xl border border-blue-500/25">
                     <LG colors={['rgba(30,58,138,0.25)', '#0b0f19', '#0b0f19']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 24, gap: 24 }}>
@@ -638,44 +673,12 @@ function FirmaPage() {
             <Reviews slug={slug} lang={lang} onLoaded={onReviewsLoaded} />
           </View>
         </V>
-      </ScrollView>
+        </View>
+      </Animated.ScrollView>
+      </GlassArea>
 
       {/* Uspješno zakazano */}
-      <Modal visible={success !== null} transparent animationType="fade" onRequestClose={() => setSuccess(null)}>
-        <V cls="flex-1 items-center justify-center bg-black/80 p-4">
-          {success ? (
-            <V cls="w-full space-y-5 rounded-3xl border border-emerald-500/40 bg-[#0b0f19] p-6">
-              <V cls="h-14 w-14 items-center justify-center self-center rounded-full border border-emerald-500/30 bg-emerald-500/10"><Icon name="check" size={28} color="#34d399" /></V>
-              <V cls="space-y-2">
-                {/^potvr/i.test(success.status) ? (
-                  <>
-                    <T cls="text-center text-xl font-black text-white">{isStay ? t.confirmedTitleStay : t.confirmedTitle}</T>
-                    <T cls="text-center text-xs text-gray-300">{t.confirmedText(biz.name)[0]}<T cls="font-bold text-blue-400">{biz.name}</T>{t.confirmedText(biz.name)[2]}</T>
-                  </>
-                ) : (
-                  <>
-                    <T cls="text-center text-xl font-black text-white">{isStay ? t.requestTitleStay : t.requestTitle}</T>
-                    <T cls="text-center text-xs text-gray-300"><T cls="font-bold text-blue-400">{biz.name}</T>{t.requestText(biz.name)[2]}</T>
-                  </>
-                )}
-              </V>
-              <V cls="space-y-2 rounded-2xl border border-white/10 bg-[#030712] p-4">
-                <V cls="flex flex-row justify-between gap-2"><T cls="text-xs text-gray-400">{t.service}</T><T cls="flex-1 text-right text-xs font-bold text-white">{success.service}{success.price ? ` (${success.price})` : ''}</T></V>
-                <V cls="flex flex-row justify-between gap-2">
-                  <T cls="text-xs text-gray-400">{success.checkOut ? `${t.checkIn} / ${t.checkOut}:` : `${t.appointment}:`}</T>
-                  <T cls="flex-1 text-right text-xs font-bold text-blue-400">
-                    {success.checkOut ? `${balkan(success.date.split('T')[0])} – ${balkan(success.checkOut)}` : `${balkan(success.date.split('T')[0])} ${t.at} ${success.date.split('T')[1]?.slice(0, 5)}`}
-                  </T>
-                </V>
-                <V cls="flex flex-row justify-between gap-2"><T cls="text-xs text-gray-400">{t.status}</T><T cls="text-xs font-bold text-amber-400">{statusText(success.status, lang)}</T></V>
-              </V>
-              <P onPress={() => setSuccess(null)} cls="w-full items-center rounded-xl bg-blue-600 py-3.5">
-                <T cls="text-xs font-bold uppercase tracking-wider text-white">{t.gotIt}</T>
-              </P>
-            </V>
-          ) : null}
-        </V>
-      </Modal>
+      <BookingDone done={success} onClose={() => setSuccess(null)} name={biz.name} logo={logo} place={place} mapUrl={mapUrl} stay={isStay} t={t} lang={lang} />
 
       {/* Moji termini kod ove firme */}
       <Modal visible={showMine} transparent animationType="fade" onRequestClose={() => setShowMine(false)}>

@@ -11,6 +11,7 @@ import { categoryOf } from '../../src/shared/catalog';
 import { isStayCategory } from '../../src/shared/stay';
 import { fullDate } from '../../src/panel/dates';
 import { useAccent } from '../../src/panel/theme';
+import { useBarSpace } from '../../src/BottomBar';
 
 // Klijenti: prepisano iz app/dashboard/customers/page.tsx.
 
@@ -92,6 +93,7 @@ function withJobs(base: Customer[], rows: unknown): Customer[] {
 }
 
 export default function Customers() {
+  const barSpace = useBarSpace();
   const { business } = useBusiness();
   const jobsMode = !!business.jobs_enabled;
   const stayMode = !jobsMode && isStayCategory(categoryOf(business.category));
@@ -201,7 +203,7 @@ export default function Customers() {
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
       keyboardDismissMode="interactive"
-      contentContainerStyle={{ padding: 12, paddingBottom: 48 }}
+      contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24 }}
       ListHeaderComponent={
         <V cls="mb-5 gap-5">
       <V cls="gap-4">

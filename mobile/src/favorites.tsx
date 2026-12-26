@@ -94,7 +94,7 @@ export async function toggleFavorite(fav: Favorite, uid: string): Promise<boolea
 }
 
 /** Srce: dodaje/uklanja firmu. Bez prijave vodi na prijavu. */
-export function FavHeart({ fav, size = 18, cls = '' }: { fav: Favorite; size?: number; cls?: string }) {
+export function FavHeart({ fav, size = 18, cls = '', color = '#ffffff' }: { fav: Favorite; size?: number; cls?: string; color?: string }) {
   const { user } = useAuth();
   const { has } = useFavorites();
   const t = useT(TEXT);
@@ -107,7 +107,7 @@ export function FavHeart({ fav, size = 18, cls = '' }: { fav: Favorite; size?: n
       onPress={() => { if (!user) { router.push('/prijava'); return; } void toggleFavorite(fav, user.id).then((ok) => { if (!ok) Alert.alert(t.failed); }); }}
       cls={`h-9 w-9 items-center justify-center rounded-full bg-black/45 ${cls}`}
     >
-      <Icon name="fav" size={size} color={on ? '#f43f5e' : '#ffffff'} fill={on ? '#f43f5e' : 'none'} />
+      <Icon name="fav" size={size} color={on ? '#f43f5e' : color} fill={on ? '#f43f5e' : 'none'} />
     </P>
   );
 }
