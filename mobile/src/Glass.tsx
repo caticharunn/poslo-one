@@ -38,14 +38,14 @@ export function GlassArea({ children, over }: { children: React.ReactNode; over:
   );
 }
 
-/** tone: 'auto' prati temu, 'dark' je uvijek tamno (preko slike). flat: bez Appleovog stakla (za dijelove koji blijede). */
-export function Glass({ radius = 0, tone = 'auto', flat = false, style, children }: { radius?: number; tone?: 'auto' | 'dark'; flat?: boolean; style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
+/** tone: 'auto' prati temu, 'dark' je uvijek tamno (preko slike). flat: bez Appleovog stakla (za dijelove koji blijede). dense: gušće, za velike površine s tekstom. */
+export function Glass({ radius = 0, tone = 'auto', flat = false, dense = false, style, children }: { radius?: number; tone?: 'auto' | 'dark'; flat?: boolean; dense?: boolean; style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
   const target = useContext(TargetCtx);
   const light = tone === 'auto' && !!useContext(ThemeCtx)?.light;
   const shape: ViewStyle = { borderRadius: radius, overflow: 'hidden' };
   if (liquid && !flat) {
     const Liquid = liquid;
-    return <Liquid glassEffectStyle="regular" colorScheme={light ? 'light' : 'dark'} style={[shape, style]}>{children}</Liquid>;
+    return <Liquid glassEffectStyle="regular" colorScheme={light ? 'light' : 'dark'} style={[shape, style]}>{dense ? <View pointerEvents="none" style={[FILL, { backgroundColor: light ? 'rgba(255,255,255,0.6)' : 'rgba(14,20,36,0.45)' }]} /> : null}{children}</Liquid>;
   }
   const edge = { borderWidth: flat ? 0 : 1, borderColor: light ? 'rgba(15,23,42,0.10)' : 'rgba(255,255,255,0.14)' };
   if (blur && (Platform.OS !== 'android' || target)) {
@@ -53,7 +53,7 @@ export function Glass({ radius = 0, tone = 'auto', flat = false, style, children
     return (
       <View style={[shape, style]}>
         <BlurView intensity={Platform.OS === 'android' ? 60 : 40} tint={light ? 'light' : 'dark'} blurMethod="dimezisBlurViewSdk31Plus" blurTarget={target || undefined} style={[FILL, shape]} />
-        <View pointerEvents="none" style={[FILL, edge, { borderRadius: radius, backgroundColor: light ? 'rgba(255,255,255,0.55)' : 'rgba(22,30,50,0.45)' }]} />
+        <View pointerEvents="none" style={[FILL, edge, { borderRadius: radius, backgroundColor: light ? `rgba(255,255,255,${dense ? 0.88 : 0.55})` : `rgba(22,30,50,${dense ? 0.72 : 0.45})` }]} />
         {children}
       </View>
     );
