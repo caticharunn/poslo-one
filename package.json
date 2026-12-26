@@ -12,15 +12,12 @@
   "dependencies": {
     "@supabase/ssr": "^0.12.4",
     "@supabase/supabase-js": "^2.110.8",
-    "better-sqlite3": "^13.0.2",
     "framer-motion": "^12.42.2",
-    "googleapis": "^174.0.1",
     "next": "16.5.3",
     "qrcode.react": "^4.2.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "resend": "^6.25.0",
-    "sqlite3": "^6.0.1",
     "web-push": "^3.6.7"
   },
   "devDependencies": {
