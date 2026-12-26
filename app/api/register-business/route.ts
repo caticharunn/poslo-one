@@ -38,13 +38,16 @@ export async function POST(request: NextRequest) {
   // signUp (a ne admin.createUser) zadržava postojeće ponašanje potvrde emaila iz Supabase postavki.
   // Link iz e-maila za potvrdu vodi na poslo.one (ne na adresu iz Supabase postavki).
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://poslo.one').replace(/\/$/, '');
+  const startedAt = Date.now();
   const signUp = await authClient.auth.signUp({
     email: input.email,
     password: input.password,
-    options: { emailRedirectTo: `${siteUrl}/prijava` },
+    options: { emailRedirectTo: `${siteUrl}/nalog` },
   });
   const EXISTS_MSG = 'Ovaj e-mail već ima nalog, ali lozinka se ne poklapa. Upišite lozinku tog naloga (ili je obnovite preko „Zaboravili ste lozinku?” na stranici Prijava).';
-  const GOOGLE_MSG = 'Ovaj e-mail je nalog prijavljen preko Googlea. Otvorite aplikaciju POSLO ONE, prijavite se preko Googlea i registrujte firmu u aplikaciji (Za firme). Lozinka tada ne treba.';
+  const GOOGLE_MSG = 'Ovaj e-mail je nalog prijavljen preko Googlea. Otvorite aplikaciju POSLO ONE, pa na „Registrujte svoj biznis” izaberite „Nastavi s Googleom”. Lozinka tada ne treba.';
+  const APPLE_MSG = 'Ovaj e-mail je nalog prijavljen preko Applea. Otvorite aplikaciju POSLO ONE, pa na „Registrujte svoj biznis” izaberite prijavu preko Applea. Lozinka tada ne treba.';
+  const UNCONFIRMED_MSG = 'Ovaj e-mail već ima nalog koji još nije potvrđen. Otvorite link iz e-maila za potvrdu, pa se prijavite.';
   const exists = signUp.error
     ? /already registered|already been registered|already exists/i.test(signUp.error.message || '')
     : !signUp.data.user || !signUp.data.user.identities || signUp.data.user.identities.length === 0;
@@ -71,8 +74,11 @@ export async function POST(request: NextRequest) {
         if (providers.includes('google') && !providers.includes('email')) {
           return NextResponse.json({ error: GOOGLE_MSG }, { status: 409 });
         }
+        if (providers.includes('apple') && !providers.includes('email')) {
+          return NextResponse.json({ error: APPLE_MSG }, { status: 409 });
+        }
       }
-      return NextResponse.json({ error: notConfirmed ? 'Ovaj e-mail već ima nalog koji još nije potvrđen. Otvorite link iz e-maila za potvrdu, pa pokušajte ponovo.' : EXISTS_MSG }, { status: 409 });
+      return NextResponse.json({ error: notConfirmed ? UNCONFIRMED_MSG : EXISTS_MSG }, { status: 409 });
     }
     const { data: prof } = await admin.from('profiles').select('business_id').eq('id', login.data.user.id).maybeSingle();
     if (prof?.business_id) return NextResponse.json({ error: 'Ovaj nalog već ima firmu. Prijavite se na stranici Prijava.' }, { status: 409 });
@@ -90,6 +96,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error }, { status: 400 });
   }
   if (!user) return NextResponse.json({ error: 'Nalog nije moguće kreirati. Pokušajte ponovo.' }, { status: 500 });
+  if (!existingAccount) {
+    // Kad je potvrda e-maila uključena, signUp za ranije napravljen a nepotvrđen nalog vrati taj isti nalog.
+    // Takav nalog se ne smije ni prepisati novom firmom ni obrisati pri grešci ispod.
+    const { data: prof, error: profError } = await admin.from('profiles').select('business_id').eq('id', user.id).maybeSingle();
+    if (profError) return NextResponse.json({ error: 'Registracija nije uspjela. Pokušajte ponovo.' }, { status: 500 });
+    if (prof?.business_id || (!session && Date.parse(user.created_at) < startedAt - 3000)) {
+      return NextResponse.json({ error: UNCONFIRMED_MSG }, { status: 409 });
+    }
+  }
 
   let businessId: string | null = null;
   try {

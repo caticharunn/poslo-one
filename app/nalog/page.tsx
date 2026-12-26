@@ -7,6 +7,11 @@ import { PromoGetApp } from '../../components/promo/Promo';
 
 // Nalog je samo u aplikaciji. Ova adresa ostaje jer na nju vode linkovi iz e-maila (potvrda naloga)
 // i Google prijava za admin panel. Skripta u <head> (layout) i dalje vraća korisnika u Android aplikaciju (?app=1).
+// Rezultat linka iz e-maila stoji iza # u adresi; čita se prije Supabasea jer ga on ukloni.
+const LINK = typeof window === 'undefined' ? undefined
+  : /[#&]type=(signup|email_change)\b/.test(window.location.hash) ? 'confirmed' as const
+    : /[#&]error_code=/.test(window.location.hash) ? 'expired' as const : undefined;
+
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co',
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key',
@@ -32,5 +37,5 @@ export default function NalogPage() {
     return () => { cancelled = true; };
   }, [router]);
 
-  return ready ? <PromoGetApp /> : null;
+  return ready ? <PromoGetApp link={LINK} /> : null;
 }
