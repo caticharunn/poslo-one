@@ -8,7 +8,7 @@ import { useLang, useT } from '../lang';
 import { useAuth } from '../auth';
 import { profileContact } from '../shared/customerContact';
 import { workDaysText } from '../workDays';
-import { getBusiness, logoOf, sendInquiry } from '../api';
+import { cachedBusiness, getBusiness, logoOf, readyBusiness, sendInquiry, type BusinessData } from '../api';
 import { formatServicePrice } from '../shared/servicePrice';
 import { categoryLabel } from '../shared/catalog';
 import { PARTNER_LOGOS } from '../shared/partnerLogos';
@@ -48,18 +48,31 @@ const EMPTY: Profile = { name: BUSINESS_NAME, category: CATEGORY_NAME, city: '',
 const INPUT = 'w-full rounded-xl border border-white/10 bg-[#030712] px-4 py-3 text-base text-white';
 const CARD = 'rounded-3xl border border-white/10 bg-[#0b0f19]';
 
+const profileOf = (d: BusinessData | null): Profile => {
+  const b = d?.business as any;
+  if (!b) return EMPTY;
+  return {
+    name: b.name || BUSINESS_NAME, category: b.category || CATEGORY_NAME, city: b.city || '', address: b.address || '', phone: b.phone || '',
+    work_start: String(b.work_start || '').slice(0, 5), work_end: String(b.work_end || '').slice(0, 5), work_days: Array.isArray(b.work_days) ? b.work_days : [],
+  };
+};
+const logoFrom = (d: BusinessData | null) => logoOf((d?.business as any)?.logo_url, SUN_SLUG) || logoOf(PARTNER_LOGOS[SUN_SLUG]);
+const servicesOf = (d: BusinessData | null): Item[] => (Array.isArray(d?.services) ? (d!.services as any) : []);
+
 export default function SunSolution() {
+  // Profil je obično već učitan s liste firmi: stranica se otvori odmah puna, pa se osvježi sa servera.
+  const [first] = useState(() => readyBusiness(SUN_SLUG));
   const col = useC();
   const { lang } = useLang();
   const t = useT(TEXT);
   const { user } = useAuth();
   const scroll = useRef<any>(null);
   const formY = useRef(0);
-  const [loaded, setLoaded] = useState(false);
-  const [profile, setProfile] = useState<Profile>(EMPTY);
-  const [logoUrl, setLogoUrl] = useState('');
+  const [loaded, setLoaded] = useState(Boolean(first));
+  const [profile, setProfile] = useState<Profile>(() => profileOf(first));
+  const [logoUrl, setLogoUrl] = useState(() => logoFrom(first));
   const [logoFailed, setLogoFailed] = useState(false);
-  const [services, setServices] = useState<Item[]>([]);
+  const [services, setServices] = useState<Item[]>(() => servicesOf(first));
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [service, setService] = useState('');
@@ -70,20 +83,14 @@ export default function SunSolution() {
   const [formError, setFormError] = useState('');
 
   useEffect(() => {
+    let fresh = false;
+    const apply = (d: BusinessData) => { setProfile(profileOf(d)); setLogoUrl(logoFrom(d)); setServices(servicesOf(d)); setLoaded(true); };
+    if (!first) cachedBusiness(SUN_SLUG).then((c) => { if (c && !fresh) apply(c); }).catch(() => {});
     getBusiness(SUN_SLUG)
-      .then((result: any) => {
-        const b = result?.business;
-        if (!b) return;
-        setProfile({
-          name: b.name || BUSINESS_NAME, category: b.category || CATEGORY_NAME, city: b.city || '', address: b.address || '', phone: b.phone || '',
-          work_start: String(b.work_start || '').slice(0, 5), work_end: String(b.work_end || '').slice(0, 5), work_days: Array.isArray(b.work_days) ? b.work_days : [],
-        });
-        setLogoUrl(logoOf(b.logo_url, SUN_SLUG) || logoOf(PARTNER_LOGOS[SUN_SLUG]));
-        setServices(Array.isArray(result.services) ? result.services : []);
-      })
+      .then((d) => { if (d?.business) { fresh = true; apply(d); } })
       .catch(() => {})
       .finally(() => setLoaded(true));
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Prijavljenom klijentu se ime, telefon i e-mail popune iz profila (samo prazna polja).
   useEffect(() => {
