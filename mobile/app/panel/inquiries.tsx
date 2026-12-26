@@ -6,12 +6,14 @@ import { P, T, V } from '../../src/ui';
 import { cachedJson, dashFetch, useBusiness } from '../../src/panel/business';
 import JobsBoard, { type Job } from '../../src/panel/JobsBoard';
 import { useAccent } from '../../src/panel/theme';
+import { useBarSpace } from '../../src/BottomBar';
 
 // Upiti: prepisano iz app/dashboard/inquiries/page.tsx.
 
 const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4';
 
 export default function Inquiries() {
+  const barSpace = useBarSpace();
   const A = useAccent();
   const { business, refresh } = useBusiness();
   const params = useLocalSearchParams<{ id?: string }>();
@@ -86,7 +88,7 @@ export default function Inquiries() {
 
   if (business.jobs_enabled) {
     return (
-      <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" refreshControl={refreshControl}>
+      <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" refreshControl={refreshControl}>
         <NotifyCard kind="poslovi" />
         {loading ? <V cls={PANEL}><T cls="text-sm text-gray-400">Učitavanje poslova…</T></V> : (
           <JobsBoard items={items} setItems={(fn) => setItems((cur) => fn(cur))} api={api} highlight={highlight} hasReviewLink={Boolean(business.google_review_url)} />
@@ -98,7 +100,7 @@ export default function Inquiries() {
   }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} refreshControl={refreshControl}>
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24, gap: 20 }} refreshControl={refreshControl}>
       <V>
         <T cls="text-xl font-bold text-white">Upiti</T>
         <T cls="mt-1 text-sm text-gray-400">Upiti s javnog profila nisu rezervacije i ne ulaze u prihod ni statistiku.</T>

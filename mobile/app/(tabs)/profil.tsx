@@ -19,6 +19,7 @@ import AuthForm from '../../src/AuthForm';
 import { authErrorText } from '../../src/shared/authErrors';
 import { contactName, contactPhone, isValidName, isValidPhone, normalizePhone } from '../../src/shared/customerContact';
 import ThemeSwitch from '../../src/ThemeSwitch';
+import { useBarSpace } from '../../src/BottomBar';
 
 // Moj profil: prepisano iz app/profil/page.tsx (podaci, e-mail, lozinka, jezik, brisanje računa, odjava).
 const TEXT = {
@@ -77,6 +78,7 @@ function Row({ icon, label, sub, onPress, danger, open, first }: { icon: IconNam
 const Card = ({ children }: { children: React.ReactNode }) => <V cls="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#0b1020]">{children}</V>;
 
 export default function Profil() {
+  const barSpace = useBarSpace();
   const col = useC();
   const t = useT(TEXT);
   const { lang, appLang, setLang } = useLang();
@@ -196,7 +198,7 @@ export default function Profil() {
   if (!user) {
     return (
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: col('#050a18') }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 32, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 32, paddingBottom: barSpace + 24 }} keyboardShouldPersistTaps="handled">
           <AuthForm />
         </ScrollView>
       </KeyboardAvoidingView>
@@ -214,7 +216,7 @@ export default function Profil() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: col('#030712') }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 28, paddingBottom: 40, gap: 16 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 28, paddingBottom: barSpace + 24, gap: 16 }} keyboardShouldPersistTaps="handled">
         <Rise><V cls="items-center pb-2">
           <Pressable onPress={uploadPhoto} disabled={busy !== ''} style={{ width: 96, height: 96 }}>
             {photo ? (

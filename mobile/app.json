@@ -36,7 +36,9 @@
       },
       "blockedPermissions": [
         "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.ACCESS_BACKGROUND_LOCATION"
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR"
       ]
     },
     "plugins": [
@@ -55,6 +57,13 @@
         }
       ],
       "expo-apple-authentication",
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "POSLO ONE upiše termin u vaš kalendar samo kad dodirnete dugme U kalendar.",
+          "remindersPermission": "POSLO ONE ne koristi vaše podsjetnike."
+        }
+      ],
       [
         "expo-notifications",
         {

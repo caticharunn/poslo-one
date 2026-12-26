@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Modal, Pressable, ScrollView } from 'react-native';
+import { Pressable, ScrollView } from 'react-native';
 import Image from '../../src/CImage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router';
@@ -14,6 +14,8 @@ import { cancelReservation, ctaOf, getCatalog, getMyReservations, logoOf, type C
 import { statusText } from '../../src/shared/bookingText';
 import { statusKind } from '../../src/shared/reservationFlow';
 import { partnerInitials } from '../../src/shared/partnerLogos';
+import { useBarSpace } from '../../src/BottomBar';
+import NextBooking from '../../src/NextBooking';
 
 // "Termini": prepisano iz app/termini/page.tsx (aktivni i prošli termini, otkazivanje, prijedlozi).
 const TEXT = {
@@ -22,6 +24,7 @@ const TEXT = {
     cancel: 'Otkaži termin', again: 'Zakaži ponovo', loginTitle: 'Prijavite se da vidite svoje termine', login: 'Prijavi se',
     sureTitle: 'Otkazati termin?', sureText: 'Firma dobija obavijest da ste otkazali.', yes: 'Da, otkaži', no: 'Ne',
     cancelled: 'Termin je otkazan.', error: 'Nešto nije u redu. Pokušajte ponovo.', at: 'u', suggest: 'Možda vas zanima', book: { book: 'Zakaži →', stay: 'Rezerviši →', inquiry: 'Pošalji upit →' },
+    then: 'Poslije toga',
     loadError: 'Termini nisu učitani. Provjerite internet i pokušajte ponovo.', retry: 'Pokušaj ponovo',
   },
   en: {
@@ -29,6 +32,7 @@ const TEXT = {
     cancel: 'Cancel booking', again: 'Book again', loginTitle: 'Log in to see your bookings', login: 'Log in',
     sureTitle: 'Cancel this booking?', sureText: 'The business will be notified.', yes: 'Yes, cancel', no: 'No',
     cancelled: 'The booking is cancelled.', error: 'Something went wrong. Please try again.', at: 'at', suggest: 'You might like', book: { book: 'Book →', stay: 'Book →', inquiry: 'Send inquiry →' },
+    then: 'After that',
     loadError: 'Bookings were not loaded. Check your internet and try again.', retry: 'Try again',
   },
 };
@@ -89,6 +93,7 @@ function Suggestions({ title, book }: { title: string; book: Record<'book' | 'st
 }
 
 export default function Termini() {
+  const barSpace = useBarSpace();
   const { lang } = useLang();
   const t = useT(TEXT);
   const { user, ready } = useAuth();
@@ -133,6 +138,8 @@ export default function Termini() {
   const isActive = (b: MyReservation) => running(b) || (sortKey(b.reservation_date) >= key && statusKind(b.status) !== 'completed');
   const active = all.filter(isActive).sort((a, b) => sortKey(a.reservation_date).localeCompare(sortKey(b.reservation_date)));
   const past = all.filter((b) => !isActive(b)).sort((a, b) => sortKey(b.reservation_date).localeCompare(sortKey(a.reservation_date)));
+  // Najbliži aktivni termin je velika kartica na vrhu (nacrt 3, 26.12.2026), ostali idu ispod nje.
+  const next = tab === 'active' ? active[0] : undefined;
   const shown = tab === 'active' ? active : past;
 
   const empty = (title: string, button: string, go: () => void, suggest?: boolean) => (
@@ -157,7 +164,7 @@ export default function Termini() {
           </Pressable>
         ))}
       </V>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: barSpace + 24 }}>
         {notice ? <V cls="mb-3 rounded-xl border border-white/10 bg-white/[0.04] p-3"><T cls="text-sm text-slate-200">{notice}</T></V> : null}
         {ready && user && tab === 'active' && active.length > 0 ? <V cls="mb-3"><NotifyCard kind="klijent" /></V> : null}
         {!ready ? null : !user ? (
@@ -170,7 +177,17 @@ export default function Termini() {
           empty(tab === 'active' ? t.noActive : t.noPast, t.find, () => router.navigate('/'), tab === 'active')
         ) : (
           <V cls="space-y-3">
-            {shown.map((b, idx) => {
+            {next ? (
+              <NextBooking
+                key={next.id}
+                b={next}
+                running={running(next)}
+                when={`${dayLabel(next.reservation_date, lang)}${timeOf(next.reservation_date) ? ` ${t.at} ${timeOf(next.reservation_date)}` : ''}`}
+                onCancel={() => setConfirm(next)}
+              />
+            ) : null}
+            {next && shown.length > 1 ? <T display cls="mb-1 mt-4 text-lg font-bold text-white">{t.then}</T> : null}
+            {(next ? shown.slice(1) : shown).map((b, idx) => {
               const now = running(b);
               const kind = now ? 'confirmed' : statusKind(b.status);
               const tone = TONE[kind] || ['bg-white/10', 'text-slate-300'];

@@ -10,6 +10,7 @@ import QR from '../../src/panel/QR';
 import { logoOf } from '../../src/api';
 import { categoryOf } from '../../src/shared/catalog';
 import { panelModeOf } from '../../src/shared/panelMode';
+import { useBarSpace } from '../../src/BottomBar';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const qrcode = require('qrcode-generator');
 
@@ -64,6 +65,7 @@ function PosterLogo({ uri, height, maxWidth, dark, style }: { uri: string; heigh
 }
 
 export default function QrPosterPage() {
+  const barSpace = useBarSpace();
   const { business } = useBusiness();
   const { width } = useWindowDimensions();
   const [variant, setVariant] = useState<Variant>('light');
@@ -100,7 +102,7 @@ export default function QrPosterPage() {
 
   const fg = dark ? '#f4f5f8' : '#0b0f1a';
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">QR poster</T>
         <T cls="mt-1 text-sm text-slate-400">Odštampajte i zalijepite na vrata, pult ili ogledalo. {text.sub}</T>

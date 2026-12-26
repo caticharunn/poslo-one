@@ -5,6 +5,7 @@ import Icon from '../../src/Icon';
 import { Input, P, T, V } from '../../src/ui';
 import { cachedJson, dashFetch, useBusiness } from '../../src/panel/business';
 import { employeeColor, employeeInitials } from '../../src/shared/employees';
+import { useBarSpace } from '../../src/BottomBar';
 
 // Uposlenici: prepisano iz app/dashboard/uposlenici/page.tsx.
 type Offer = { service_id: string; price: number | null; duration: string | null };
@@ -19,6 +20,7 @@ const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4
 const INPUT = 'mt-2 w-full rounded-[8px] bg-white/[0.05] px-3 py-2.5 text-base text-white';
 
 export default function EmployeesPage() {
+  const barSpace = useBarSpace();
   const { business } = useBusiness();
   const cachedEmp = cachedJson<{ employees?: Employee[]; max?: number }>('/api/dashboard/employees');
   const [list, setList] = useState<Employee[]>(Array.isArray(cachedEmp?.employees) ? cachedEmp!.employees! : []);
@@ -137,7 +139,7 @@ export default function EmployeesPage() {
   };
 
   return (
-    <ScrollView ref={scroller} contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
+    <ScrollView ref={scroller} contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <V cls="gap-3">
         <V>
           <T display cls="text-3xl font-bold tracking-tight text-white">Uposlenici</T>

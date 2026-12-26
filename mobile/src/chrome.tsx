@@ -3,8 +3,9 @@ import { Animated, Linking, Modal, Pressable, ScrollView, View } from 'react-nat
 import Image from './CImage';
 import { Item, useSheet } from './motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import Icon, { type IconName } from './Icon';
+import BottomBar, { useBarSpace } from './BottomBar';
 import { P, T, V } from './ui';
 import { useLang, useT } from './lang';
 import { APP_LANGS } from './i18n';
@@ -79,49 +80,31 @@ export function MoreProvider({ children }: { children: React.ReactNode }) {
   return <MoreCtx.Provider value={{ open, setOpen }}>{children}</MoreCtx.Provider>;
 }
 
-export function TabBar({ state, navigation }: { state: { index: number; routes: { name: string; key: string }[] }; navigation: any }) {
-  const insets = useSafeAreaInsets();
+export function TabBar() {
   const t = useT(TEXT);
   const { open, setOpen } = useMore();
-  const current = state.routes[state.index]?.name;
-  const paths: Record<string, '/' | '/termini' | '/profil'> = { index: '/', termini: '/termini', profil: '/profil' };
-  const tabs: { key: string; label: string; icon: IconName; route?: string }[] = [
-    { key: 'home', label: t.home, icon: 'home', route: 'index' },
-    { key: 'bookings', label: t.bookings, icon: 'calendar', route: 'termini' },
-    { key: 'profile', label: t.profile, icon: 'user', route: 'profil' },
-    { key: 'more', label: t.more, icon: 'grid' },
-  ];
+  const pathname = usePathname();
+  // Dok je preko tabova otvoren drugi ekran (npr. firma), ostaje označen zadnji tab, da ništa ne trepne pri povratku.
+  const last = useRef<string>('/');
+  if (pathname === '/' || pathname === '/termini' || pathname === '/profil') last.current = pathname;
+  const tab = (key: string, label: string, icon: IconName, path: '/' | '/termini' | '/profil') => ({
+    key, label, icon, active: !open && last.current === path, onPress: () => { setOpen(false); router.navigate(path); },
+  });
   return (
-    <V cls="border-t border-white/[0.07] bg-[#060a16]" style={{ paddingBottom: insets.bottom }}>
-      <V cls="flex h-16 flex-row">
-        {tabs.map((tab) => {
-          const active = tab.route ? !open && current === tab.route : open;
-          return (
-            <P
-              key={tab.key}
-              cls="flex-1 flex-col items-center justify-center gap-0.5"
-              pressedCls="opacity-70"
-              onPress={() => {
-                if (!tab.route) return setOpen(!open);
-                setOpen(false);
-                router.navigate(paths[tab.route]);
-              }}
-            >
-              <V cls={`flex h-8 w-14 items-center justify-center rounded-full ${active ? 'bg-blue-500/15' : ''}`}>
-                <Icon name={tab.icon} size={22} color={active ? '#93c5fd' : '#94a3b8'} />
-              </V>
-              <T cls={`text-[11px] font-semibold ${active ? 'text-white' : 'text-slate-400'}`}>{tab.label}</T>
-            </P>
-          );
-        })}
-      </V>
-    </V>
+    <BottomBar
+      items={[
+        tab('home', t.home, 'home', '/'),
+        tab('bookings', t.bookings, 'calendar', '/termini'),
+        tab('profile', t.profile, 'user', '/profil'),
+        { key: 'more', label: t.more, icon: 'grid', active: open, onPress: () => setOpen(!open) },
+      ]}
+    />
   );
 }
 
 export function MoreSheet() {
   const t = useT(TEXT);
-  const insets = useSafeAreaInsets();
+  const bar = useBarSpace();
   const { open, setOpen } = useMore();
   const { user } = useAuth();
   const [notOwner, setNotOwner] = useState(false);
@@ -147,15 +130,13 @@ export function MoreSheet() {
   ];
 
   if (!sheet.mounted) return null;
-  const top = 0;
-  const bottom = insets.bottom + 64;
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, top, bottom, zIndex: 40 }}>
+    <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 40 }}>
       <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)' }, sheet.backdrop]}>
         <Pressable accessibilityLabel={t.close} onPress={() => setOpen(false)} style={{ flex: 1 }} />
       </Animated.View>
       <Animated.View onLayout={sheet.onLayout} style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '97%' }, sheet.sheet]}>
-        <V cls="rounded-t-[28px] border-t border-white/10 bg-[#0a0f1e] px-4 pb-4 pt-3">
+        <V cls="rounded-t-[28px] border-t border-white/10 bg-[#0a0f1e] px-4 pt-3" style={{ paddingBottom: bar + 12 }}>
           <ScrollView>
             <V cls="mb-3 flex items-center justify-between pl-2">
               <T cls="text-lg font-extrabold text-white">{t.more}</T>

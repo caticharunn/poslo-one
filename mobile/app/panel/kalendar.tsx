@@ -8,12 +8,14 @@ import CalendarSync from '../../src/panel/CalendarSync';
 import { saveClosedDates, useStayData } from '../../src/panel/stayData';
 import { useAccent } from '../../src/panel/theme';
 import { addDays, dayKey } from '../../src/shared/stayStats';
+import { useBarSpace } from '../../src/BottomBar';
 
 // Kalendar zauzetosti: prepisano iz app/dashboard/kalendar/page.tsx.
 const MONTHS = ['januar', 'februar', 'mart', 'april', 'maj', 'juni', 'juli', 'august', 'septembar', 'oktobar', 'novembar', 'decembar'];
 const pretty = (k: string) => `${Number(k.slice(8, 10))}. ${MONTHS[Number(k.slice(5, 7)) - 1]}`;
 
 export default function StayCalendarPage() {
+  const barSpace = useBarSpace();
   const A = useAccent();
   const { business, refresh } = useBusiness();
   const { rows, units, error } = useStayData(business.slug);
@@ -45,7 +47,7 @@ export default function StayCalendarPage() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 20 }}>
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24, gap: 20 }}>
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">Kalendar zauzetosti</T>
         <T cls="mt-1 text-sm text-slate-400">Koje noći su zauzete u svakoj smještajnoj jedinici. Dodirnite gosta za detalje.</T>

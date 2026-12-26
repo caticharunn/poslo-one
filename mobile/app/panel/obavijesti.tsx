@@ -4,6 +4,7 @@ import { Input, P, T, V } from '../../src/ui';
 import { count } from '../../src/plural';
 import { cachedJson, dashFetch, useBusiness } from '../../src/panel/business';
 import { ANNOUNCEMENT_KINDS, KIND_LABELS, periodText, type AnnouncementKind } from '../../src/shared/announcements';
+import { useBarSpace } from '../../src/BottomBar';
 
 // Obavijesti klijentima: isto kao app/dashboard/obavijesti/page.tsx (isti API).
 
@@ -32,6 +33,7 @@ async function call(method: 'GET' | 'POST', body?: unknown) {
 }
 
 export default function AnnouncementsScreen() {
+  const barSpace = useBarSpace();
   const { business } = useBusiness();
   const [data, setData] = useState<Overview | null>(() => cachedJson<Overview>('/api/dashboard/announcements') || null);
   const [error, setError] = useState('');
@@ -77,7 +79,7 @@ export default function AnnouncementsScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 48, gap: 16 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24, gap: 16 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">Obavijesti klijentima</T>
         <T cls="mt-1 text-sm text-slate-400">{business.jobs_enabled ? 'Obavijest dobiju klijenti koji su kod vas rezervisali kroz aplikaciju. Klijentima iz upita se javite telefonom ili e-mailom.' : 'Javite svim klijentima koji su barem jednom rezervisali kod vas: godišnji odmor, zatvaranje, novo radno vrijeme i druge važne promjene.'}</T>

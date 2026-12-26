@@ -14,6 +14,7 @@ import { CATALOG_CATEGORIES, categoryBySlug, categoryText } from '../../src/shar
 import { count } from '../../src/plural';
 import { cityCoords, distanceKm } from '../../src/shared/bihCities';
 import { partnerInitials } from '../../src/shared/partnerLogos';
+import { useBarSpace } from '../../src/BottomBar';
 
 // Početna: prepisano iz components/home/HomeClient.tsx i components/catalog/CatalogBrowser.tsx (homeLayout),
 // onako kako izgleda u aplikaciji (bez dijelova koji su u aplikaciji skriveni: video, cjenovnik, dugmad za trgovine).
@@ -155,6 +156,7 @@ function Choice({ label, on, onPress }: { label: string; on: boolean; onPress: (
 }
 
 export default function Home() {
+  const barSpace = useBarSpace();
   const col = useC();
   const { lang } = useLang();
   const t = useT(TEXT);
@@ -375,7 +377,7 @@ export default function Home() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: col('#030712') }}
-      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 24, paddingBottom: 48 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 24, paddingBottom: barSpace + 24 }}
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} tintColor={col('#3b82f6')} onRefresh={() => { setRefreshing(true); load(); }} />}
     >
