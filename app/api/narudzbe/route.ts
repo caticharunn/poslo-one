@@ -19,6 +19,12 @@ import { offerFor, pickEmployeeId, STAFF_PICK_CATEGORIES } from '../../../utils/
 import { ANYONE, OWNER, busyByPerson, durationFor, freePeople, peopleFor, personFree, rulesFor } from '../../../utils/people';
 import { loadCrew } from '../../../utils/peopleData';
 import { bookingMinutes, serviceMinutes } from '../../../utils/duration';
+import { allRows } from '../../../utils/allRows';
+
+type SlotRow = { id: string; reservation_date: string | null; duration_minutes: number | null; status: string | null; service_name: string | null; created_at: string; employee_id: string | null };
+const slotRows = (businessId: string) => allRows<SlotRow>((from, to) => supabase.from('reservations')
+    .select('id, reservation_date, duration_minutes, status, created_at, service_name, employee_id')
+    .eq('business_id', businessId).order('id', { ascending: true }).range(from, to));
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || 'missing-service-role-key';
@@ -58,13 +64,10 @@ export async function GET(request: NextRequest) {
             return NextResponse.json({ success: false, error: 'Biznis nije pronađen.' }, { status: 404 });
         }
 
-        const result = await supabase.from('reservations')
-            .select('reservation_date, duration_minutes, status, service_name, created_at, employee_id')
-            .eq('business_id', businessResult.data.id);
-        if (result.error) throw result.error;
+        const slots = await slotRows(businessResult.data.id);
         // Istekli zahtjevi se odmah prikazuju kao 'Isteklo' (slobodan termin), bez čekanja planera.
         const now = Date.now();
-        const data = (result.data || []).map((r) => ({ reservation_date: r.reservation_date, duration_minutes: r.duration_minutes, service_name: r.service_name, status: effectiveStatus(r, now), employee_id: r.employee_id || null }));
+        const data = slots.map((r) => ({ reservation_date: r.reservation_date, duration_minutes: r.duration_minutes, service_name: r.service_name, status: effectiveStatus(r, now), employee_id: r.employee_id || null }));
         return NextResponse.json({ success: true, data });
     } catch (error: unknown) {
         return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
@@ -303,11 +306,7 @@ export async function POST(request: NextRequest) {
             const prior = (same || []).find((r) => samePerson(r) && !['cancelled', 'expired'].includes(statusKind(r.status)));
             if (prior) return NextResponse.json({ success: true, data: [prior], repeated: true });
         }
-        const existingResult = await supabase
-            .from('reservations')
-            .select('id, reservation_date, duration_minutes, status, created_at, service_name, employee_id')
-            .eq('business_id', business.id);
-        if (existingResult.error) throw existingResult.error;
+        const existing = await slotRows(business.id);
         // Kalendar po osobi: ko od traženih osoba radi i slobodan je u to vrijeme. Kod "Bilo ko" ih može biti više.
         const TAKEN_TEXT = stayPlan ? 'Odabrani datumi su upravo zauzeti. Odaberite druge datume.' : 'Odabrani termin je upravo zauzet. Odaberite drugo vrijeme.';
         let candidates: { id: string | null; name: string; minutes: number }[] = [{ id: employeeId, name: employeeName, minutes: durationMinutes }];
@@ -317,7 +316,7 @@ export async function POST(request: NextRequest) {
             // Ako uslugu ne radi niko od onih koji primaju termine, radi je vlasnik.
             const anyoneList = peopleFor(crew.people, service).length ? crew.people : [{ id: OWNER, name: '', calendar: crew.ownerCalendar, services: null }];
             const pool = { firm: crew.firm, people: wanted ? crew.people.filter((p) => p.id === wanted) : anyoneList };
-            const free = freePeople(pool, service, datePart, time, busyByPerson(existingResult.data || []));
+            const free = freePeople(pool, service, datePart, time, busyByPerson(existing));
             if (!free.length) {
                 const one = wanted ? pool.people[0] : null;
                 const rules = one ? rulesFor(crew.firm, one.calendar) : null;
@@ -332,7 +331,7 @@ export async function POST(request: NextRequest) {
         const sameUnit = <T extends { service_name?: string | null }>(rows: T[]) =>
             stayPlan ? rows.filter((r) => String(r.service_name || '').trim() === String(packageName).trim())
                 : perPerson ? rows.filter((r) => ((r as { employee_id?: string | null }).employee_id || null) === employeeId) : rows;
-        if (!perPerson && findConflict({ start: startTime, durationMinutes: durationMinutes }, sameUnit(existingResult.data || []))) {
+        if (!perPerson && findConflict({ start: startTime, durationMinutes: durationMinutes }, sameUnit(existing))) {
             return NextResponse.json({ success: false, error: TAKEN_TEXT }, { status: 409 });
         }
 
@@ -378,12 +377,9 @@ export async function POST(request: NextRequest) {
         // true = uposlenik je dobio obavijest o svom terminu; tada vlasniku ne ide ni obavijest ni e-mail.
         let employeeTold = false;
         if (created) {
-            const afterResult = await supabase
-                .from('reservations')
-                .select('id, reservation_date, duration_minutes, status, created_at, service_name, employee_id')
-                .eq('business_id', business.id)
-                .neq('id', created.id);
-            const earlier = sameUnit(afterResult.data || []).filter(function (o: { created_at?: string }) {
+            // Termin je već upisan i baza ga je provjerila: ako ovo dodatno čitanje ne uspije, rezervacija ostaje.
+            const after = (await slotRows(business.id).catch(() => [])).filter((r) => r.id !== created.id);
+            const earlier = sameUnit(after).filter(function (o: { created_at?: string }) {
                 return !o.created_at || !created.created_at || o.created_at <= created.created_at;
             });
             if (findConflict({ start: startTime, durationMinutes: durationOf(durationMinutes) }, earlier)) {

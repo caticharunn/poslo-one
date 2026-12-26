@@ -13,6 +13,7 @@ import {
   type ReservationAction,
 } from './reservationFlow';
 import { reservationStartMs } from './reservationRules';
+import { allRows } from './allRows';
 import { notifyClientStatus, type ClientNotifyKind } from './clientNotify';
 import { sendReviewPrompt } from './reviewPrompt';
 import { notifyWaitlist } from './waitlistNotify';
@@ -77,16 +78,17 @@ export async function applyReservationAction(admin: SupabaseClient, businessId: 
         update.soon_reminder_sent_at = null;
       }
       if (start !== null) {
-        const { data: others, error: othersError } = await admin
+        const others = await allRows<{ id: string; reservation_date: string | null; duration_minutes: number | null; status: string | null; created_at: string; employee_id: string | null }>((from, to) => admin
           .from('reservations')
           .select('id, reservation_date, duration_minutes, status, created_at, employee_id')
           .eq('business_id', businessId)
-          .neq('id', id);
-        if (othersError) throw othersError;
+          .neq('id', id)
+          .order('id', { ascending: true })
+          .range(from, to));
         // Potvrda se sudara samo s već potvrđenim/dogovorenim terminima; novi termin sa svim neotkazanim.
         // Kalendar po osobi: smetaju samo termini iste osobe (isto pravilo kao u bazi).
         const perPerson = (await loadCrew(admin, businessId))?.perPerson;
-        const pool = (others || []).filter((o) => !perPerson || (o.employee_id || null) === (current.employee_id || null)).filter((o) => action === 'reschedule' || ['confirmed', 'rescheduling'].includes(statusKind(o.status)));
+        const pool = others.filter((o) => !perPerson || (o.employee_id || null) === (current.employee_id || null)).filter((o) => action === 'reschedule' || ['confirmed', 'rescheduling'].includes(statusKind(o.status)));
         const conflict = findConflict({ id, start, durationMinutes: durationOf(current.duration_minutes) }, pool);
         if (conflict) {
           return reply({ error: 'Termin se preklapa s drugom rezervacijom.' }, { status: 409 });

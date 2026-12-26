@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { statusKind } from './reservationFlow';
+import { allRows } from './allRows';
 import { reservationStartMs } from './reservationRules';
 import { escapeHtml, safeHttpUrl } from './growthEmails';
 import { sendNativeToUsers, type NativePayload } from './fcm';
@@ -172,16 +173,18 @@ export async function sendReviewPrompt(admin: SupabaseClient, row: PromptRow, de
 export async function processReviewPrompts(admin: SupabaseClient, nowMs = Date.now(), limit = 20, deps: PromptDeps = DEFAULT_DEPS) {
   // Duži boravci (apartmani) mogu početi i ranije; 60 dana unazad je dovoljno.
   const since = new Date(nowMs - 60 * 86400000).toISOString().slice(0, 10);
-  const { data, error } = await admin
+  const until = new Date(nowMs + 86400000).toISOString().slice(0, 10) + 'T23:59:59'; // budući termini se ne čitaju
+  const rows = await allRows<PromptRow>((from, to) => admin
     .from('reservations')
     .select('id, business_id, user_id, status, reservation_date, duration_minutes, review_requested_at, customer_name, customer_email, service_name')
     .is('review_requested_at', null)
     .gte('reservation_date', since)
-    .limit(2000);
-  if (error) throw error;
+    .lte('reservation_date', until)
+    .order('id', { ascending: true })
+    .range(from, to));
   let sent = 0;
   let failed = 0;
-  for (const row of selectReviewPrompts((data || []) as PromptRow[], nowMs).slice(0, limit)) {
+  for (const row of selectReviewPrompts(rows, nowMs).slice(0, limit)) {
     const r = await sendReviewPrompt(admin, row, deps);
     if (r === 'sent') sent += 1;
     if (r === 'failed') failed += 1;

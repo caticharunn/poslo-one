@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getOwnerContext } from '../../../../utils/ownerAuth';
 import { isStage, parseDay, parseMoney, statusForStage } from '../../../../utils/jobs';
+import { sarajevoToday } from '../../../../utils/reservationFlow';
 import { sendJobReviewRequest } from '../../../../utils/growthEmails';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -65,7 +66,7 @@ export async function PATCH(request: NextRequest) {
   // Završen posao bez datuma završetka dobija današnji dan.
   if (update.stage === 'done' && !('finished_on' in update)) {
     const { data: cur } = await admin.from('business_inquiries').select('finished_on').eq('id', id).eq('business_id', businessId).maybeSingle();
-    if (!cur?.finished_on) update.finished_on = new Date().toISOString().slice(0, 10);
+    if (!cur?.finished_on) update.finished_on = sarajevoToday();
   }
   if (!Object.keys(update).length) return NextResponse.json({ error: 'Nema izmjena.' }, { status: 400 });
   update.updated_at = new Date().toISOString();
@@ -135,7 +136,7 @@ export async function POST(request: NextRequest) {
     if (v === undefined) return NextResponse.json({ error: 'Datum nije ispravan.' }, { status: 400 });
     row[key] = v;
   }
-  if (stage === 'done' && !row.finished_on) row.finished_on = new Date().toISOString().slice(0, 10);
+  if (stage === 'done' && !row.finished_on) row.finished_on = sarajevoToday();
 
   const { data, error } = await admin.from('business_inquiries').insert(row).select(COLUMNS).single();
   if (error) {
