@@ -71,12 +71,13 @@ export function useSheet(open: boolean) {
 
 const FILL = { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 } as const;
 
-/** Donji prozor u Modalu (potvrde, obrasci). Zamjena za Modal animationType="slide". */
+/** Donji prozor u Modalu (potvrde, obrasci). Zamjena za Modal animationType="slide".
+ *  max = najveća visina u odnosu na ekran. Ne stavljati je na sadržaj: tamo je postotak od samog prozora, pa ga skrati i pri dnu ostane crta. */
 // Dio ispod prozora koji se oboji kao prozor: neki telefoni Modal ne puste do samog dna ekrana
 // (Android traka za navigaciju, iOS prostor za kućni potez), pa se ispod vidjela stranica.
 const BLEED = 160;
 
-export function SheetModal({ visible, onClose, dim = 0.6, keyboard = false, fill = '#111827', children }: { visible: boolean; onClose: () => void; dim?: number; keyboard?: boolean; fill?: string; children: React.ReactNode }) {
+export function SheetModal({ visible, onClose, dim = 0.6, keyboard = false, fill = '#111827', max, children }: { visible: boolean; onClose: () => void; dim?: number; keyboard?: boolean; fill?: string; max?: `${number}%`; children: React.ReactNode }) {
   const s = useSheet(visible);
   const col = useC();
   const last = useRef(children);
@@ -91,7 +92,7 @@ export function SheetModal({ visible, onClose, dim = 0.6, keyboard = false, fill
         <Animated.View style={[FILL, { bottom: -BLEED, backgroundColor: `rgba(0,0,0,${dim})` }, s.backdrop]}>
           <Pressable style={FILL} onPress={onClose} />
         </Animated.View>
-        <Animated.View onLayout={s.onLayout} style={s.sheet}>
+        <Animated.View onLayout={s.onLayout} style={[s.sheet, max ? { maxHeight: max } : null]}>
           <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -BLEED, height: BLEED + 24, backgroundColor: col(fill) }} />
           {visible ? children : last.current}
         </Animated.View>

@@ -224,9 +224,9 @@ export function TimeOff({ person, targets, calendar, firm, rows, save, onAction 
         ))}
       </V>
 
-      <SheetModal visible={!!ask} onClose={() => { setAsk(null); setMoving(''); }} keyboard>
-        <View style={{ maxHeight: '88%' }}>
-          <V cls="rounded-t-[22px] border-t border-white/10 bg-gray-900">
+      <SheetModal max="88%" visible={!!ask} onClose={() => { setAsk(null); setMoving(''); }} keyboard>
+        <View style={{ flexShrink: 1 }}>
+          <V cls="rounded-t-[22px] border-t border-white/10 bg-gray-900" style={{ flexShrink: 1 }}>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(24, insets.bottom + 12), gap: 12 }}>
               <V cls="h-1 w-10 self-center rounded-full bg-white/20" />
               <V>

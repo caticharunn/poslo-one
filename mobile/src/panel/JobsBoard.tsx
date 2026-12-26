@@ -36,9 +36,9 @@ const FILTERS = [{ key: 'active', label: 'U toku' }, { key: 'done', label: 'Zavr
 function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
-    <SheetModal visible={visible} keyboard onClose={onClose}>
-        <View style={{ maxHeight: '92%' }}>
-          <V cls="rounded-t-3xl border border-white/10 bg-gray-900">
+    <SheetModal max="92%" visible={visible} keyboard onClose={onClose}>
+        <View style={{ flexShrink: 1 }}>
+          <V cls="rounded-t-3xl border border-white/10 bg-gray-900" style={{ flexShrink: 1 }}>
             <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: Math.max(20, insets.bottom) }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
           </V>
         </View>

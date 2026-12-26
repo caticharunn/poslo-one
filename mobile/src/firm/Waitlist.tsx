@@ -142,9 +142,9 @@ export default function Waitlist({ slug, services, selected, stay, loggedIn }: {
         </P>
       </V>
 
-      <SheetModal visible={open} onClose={() => setOpen(false)}>
-        <View style={{ maxHeight: '90%' }}>
-          <V cls="rounded-t-[22px] border-t border-white/10 bg-gray-900">
+      <SheetModal max="90%" visible={open} onClose={() => setOpen(false)}>
+        <View style={{ flexShrink: 1 }}>
+          <V cls="rounded-t-[22px] border-t border-white/10 bg-gray-900" style={{ flexShrink: 1 }}>
             <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(24, insets.bottom + 12) }}>
               <V cls="gap-3">
                 <V cls="h-1 w-10 self-center rounded-full bg-white/20" />
