@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Input, P, T, V } from '../ui';
 import { SheetModal } from '../motion';
 import { cachedJson, dashFetch, useBusiness } from './business';
@@ -26,7 +25,6 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 
 export default function FreeSlots({ reservations, onBooked }: { reservations: SlotRes[]; onBooked: () => void }) {
   const A = useAccent();
-  const insets = useSafeAreaInsets();
   const { business } = useBusiness();
   const [open, setOpen] = useState(false);
   // Usluge i uposlenici se učitaju prije otvaranja (prvo iz pamćenja telefona), da prozor odmah bude cijeli:
@@ -118,10 +116,10 @@ export default function FreeSlots({ reservations, onBooked }: { reservations: Sl
       <P onPress={() => { setOpen(true); setMsg(''); setErr(''); if (!services.length) void loadLists(); }} cls="flex-row items-center justify-center rounded-[14px] py-3.5" style={{ backgroundColor: A.b500 }}>
         <T cls="text-[15px] font-extrabold text-[#fffffe]">Slobodni termini</T>
       </P>
-      <SheetModal max="90%" visible={open} onClose={() => setOpen(false)} keyboard>
+      <SheetModal glass max="90%" visible={open} onClose={() => setOpen(false)} keyboard>
         <View style={{ flexShrink: 1 }}>
-        <V cls="rounded-t-[22px] border-t border-white/10 bg-gray-900" style={{ flexShrink: 1 }}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(24, insets.bottom + 12) }}>
+        <V style={{ flexShrink: 1 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20 }}>
         <V cls="gap-3">
           <V cls="h-1 w-10 self-center rounded-full bg-white/20" />
           <T cls="text-lg font-bold text-white">Slobodni termini</T>

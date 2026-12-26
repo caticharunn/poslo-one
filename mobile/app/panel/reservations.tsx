@@ -17,6 +17,7 @@ import { isStayCategory } from '../../src/shared/stay';
 import { useAccent } from '../../src/panel/theme';
 import { priceLabel as priceText } from '../../src/panel/price';
 import { useBarSpace } from '../../src/BottomBar';
+import { useTopSpace } from '../../src/lift';
 
 // Rezervacije i kalendar: prepisano iz app/dashboard/reservations/page.tsx i Board.tsx (prikaz za mobitel).
 
@@ -50,6 +51,7 @@ const PREVIEW = 20;
 
 export default function Reservations() {
   const barSpace = useBarSpace();
+  const topSpace = useTopSpace();
   const A = useAccent();
   const { business, refresh: refreshBusiness } = useBusiness();
   // Kalendar po osobi: '' = svi, 'owner' = vlasnik, inače uposlenik.
@@ -268,11 +270,11 @@ export default function Reservations() {
       initialNumToRender={8}
       windowSize={7}
       ItemSeparatorComponent={() => <V cls="h-3" />}
-      contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24 }}
+      contentContainerStyle={{ padding: 12, paddingTop: topSpace + 14, paddingBottom: barSpace + 24 }}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
       keyboardDismissMode="interactive"
-      refreshControl={<RefreshControl refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void reloadCalendars(); void fetchReservations(true); }} />}
+      refreshControl={<RefreshControl progressViewOffset={topSpace} refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void reloadCalendars(); void fetchReservations(true); }} />}
       ListHeaderComponent={
         <V cls="gap-6 pb-3">
       <V>

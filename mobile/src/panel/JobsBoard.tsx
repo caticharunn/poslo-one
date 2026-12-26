@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, Linking, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Input, P, T, V } from '../ui';
 import { SheetModal } from '../motion';
 import Icon from '../Icon';
@@ -34,12 +33,11 @@ const emptyForm: Form = { name: '', phone: '', email: '', service: '', message: 
 const FILTERS = [{ key: 'active', label: 'U toku' }, { key: 'done', label: 'Završeni' }, { key: 'lost', label: 'Odbijeni' }, { key: 'all', label: 'Svi' }] as const;
 
 function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: React.ReactNode }) {
-  const insets = useSafeAreaInsets();
   return (
-    <SheetModal max="92%" visible={visible} keyboard onClose={onClose}>
+    <SheetModal glass max="92%" visible={visible} keyboard onClose={onClose}>
         <View style={{ flexShrink: 1 }}>
-          <V cls="rounded-t-3xl border border-white/10 bg-gray-900" style={{ flexShrink: 1 }}>
-            <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: Math.max(20, insets.bottom) }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+          <V style={{ flexShrink: 1 }}>
+            <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 20 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
           </V>
         </View>
     </SheetModal>

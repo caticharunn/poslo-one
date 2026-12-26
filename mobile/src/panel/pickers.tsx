@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Modal, Pressable, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FlatList, View } from 'react-native';
 import Icon from '../Icon';
 import { P, T, V } from '../ui';
+import { SheetModal } from '../motion';
 import { useAccent } from './theme';
 
 // Izbori iz panela (zamjena za <select> i polje za datum na webu).
@@ -11,7 +11,6 @@ export function Select<Vv extends string | number>({ value, options, onChange, l
   value: Vv; options: { value: Vv; label: string }[]; onChange: (v: Vv) => void; label: string; cls?: string; textCls?: string; disabled?: boolean; placeholder?: string;
 }) {
   const A = useAccent();
-  const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   const list = useRef<FlatList>(null);
   const current = options.find((o) => o.value === value);
@@ -22,10 +21,8 @@ export function Select<Vv extends string | number>({ value, options, onChange, l
         <T cls={current ? textCls : 'text-sm text-slate-500'} numberOfLines={1}>{current?.label ?? placeholder ?? ''}</T>
         <Icon name="chevron" size={14} color="#64748b" />
       </P>
-      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-          <Pressable onPress={() => setOpen(false)} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.6)' }} />
-          <V cls="rounded-t-3xl border border-white/10 bg-gray-900" style={{ maxHeight: '70%', paddingBottom: insets.bottom }}>
+      <SheetModal glass max="70%" visible={open} onClose={() => setOpen(false)}>
+          <V style={{ flexShrink: 1, paddingBottom: 10 }}>
             <T cls="border-b border-white/[0.06] px-5 py-4 text-base font-semibold text-white">{label}</T>
             <FlatList ref={list} data={options} keyExtractor={(o) => String(o.value)} initialScrollIndex={index > 4 ? index - 3 : 0}
               getItemLayout={(_, i) => ({ length: 48, offset: 48 * i, index: i })}
@@ -39,8 +36,7 @@ export function Select<Vv extends string | number>({ value, options, onChange, l
                 );
               }} />
           </V>
-        </View>
-      </Modal>
+      </SheetModal>
     </>
   );
 }
@@ -60,7 +56,6 @@ const keyOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.
 
 // Polje za datum: kalendar mjeseca u donjem prozoru. Vrijednost je 'YYYY-MM-DD' kao na webu.
 export function DateField({ value, onChange, min, cls }: { value: string; onChange: (v: string) => void; min?: string; cls: string }) {
-  const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   const base = value || min || keyOf(new Date());
   const [month, setMonth] = useState(() => new Date(`${base.slice(0, 7)}-01T12:00:00`));
@@ -79,10 +74,8 @@ export function DateField({ value, onChange, min, cls }: { value: string; onChan
         <T cls={value ? 'text-base text-white' : 'text-base text-slate-500'}>{shown || 'Izaberite datum'}</T>
         <Icon name="calendar" size={16} color="#94a3b8" />
       </P>
-      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-          <Pressable onPress={() => setOpen(false)} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.6)' }} />
-          <V cls="rounded-t-3xl border border-white/10 bg-gray-900 p-5" style={{ paddingBottom: Math.max(20, insets.bottom) }}>
+      <SheetModal glass max="70%" visible={open} onClose={() => setOpen(false)}>
+          <V cls="p-5">
             <V cls="mb-3 flex flex-row items-center justify-between">
               <P onPress={() => shift(-1)} accessibilityLabel="Prethodni mjesec" cls="h-10 w-10 items-center justify-center rounded-full bg-white/[0.06]"><T cls="text-lg text-white">‹</T></P>
               <T cls="text-base font-semibold text-white">{MONTHS[month.getMonth()]} {month.getFullYear()}</T>
@@ -106,8 +99,7 @@ export function DateField({ value, onChange, min, cls }: { value: string; onChan
               })}
             </V>
           </V>
-        </View>
-      </Modal>
+      </SheetModal>
     </>
   );
 }

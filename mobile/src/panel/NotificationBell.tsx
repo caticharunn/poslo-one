@@ -1,9 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { AppState, Modal, Pressable, ScrollView, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, AppState, Modal, Pressable, ScrollView } from 'react-native';
 import { router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../Icon';
 import { P, T, V } from '../ui';
+import { Glass } from '../Glass';
+import { EASE_OUT } from '../motion';
+import { useTopSpace } from '../lift';
 import { cachedJson, dashFetch, useBusiness } from './business';
 import { plural } from '../plural';
 import { getPref, setPref, usePref } from './prefs';
@@ -18,7 +20,7 @@ const itemsOf = (d: Raw, jobs: boolean): Item[] => (jobs
 type Item = { id: string; customer_name: string | null; service_name: string | null; reservation_date: string | null; created_at?: string | null };
 
 export default function NotificationBell({ businessId }: { businessId: string }) {
-  const insets = useSafeAreaInsets();
+  const topSpace = useTopSpace();
   const { business } = useBusiness();
   const jobs = !!business.jobs_enabled;
   const url = jobs ? '/api/dashboard/inquiries' : '/api/dashboard/reservations';
@@ -26,6 +28,12 @@ export default function NotificationBell({ businessId }: { businessId: string })
   const [raw] = usePref(key);
   const [items, setItems] = useState<Item[]>(() => itemsOf(cachedJson(url), jobs));
   const [open, setOpen] = useState(false);
+  const drop = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!open) return;
+    drop.setValue(0);
+    Animated.timing(drop, { toValue: 1, duration: 200, easing: EASE_OUT, useNativeDriver: true }).start();
+  }, [open, drop]);
   const lastSeen = raw ? Number(raw) : null;
 
   // Prvi put: počni brojati od sada, da novi nalog ne dobije lavinu starih obavijesti.
@@ -60,7 +68,7 @@ export default function NotificationBell({ businessId }: { businessId: string })
 
   return (
     <>
-      <P onPress={() => { setOpen((v) => !v); void load(); }} accessibilityLabel={newCount > 0 ? `Obavijesti: ${newCount} ${plural(newCount, 'nova', 'nove', 'novih')}` : 'Obavijesti'} cls="h-10 w-10 items-center justify-center rounded-full border border-white/[0.08]">
+      <P onPress={() => { setOpen((v) => !v); void load(); }} accessibilityLabel={newCount > 0 ? `Obavijesti: ${newCount} ${plural(newCount, 'nova', 'nove', 'novih')}` : 'Obavijesti'} cls="h-10 w-10 items-center justify-center rounded-full">
         <Icon name="bell" size={18} color="#d1d5db" />
         {newCount > 0 ? (
           <V cls="absolute -right-0.5 -top-0.5 h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1">
@@ -68,12 +76,12 @@ export default function NotificationBell({ businessId }: { businessId: string })
           </V>
         ) : null}
       </P>
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable onPress={() => setOpen(false)} style={{ flex: 1 }}>
-          <View style={{ position: 'absolute', left: 12, right: 12, top: insets.top + 68 }}>
+      <Modal visible={open} transparent statusBarTranslucent animationType="none" onRequestClose={() => setOpen(false)}>
+        <Pressable onPress={() => setOpen(false)} accessibilityLabel="Zatvori obavijesti" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }}>
+          <Animated.View style={{ position: 'absolute', left: 12, right: 12, top: topSpace + 8, transform: [{ translateY: drop.interpolate({ inputRange: [0, 1], outputRange: [-14, 0] }) }] }}>
             <Pressable>
-              <V cls="overflow-hidden rounded-[14px] border border-white/10 bg-gray-900">
-                <V cls="flex flex-row items-center justify-between border-b border-white/[0.06] px-4 py-3">
+              <Glass apart dense radius={28}>
+                <V cls="flex flex-row items-center justify-between border-b border-white/[0.06] px-5 py-3.5">
                   <T cls="text-sm font-semibold text-white">{jobs ? 'Novi upiti' : 'Nove rezervacije'}</T>
                   {newCount > 0 ? <P onPress={() => setPref(key, String(Date.now()))}><T cls="text-xs font-medium text-blue-400">Označi kao viđeno</T></P> : null}
                 </V>
@@ -91,9 +99,9 @@ export default function NotificationBell({ businessId }: { businessId: string })
                   </ScrollView>
                 )}
                 <P onPress={() => go()} cls="items-center border-t border-white/[0.06] px-4 py-3"><T cls="text-xs font-medium text-blue-400">{jobs ? 'Svi upiti' : 'Sve rezervacije'}</T></P>
-              </V>
+              </Glass>
             </Pressable>
-          </View>
+          </Animated.View>
         </Pressable>
       </Modal>
     </>

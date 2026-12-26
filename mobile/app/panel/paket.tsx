@@ -6,6 +6,7 @@ import { cachedJson, dashFetch } from '../../src/panel/business';
 import { useAccent } from '../../src/panel/theme';
 import { HIDE_PRICING } from '../../src/store';
 import { useBarSpace } from '../../src/BottomBar';
+import { useTopSpace } from '../../src/lift';
 
 // Paket i plaćanje: prepisano iz app/dashboard/paket/page.tsx, verzija za aplikaciju (store-only):
 // u aplikaciji se vidi paket i do kada vrijedi, a plaćanje i promjena paketa nisu dostupni (pravila App Storea i Google Playa).
@@ -26,6 +27,7 @@ const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4
 
 export default function BillingPage() {
   const barSpace = useBarSpace();
+  const topSpace = useTopSpace();
   const A = useAccent();
   const [s, setS] = useState<Status | null>(() => cachedJson<Status>('/api/billing/status') || null);
   const [refreshing, setRefreshing] = useState(false);
@@ -82,7 +84,7 @@ export default function BillingPage() {
   }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24, gap: 20 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void load(); }} />}>
+    <ScrollView contentContainerStyle={{ padding: 12, paddingTop: topSpace + 14, paddingBottom: barSpace + 24, gap: 20 }} refreshControl={<RefreshControl progressViewOffset={topSpace} refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void load(); }} />}>
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">{HIDE_PRICING ? 'Paket' : 'Paket i plaćanje'}</T>
         <T cls="mt-1 text-sm text-slate-400">{HIDE_PRICING ? 'Ovdje vidite koji paket imate i do kada vrijedi.' : 'Ovdje vidite koji paket imate i do kada vrijedi. Uputstvo za uplatu smo vam poslali na e-mail, a podsjetimo vas i 7, 3 i 1 dan prije isteka.'}</T>

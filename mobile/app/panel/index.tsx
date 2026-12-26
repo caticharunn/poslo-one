@@ -22,6 +22,7 @@ import { useAccent } from '../../src/panel/theme';
 import { parsePrice } from '../../src/panel/price';
 import { CountUp, GrowBar, GrowFill, useEntry } from '../../src/panel/anim';
 import { useBarSpace } from '../../src/BottomBar';
+import { useTopSpace } from '../../src/lift';
 
 // Kontrolna ploča (Danas): prepisano iz app/dashboard/page.tsx (TerminiHome).
 
@@ -150,6 +151,7 @@ const dashKey = (id: string) => `poslo-dash-cache:${id}`;
 
 export function TerminiHome({ view = 'home' }: { view?: 'home' | 'stats' }) {
   const barSpace = useBarSpace();
+  const topSpace = useTopSpace();
   const A = useAccent();
   const entry = useEntry();
   const { business: ctxBiz, ownerName } = useBusiness();
@@ -293,7 +295,7 @@ export function TerminiHome({ view = 'home' }: { view?: 'home' | 'stats' }) {
   const nextIndex = data.todayList.findIndex((r) => new Date(r.reservation_date as string).getTime() >= Date.now());
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24, gap: 12 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void load(); }} />}>
+    <ScrollView contentContainerStyle={{ padding: 12, paddingTop: topSpace + 14, paddingBottom: barSpace + 24, gap: 12 }} refreshControl={<RefreshControl progressViewOffset={topSpace} refreshing={refreshing} tintColor={A.b500} onRefresh={() => { setRefreshing(true); void load(); }} />}>
       {error ? <V cls="rounded-lg border border-red-800 bg-red-950/50 p-4"><T cls="text-sm text-red-200">{error}</T></V> : null}
 
       {jobsEnabled && view === 'stats' ? <JobsSummaryCard onRevenue={setJobsRevenue} /> : null}

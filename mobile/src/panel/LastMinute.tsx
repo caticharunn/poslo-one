@@ -1,7 +1,6 @@
 import { count, plural } from '../plural';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Input, P, T, V } from '../ui';
 import { SheetModal } from '../motion';
 import { cachedJson, dashFetch, useBusiness } from './business';
@@ -23,7 +22,6 @@ const DISCOUNTS = [0, 10, 20, 30];
 
 export default function LastMinute({ reservations }: { reservations: SlotRes[] }) {
   const A = useAccent();
-  const insets = useSafeAreaInsets();
   const { business } = useBusiness();
   // Odmah iz keša (bez iskakanja kartice poslije učitavanja); svježe stiže u pozadini.
   const [services, setServices] = useState<Svc[]>(() => {
@@ -133,10 +131,10 @@ export default function LastMinute({ reservations }: { reservations: SlotRes[] }
         </P>
       </V>
 
-      <SheetModal max="90%" visible={open} onClose={() => setOpen(false)} keyboard>
+      <SheetModal glass max="90%" visible={open} onClose={() => setOpen(false)} keyboard>
         <View style={{ flexShrink: 1 }}>
-          <V cls="rounded-t-[22px] border-t border-white/10 bg-gray-900" style={{ flexShrink: 1 }}>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(24, insets.bottom + 12) }}>
+          <V style={{ flexShrink: 1 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20 }}>
               <V cls="gap-3">
                 <V cls="h-1 w-10 self-center rounded-full bg-white/20" />
                 <T cls="text-lg font-bold text-white">Last minute za danas</T>

@@ -20,6 +20,7 @@ import { logoOf } from '../../src/api';
 import { useAccent } from '../../src/panel/theme';
 import UnsavedBar from '../../src/panel/UnsavedBar';
 import { useBarSpace } from '../../src/BottomBar';
+import { useTopSpace } from '../../src/lift';
 
 // Podaci o firmi: prepisano iz app/dashboard/settings/page.tsx.
 
@@ -55,6 +56,7 @@ const snapshotOf = (business: object, schedule: Schedule, ownerName: string) => 
 
 export default function SettingsPage() {
   const barSpace = useBarSpace();
+  const topSpace = useTopSpace();
   const { business: ctx, ownerName: ctxOwnerName, refresh } = useBusiness();
   const { perPerson } = useCalendars();
   // Forma odmah iz podataka firme (bez praznog okvira pri otvaranju).
@@ -161,7 +163,7 @@ export default function SettingsPage() {
 
   return (
     <V cls="flex-1">
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: barSpace + (dirty ? 86 : 24), gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
+    <ScrollView contentContainerStyle={{ padding: 12, paddingTop: topSpace + 14, paddingBottom: barSpace + (dirty ? 86 : 24), gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">Podaci o firmi</T>
         <T cls="mt-1 text-sm text-slate-400">Naziv, kontakt i radno vrijeme koje klijenti vide na vašoj stranici.</T>

@@ -3,9 +3,11 @@ import { Animated, BackHandler, Linking, PanResponder, Pressable, ScrollView, Vi
 import { Slot, router, usePathname } from 'expo-router';
 import { Easing } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import Icon from '../../src/Icon';
 import BottomBar, { useLift } from '../../src/BottomBar';
 import { Glass, GlassArea } from '../../src/Glass';
+import { HEAD } from '../../src/lift';
 import { Img, P, T, ThemeCtx, V, useC } from '../../src/ui';
 import { logoOf } from '../../src/api';
 import { BusinessProvider, cachedJson, dashFetch, useBusiness } from '../../src/panel/business';
@@ -38,13 +40,11 @@ function Shell() {
   // Staklo postoji samo dok je meni otvoren ili se povlači, da ne troši telefon dok se ne vidi.
   const [shown, setShown] = useState(false);
   const closed = ({ finished }: { finished: boolean }) => { if (finished && !menuRef.current) setShown(false); };
-  // Meni (dogovor C + D): brzo i oštro izleti (0,2 s), a stavke uđu jedna za drugom.
-  const items = useRef(new Animated.Value(1)).current;
+  // Meni se otvori odjednom, sa svim stavkama na mjestu (0,18 s).
   useEffect(() => {
     menuRef.current = menu;
     if (menu) setShown(true);
     Animated.timing(drag, { toValue: menu ? drawerW : 0, ...(menu ? OPEN : CLOSE), useNativeDriver: true }).start(closed);
-    if (menu) { items.setValue(0); Animated.timing(items, { toValue: 1, duration: STAG_TOTAL, easing: Easing.linear, useNativeDriver: true }).start(); }
   }, [menu, drawerW, drag]); // eslint-disable-line react-hooks/exhaustive-deps
   const settle = (open: boolean) => {
     if (open === menuRef.current) Animated.timing(drag, { toValue: open ? drawerW : 0, ...(open ? OPEN : CLOSE), useNativeDriver: true }).start(closed);
@@ -174,6 +174,23 @@ function Shell() {
       <GlassArea
         over={(
           <>
+            {/* Gornja dugmad (nacrt 1B, 27.12.2026): lijevo meni i naziv ekrana, desno zvonce i profil, a sadržaj prolazi ispod. */}
+            <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, top: insets.top + HEAD.gap, flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+              <Glass dense radius={HEAD.height / 2} style={{ height: HEAD.height, flexShrink: 1 }}>
+                <P onPress={() => setMenu(true)} accessibilityLabel="Otvori navigaciju" cls="h-full flex-row items-center gap-3 pl-4 pr-5">
+                  <Icon name="menu" size={20} color="#e2e8f0" />
+                  <T cls="shrink text-[15px] font-bold text-white" numberOfLines={1}>{currentTitle}</T>
+                </P>
+              </Glass>
+              <Glass dense radius={HEAD.height / 2} style={{ height: HEAD.height }}>
+                <V cls="h-full flex-row items-center gap-1 px-1.5">
+                  <NotificationBell businessId={business.id} />
+                  <P onPress={() => leaveGuard(() => router.navigate('/profil'))} accessibilityLabel="Moj profil" cls="h-9 w-9 items-center justify-center rounded-full bg-blue-500/20">
+                    <T cls="text-xs font-bold text-blue-300">{initials}</T>
+                  </P>
+                </V>
+              </Glass>
+            </View>
             <BottomBar
               accent={A.b300}
               items={[
@@ -199,9 +216,9 @@ function Shell() {
                   <P onPress={() => setMenu(false)} hitSlop={8} accessibilityLabel="Zatvori navigaciju" cls="h-9 w-9 items-center justify-center rounded-full bg-white/[0.1]"><Icon name="close" size={18} color="#e2e8f0" /></P>
                 </V>
                 <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 8 }} showsVerticalScrollIndicator={false}>
-                  {main.map((it, i) => <Stagger key={it.href} v={items} i={i}>{navLink(it)}</Stagger>)}
+                  {main.map(navLink)}
                   <V cls="mx-4 my-1.5 h-px bg-white/[0.1]" />
-                  {SECTIONS[1].items.map((it, i) => <Stagger key={it.href} v={items} i={i + main.length}>{navLink(it)}</Stagger>)}
+                  {SECTIONS[1].items.map(navLink)}
                 </ScrollView>
                 <V cls="flex flex-row gap-2 px-3 pb-3 pt-2">
                   {footBtn('home', 'U aplikaciju', () => { setMenu(false); leaveGuard(() => { if (router.canGoBack()) router.back(); else router.replace('/'); }); })}
@@ -212,24 +229,12 @@ function Shell() {
           </>
         )}
       >
-      {/* Zaglavlje */}
-      <V cls="flex flex-row items-center justify-between border-b border-white/[0.06] bg-gray-900 px-3" style={{ paddingTop: insets.top, height: 64 + insets.top }}>
-        <V cls="flex min-w-0 flex-1 flex-row items-center gap-3">
-          <P onPress={() => setMenu(true)} accessibilityLabel="Otvori navigaciju" cls="h-11 w-11 items-center justify-center rounded-lg"><Icon name="menu" size={20} color="#d1d5db" /></P>
-          <T cls="flex-1 text-[15px] font-bold text-gray-100" numberOfLines={1}>{currentTitle}</T>
-        </V>
-        <V cls="flex flex-row items-center gap-2">
-        <NotificationBell businessId={business.id} />
-        <P onPress={() => leaveGuard(() => router.navigate('/profil'))} accessibilityLabel="Moj profil" cls="h-9 w-9 items-center justify-center rounded-full border border-blue-500/30 bg-blue-500/15">
-          <T cls="text-xs font-bold text-blue-300">{initials}</T>
-        </P>
-        </V>
-      </V>
-
       <View style={{ flex: 1 }}>
         <Animated.View style={{ flex: 1, backgroundColor: A.g950, transform: [{ translateX: slide }] }}>
           {ready ? <Slot /> : null}
         </Animated.View>
+        {/* Sadržaj se pri vrhu utopi u pozadinu, da sat i naziv ekrana ostanu čitljivi. */}
+        <LinearGradient pointerEvents="none" colors={[A.g950, `${A.g950}d9`, `${A.g950}00`]} locations={[0, 0.5, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: insets.top + HEAD.gap + HEAD.height + 12 }} />
       </View>
 
       </GlassArea>
@@ -247,14 +252,5 @@ export default function PanelLayout() {
   );
 }
 
-const OPEN = { duration: 200, easing: Easing.bezier(0.25, 0.9, 0.3, 1) };
-const CLOSE = { duration: 160, easing: Easing.in(Easing.quad) };
-
-/** Stavka menija: kreće tek kad meni stigne (0,15 s), pa se stavke pune odozgo prema dole, 40 ms jedna za drugom. */
-const STAG_DELAY = 150, STAG_STEP = 40, STAG_ITEM = 280, STAG_TOTAL = 150 + 16 * 40 + 280;
-function Stagger({ v, i, children }: { v: Animated.Value; i: number; children: React.ReactNode }) {
-  const a = (STAG_DELAY + Math.min(i, 16) * STAG_STEP) / STAG_TOTAL;
-  const b = Math.min(a + STAG_ITEM / STAG_TOTAL, 1);
-  const t = v.interpolate({ inputRange: [0, a, b], outputRange: [0, 0, 1], extrapolate: 'clamp', easing: Easing.out(Easing.cubic) });
-  return <Animated.View style={{ opacity: t, transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }] }}>{children}</Animated.View>;
-}
+const OPEN = { duration: 180, easing: Easing.bezier(0.25, 0.9, 0.3, 1) };
+const CLOSE = { duration: 140, easing: Easing.in(Easing.quad) };

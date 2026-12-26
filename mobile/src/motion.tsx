@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useC } from './ui';
+import { Glass } from './Glass';
+import { useLift } from './lift';
 import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 
 // Animacije prepisane iz app/globals.css (iste brzine i krivulje kao aplikacija na webu):
@@ -77,8 +79,9 @@ const FILL = { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 } as c
 // (Android traka za navigaciju, iOS prostor za kućni potez), pa se ispod vidjela stranica.
 const BLEED = 160;
 
-export function SheetModal({ visible, onClose, dim = 0.6, keyboard = false, fill = '#111827', max, children }: { visible: boolean; onClose: () => void; dim?: number; keyboard?: boolean; fill?: string; max?: `${number}%`; children: React.ReactNode }) {
+export function SheetModal({ visible, onClose, dim = 0.6, keyboard = false, fill = '#111827', max, glass = false, children }: { visible: boolean; onClose: () => void; dim?: number; keyboard?: boolean; fill?: string; max?: `${number}%`; glass?: boolean; children: React.ReactNode }) {
   const s = useSheet(visible);
+  const lift = useLift();
   const col = useC();
   const last = useRef(children);
   if (visible) last.current = children;
@@ -92,9 +95,12 @@ export function SheetModal({ visible, onClose, dim = 0.6, keyboard = false, fill
         <Animated.View style={[FILL, { bottom: -BLEED, backgroundColor: `rgba(0,0,0,${dim})` }, s.backdrop]}>
           <Pressable style={FILL} onPress={onClose} />
         </Animated.View>
-        <Animated.View onLayout={s.onLayout} style={[s.sheet, max ? { maxHeight: max } : null]}>
+        <Animated.View onLayout={s.onLayout} style={[s.sheet, max ? { maxHeight: max } : null, glass ? { paddingHorizontal: 10, paddingBottom: lift } : null]}>
+          {/* glass: prozor lebdi iznad dna, zaobljen sa svih strana (nacrt 4, 27.12.2026). */}
+          {glass ? <Glass apart dense radius={32} style={{ flexShrink: 1 }}>{visible ? children : last.current}</Glass> : <>
           <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -BLEED, height: BLEED + 24, backgroundColor: col(fill) }} />
           {visible ? children : last.current}
+          </>}
         </Animated.View>
       </Wrap>
     </Modal>
