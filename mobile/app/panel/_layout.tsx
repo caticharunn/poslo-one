@@ -38,13 +38,11 @@ function Shell() {
   // Staklo postoji samo dok je meni otvoren ili se povlači, da ne troši telefon dok se ne vidi.
   const [shown, setShown] = useState(false);
   const closed = ({ finished }: { finished: boolean }) => { if (finished && !menuRef.current) setShown(false); };
-  // Meni (dogovor C + D): brzo i oštro izleti (0,2 s), a stavke uđu jedna za drugom.
-  const items = useRef(new Animated.Value(1)).current;
+  // Meni se otvori odjednom, sa svim stavkama na mjestu (0,18 s).
   useEffect(() => {
     menuRef.current = menu;
     if (menu) setShown(true);
     Animated.timing(drag, { toValue: menu ? drawerW : 0, ...(menu ? OPEN : CLOSE), useNativeDriver: true }).start(closed);
-    if (menu) { items.setValue(0); Animated.timing(items, { toValue: 1, duration: STAG_TOTAL, easing: Easing.linear, useNativeDriver: true }).start(); }
   }, [menu, drawerW, drag]); // eslint-disable-line react-hooks/exhaustive-deps
   const settle = (open: boolean) => {
     if (open === menuRef.current) Animated.timing(drag, { toValue: open ? drawerW : 0, ...(open ? OPEN : CLOSE), useNativeDriver: true }).start(closed);
@@ -199,9 +197,9 @@ function Shell() {
                   <P onPress={() => setMenu(false)} hitSlop={8} accessibilityLabel="Zatvori navigaciju" cls="h-9 w-9 items-center justify-center rounded-full bg-white/[0.1]"><Icon name="close" size={18} color="#e2e8f0" /></P>
                 </V>
                 <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 8 }} showsVerticalScrollIndicator={false}>
-                  {main.map((it, i) => <Stagger key={it.href} v={items} i={i}>{navLink(it)}</Stagger>)}
+                  {main.map(navLink)}
                   <V cls="mx-4 my-1.5 h-px bg-white/[0.1]" />
-                  {SECTIONS[1].items.map((it, i) => <Stagger key={it.href} v={items} i={i + main.length}>{navLink(it)}</Stagger>)}
+                  {SECTIONS[1].items.map(navLink)}
                 </ScrollView>
                 <V cls="flex flex-row gap-2 px-3 pb-3 pt-2">
                   {footBtn('home', 'U aplikaciju', () => { setMenu(false); leaveGuard(() => { if (router.canGoBack()) router.back(); else router.replace('/'); }); })}
@@ -247,14 +245,5 @@ export default function PanelLayout() {
   );
 }
 
-const OPEN = { duration: 200, easing: Easing.bezier(0.25, 0.9, 0.3, 1) };
-const CLOSE = { duration: 160, easing: Easing.in(Easing.quad) };
-
-/** Stavka menija: kreće tek kad meni stigne (0,15 s), pa se stavke pune odozgo prema dole, 40 ms jedna za drugom. */
-const STAG_DELAY = 150, STAG_STEP = 40, STAG_ITEM = 280, STAG_TOTAL = 150 + 16 * 40 + 280;
-function Stagger({ v, i, children }: { v: Animated.Value; i: number; children: React.ReactNode }) {
-  const a = (STAG_DELAY + Math.min(i, 16) * STAG_STEP) / STAG_TOTAL;
-  const b = Math.min(a + STAG_ITEM / STAG_TOTAL, 1);
-  const t = v.interpolate({ inputRange: [0, a, b], outputRange: [0, 0, 1], extrapolate: 'clamp', easing: Easing.out(Easing.cubic) });
-  return <Animated.View style={{ opacity: t, transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }] }}>{children}</Animated.View>;
-}
+const OPEN = { duration: 180, easing: Easing.bezier(0.25, 0.9, 0.3, 1) };
+const CLOSE = { duration: 140, easing: Easing.in(Easing.quad) };
