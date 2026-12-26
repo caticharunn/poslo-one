@@ -72,6 +72,9 @@ export async function applyReservationAction(admin: SupabaseClient, businessId: 
         const realStart = reservationStartMs(body?.reservation_date);
         if (realStart === null || realStart < Date.now() - 5 * 60000) return reply({ error: 'Novi termin mora biti u budućnosti.' }, { status: 400 });
         update.reservation_date = body?.reservation_date;
+        // Podsjetnici se računaju za novo vrijeme. Ako je termin već za manje od 24 h, klijent ga upravo dobija u ovoj obavijesti.
+        update.reminder_sent_at = realStart - Date.now() > 24 * 3600000 ? null : new Date().toISOString();
+        update.soon_reminder_sent_at = null;
       }
       if (start !== null) {
         const { data: others, error: othersError } = await admin
@@ -110,7 +113,7 @@ export async function applyReservationAction(admin: SupabaseClient, businessId: 
       : action === 'reschedule' ? 'rescheduled'
       : action === 'cancel' ? (statusKind(current.status) === 'pending' ? 'declined' : 'cancelled')
       : null;
-    if (notifyKind) notified = await notifyClientStatus(admin, notifyKind, updated);
+    if (notifyKind) notified = await notifyClientStatus(admin, notifyKind, updated, action === 'reschedule' ? current.reservation_date : undefined);
     // Otkazan, odbijen ili pomjeren termin oslobađa staro vrijeme: javi onima na listi čekanja.
     if (action === 'cancel' || (action === 'reschedule' && current.reservation_date !== updated.reservation_date)) {
       await notifyWaitlist(admin, businessId, { reservation_date: current.reservation_date, duration_minutes: current.duration_minutes, service_name: current.service_name, user_id: current.user_id, employee_id: current.employee_id });

@@ -108,6 +108,7 @@ export async function POST(request: NextRequest) {
                 reservation = {
                     partnerName: businessName,
                     ownerEmail: ownerEmail,
+                    employeeId: data.employee_id,
                     telegramChatId: telegramChatId,
                     packageName: data.service_name,
                     price: data.price,
@@ -190,6 +191,7 @@ export async function POST(request: NextRequest) {
                 if (employeeTold) {
                     // Uposlenikov termin: vlasnik ga vidi u kalendaru.
                 } else if (reservation.ownerEmail) {
+                if (reservation.employeeId) await new Promise((resolve) => setTimeout(resolve, 600)); // uposleniku je upravo otišao e-mail
                 const ownerResult = await resend.emails.send({
                     from: FROM_EMAIL,
                     to: reservation.ownerEmail,

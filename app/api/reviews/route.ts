@@ -6,6 +6,7 @@ import { statusKind } from '../../../utils/reservationFlow';
 import { reservationStartMs } from '../../../utils/reservationRules';
 import { cleanText, publicAuthorName, summarize, validRating } from '../../../utils/reviews';
 import { profileContact } from '../../../utils/customerContact';
+import { notifyReview } from '../../../utils/reviewNotify';
 
 // Recenzije na stranici firme. Čitanje je javno; pisanje samo klijent koji je imao termin kod te firme.
 const PUBLIC_COLUMNS = 'id, author_name, rating, comment, owner_reply, replied_at, created_at';
@@ -118,5 +119,6 @@ export async function POST(request: NextRequest) {
     console.error('Recenzija nije sačuvana:', result.error);
     return NextResponse.json({ error: 'Recenzija nije sačuvana. Pokušajte ponovo.' }, { status: 500 });
   }
+  await notifyReview(c.admin, business.id, { id: result.data?.id, rating, comment, author: name });
   return NextResponse.json({ success: true });
 }

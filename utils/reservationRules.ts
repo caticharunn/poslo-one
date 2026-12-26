@@ -116,35 +116,81 @@ export function selectExpired(rows: LifecycleRow[], nowMs: number): LifecycleRow
   });
 }
 
-// Potvrđeni termini koji počinju u narednih 24 h, a podsjetnik još nije poslan (i imaju email klijenta).
-export function selectReminders(rows: LifecycleRow[], nowMs: number): LifecycleRow[] {
+// Termin koji stoji: potvrđen, ili ga je firma pomjerila ('Dogovor termina').
+const isBooked = (status: unknown) => kindOf(status) === 'confirmed' || ['dogovor termina', 'rescheduling'].includes(norm(status));
+
+// ---------- Podsjetnik prije isteka roka za otkazivanje ----------
+// Rok bira firma. Podsjetnik ide sat prije roka, da klijent još stigne otkazati; ako bi to bilo noću (22-7), ide u 20:00 večer prije.
+// NoticeOf: minute prije početka (0 = bilo kad), null = klijent ne može sam otkazati, undefined = nije poznato.
+export type NoticeOf = (row: LifecycleRow) => number | null | undefined;
+export const CANCEL_REMINDER_LEAD_MIN = 60;
+const CANCEL_REMINDER_WINDOW_MIN = 45;
+
+const pad = (n: number) => String(n).padStart(2, '0');
+// UTC milisekunde -> 'YYYY-MM-DDTHH:MM' po vremenu firme.
+export function wallText(ms: number, timeZone: string = BUSINESS_TZ): string {
+  return new Date(ms + zoneOffsetMs(ms, timeZone)).toISOString().slice(0, 16);
+}
+
+export function cancelReminderAt(start: number, noticeMin: number | null | undefined): { sendAt: number; deadline: number } | null {
+  if (!noticeMin || noticeMin < 0) return null; // bilo kad, ne može se otkazati ili nije poznato
+  const deadline = start - noticeMin * 60000;
+  let sendAt = deadline - CANCEL_REMINDER_LEAD_MIN * 60000;
+  const hour = Number(wallText(sendAt).slice(11, 13));
+  if (hour >= 22 || hour < 7) {
+    const [y, m, d] = wallText(sendAt).slice(0, 10).split('-').map(Number);
+    const eve = new Date(Date.UTC(y, m - 1, d - (hour < 7 ? 1 : 0)));
+    sendAt = reservationStartMs(`${eve.getUTCFullYear()}-${pad(eve.getUTCMonth() + 1)}-${pad(eve.getUTCDate())}T20:00`) as number;
+  }
+  return { sendAt, deadline };
+}
+
+export function selectCancelReminders(rows: LifecycleRow[], nowMs: number, noticeOf: NoticeOf): LifecycleRow[] {
   return rows.filter((row) => {
-    if (kindOf(row.status) !== 'confirmed') return false;
+    if (!isBooked(row.status)) return false;
+    if (typeof (row as { user_id?: unknown }).user_id !== 'string') return false;
+    const start = reservationStartMs(row.reservation_date);
+    if (start === null) return false;
+    const plan = cancelReminderAt(start, noticeOf(row));
+    if (!plan) return false;
+    if (nowMs < plan.sendAt || nowMs >= Math.min(plan.sendAt + CANCEL_REMINDER_WINDOW_MIN * 60000, plan.deadline - 10 * 60000)) return false;
+    // Tek zakazano ili je podsjetnik (s istim rokom) stigao malo prije: ne šalji drugi.
+    const created = typeof row.created_at === 'string' ? Date.parse(row.created_at) : NaN;
+    if (created > plan.sendAt) return false;
+    const reminded = typeof row.reminder_sent_at === 'string' ? Date.parse(row.reminder_sent_at) : NaN;
+    return !(reminded >= plan.sendAt - 3 * 3600000);
+  });
+}
+
+// Potvrđeni termini koji počinju u narednih 24 h, a podsjetnik još nije poslan (i imaju email klijenta).
+// Kad je rok za otkazivanje oko 24 h, podsjetnik krene do 3 h ranije: tako stigne prije roka i jedna poruka je dovoljna.
+export function selectReminders(rows: LifecycleRow[], nowMs: number, noticeOf?: NoticeOf): LifecycleRow[] {
+  return rows.filter((row) => {
+    if (!isBooked(row.status)) return false;
     if (row.reminder_sent_at) return false;
     const hasEmail = typeof row.customer_email === 'string' && row.customer_email.includes('@');
     const hasUser = typeof (row as { user_id?: unknown }).user_id === 'string';
     if (!hasEmail && !hasUser) return false;
     const start = reservationStartMs(row.reservation_date);
     if (start === null) return false;
+    const plan = noticeOf ? cancelReminderAt(start, noticeOf(row)) : null;
+    const early = plan ? start - plan.sendAt : 0;
+    const lead = early > REMINDER_BEFORE_MIN * 60000 && early <= (REMINDER_BEFORE_MIN + 180) * 60000 ? early : REMINDER_BEFORE_MIN * 60000;
     const until = start - nowMs;
-    return until > 0 && until <= REMINDER_BEFORE_MIN * 60000;
+    return until > 0 && until <= lead;
   });
 }
 
-// Kratki push podsjetnik 2 sata prije termina (samo klijentima s aplikacijom).
-export const SOON_BEFORE_MIN = 120;
-export function selectSoonReminders(rows: LifecycleRow[], nowMs: number): LifecycleRow[] {
-  return rows.filter((row) => {
-    if (kindOf(row.status) !== 'confirmed') return false;
-    if (typeof (row as { user_id?: unknown }).user_id !== 'string') return false;
-    const start = reservationStartMs(row.reservation_date);
-    if (start === null) return false;
-    const until = start - nowMs;
-    if (!(until > 0 && until <= SOON_BEFORE_MIN * 60000)) return false;
-    // Ako je dnevni podsjetnik upravo stigao (termin zakazan za par sati), ne šalji drugi.
-    const sentMs = typeof row.reminder_sent_at === 'string' ? new Date(row.reminder_sent_at).getTime() : NaN;
-    return !(Number.isFinite(sentMs) && start - sentMs <= 3 * 3600000);
-  });
+// Rečenica o otkazivanju u podsjetniku: uvijek tačan rok te firme.
+export function cancelLine(reservationDate: unknown, noticeMin: number | null | undefined, nowMs: number, day: (wall: string) => string): string {
+  if (noticeMin === undefined) return 'Ako ne možete doći, otkažite termin na vrijeme.';
+  if (noticeMin === 0) return 'Ako ne možete doći, otkažite termin.';
+  const start = reservationStartMs(reservationDate);
+  const deadline = start === null || noticeMin === null ? null : start - noticeMin * 60000;
+  if (deadline === null || deadline <= nowMs) return 'Ako ne možete doći, javite se firmi.';
+  const wall = wallText(deadline);
+  const word = dayWord(wall, nowMs);
+  return `Ako ne možete doći, otkažite najkasnije ${word ? `${word} u ${wall.slice(11)}` : day(wall)}.`;
 }
 
 // Riječ za dan termina u odnosu na danas (po vremenu firme).
@@ -173,8 +219,9 @@ export function selectAutoComplete(rows: LifecycleRow[], nowMs: number): Lifecyc
 // ---------- Životni ciklus (istek i podsjetnici) ----------
 type Row = LifecycleRow & { business_id?: string | null; service_name?: string | null; customer_name?: string | null };
 
-export type ReminderSender = (row: Row) => Promise<boolean>;
-export type SoonSender = (row: Row) => Promise<boolean>;
+export type ReminderSender = (row: Row, noticeMin?: number | null) => Promise<boolean>;
+// true = stiglo, false = slanje nije uspjelo (pokušava se ponovo), null = klijent nema telefon s uključenim obavijestima.
+export type SoonSender = (row: Row, noticeMin?: number | null) => Promise<boolean | null>;
 
 export type LifecycleSummary = { scanned: number; expired: number; reminded: number; reminderFailed: number; completed: number; soon: number };
 
@@ -184,14 +231,14 @@ const norm = (v: unknown) => String(v ?? '').toLowerCase().replace(/đ/g, 'dj').
 // Jedan prolaz: (1) zahtjevi koji su istekli dobijaju status 'Isteklo' (termin se oslobađa),
 // (2) potvrđenim terminima u narednih 24 h šalje se podsjetnik tačno jednom.
 // Sve izmjene su atomarne (uvjet na stari status / reminder_sent_at), pa istovremeni prolazi ne dupliraju posao.
-export async function runReservationLifecycle(admin: SupabaseClient, nowMs: number, sendReminder: ReminderSender, sendSoon?: SoonSender, onFreed?: (row: Row) => Promise<unknown>): Promise<LifecycleSummary> {
+export async function runReservationLifecycle(admin: SupabaseClient, nowMs: number, sendReminder: ReminderSender, sendSoon?: SoonSender, onFreed?: (row: Row) => Promise<unknown>, loadNotice?: (rows: Row[]) => Promise<NoticeOf>): Promise<LifecycleSummary> {
   const summary: LifecycleSummary = { scanned: 0, expired: 0, reminded: 0, reminderFailed: 0, completed: 0, soon: 0 };
   const rows: Row[] = [];
   const pageSize = 1000;
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await admin
       .from('reservations')
-      .select('id, business_id, user_id, status, reservation_date, created_at, reminder_sent_at, customer_email, customer_name, service_name, duration_minutes, employee_id')
+      .select('id, business_id, user_id, status, reservation_date, created_at, reminder_sent_at, customer_email, customer_name, service_name, duration_minutes, employee_id, price')
       .order('created_at', { ascending: true })
       .range(offset, offset + pageSize - 1);
     if (error) throw error;
@@ -221,13 +268,16 @@ export async function runReservationLifecycle(admin: SupabaseClient, nowMs: numb
     if (data) summary.completed += 1;
   }
 
-  for (const row of selectReminders(active, nowMs)) {
+  const noticeOf: NoticeOf = loadNotice ? await loadNotice(active.filter((r) => isBooked(r.status))) : () => undefined;
+
+  for (const row of selectReminders(active, nowMs, noticeOf)) {
     // Rezervacija se "zauzima" prije slanja: ko prvi upiše reminder_sent_at, taj šalje.
     const claimedAt = new Date(nowMs).toISOString();
     const { data: claimed, error: claimError } = await admin
       .from('reservations')
       .update({ reminder_sent_at: claimedAt })
       .eq('id', row.id)
+      .eq('status', row.status as string)
       .is('reminder_sent_at', null)
       .select('id')
       .maybeSingle();
@@ -235,12 +285,13 @@ export async function runReservationLifecycle(admin: SupabaseClient, nowMs: numb
     if (!claimed) continue;
     let sent = false;
     try {
-      sent = await sendReminder(row);
+      sent = await sendReminder(row, noticeOf(row));
     } catch (e) {
       console.error('Podsjetnik nije poslan:', e);
     }
     if (sent) {
       summary.reminded += 1;
+      row.reminder_sent_at = claimedAt; // da u istom prolazu ne ode i podsjetnik prije roka
     } else {
       summary.reminderFailed += 1;
       // Vrati oznaku da sljedeći prolaz pokuša ponovo.
@@ -248,18 +299,20 @@ export async function runReservationLifecycle(admin: SupabaseClient, nowMs: numb
     }
   }
 
-  // Push 2 h prije. Ako kolona soon_reminder_sent_at još ne postoji, ovaj korak se preskače.
+  // Push prije isteka roka za otkazivanje. Status se provjerava i pri upisu: termin otkazan u međuvremenu ne dobija podsjetnik.
   if (sendSoon) {
-    for (const row of selectSoonReminders(active, nowMs)) {
+    for (const row of selectCancelReminders(active, nowMs, noticeOf)) {
       const { data: claimed, error } = await admin.from('reservations')
         .update({ soon_reminder_sent_at: new Date(nowMs).toISOString() })
-        .eq('id', row.id).is('soon_reminder_sent_at', null).select('id').maybeSingle();
+        .eq('id', row.id).eq('status', row.status as string).is('soon_reminder_sent_at', null).select('id').maybeSingle();
       if (error) break;
       if (!claimed) continue;
       try {
-        if (await sendSoon(row)) summary.soon += 1;
+        const sent = await sendSoon(row, noticeOf(row));
+        if (sent) summary.soon += 1;
+        else if (sent === false) await admin.from('reservations').update({ soon_reminder_sent_at: null }).eq('id', row.id);
       } catch (e) {
-        console.error('Push 2 h prije nije poslan:', e);
+        console.error('Podsjetnik prije roka za otkazivanje nije poslan:', e);
       }
     }
   }
