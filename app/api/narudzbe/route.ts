@@ -455,6 +455,7 @@ export async function POST(request: NextRequest) {
                 if (employeeTold) {
                     // Uposlenikov termin: vlasnik ga vidi u kalendaru.
                 } else if (business.owner_email) {
+                    if (created?.employee_id) await new Promise((resolve) => setTimeout(resolve, 600)); // uposleniku je upravo otišao e-mail
                     const ownerResult = await resend.emails.send({
                         from: fromHeader,
                         to: business.owner_email,

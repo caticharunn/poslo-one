@@ -196,16 +196,87 @@ test('rok otkazivanja: 0-168 sati, inače 2 sata', () => {
   assert.equal(cancelNoticeMinutes(undefined), 120);
 });
 
-import { selectSoonReminders, dayWord } from '../utils/reservationRules.ts';
+import { cancelLine, cancelReminderAt, dayWord, selectCancelReminders, wallText } from '../utils/reservationRules.ts';
 
-test('push 2 h prije i riječ danas/sutra', () => {
+test('riječ danas/sutra', () => {
   const now = reservationStartMs('2026-12-18T10:00:00')!;
-  const rows = [
-    { id: 'a', status: 'Potvrđeno', reservation_date: '2026-12-18T11:30:00', user_id: 'u' },
-    { id: 'b', status: 'Potvrđeno', reservation_date: '2026-12-18T13:00:00', user_id: 'u' },
-    { id: 'c', status: 'Potvrđeno', reservation_date: '2026-12-18T11:00:00' },
-  ];
-  assert.deepEqual(selectSoonReminders(rows, now).map((r) => r.id), ['a']);
   assert.equal(dayWord('2026-12-18T11:30:00', now), 'danas');
   assert.equal(dayWord('2026-12-19T11:30:00', now), 'sutra');
+});
+
+test('podsjetnik ide sat prije roka firme, a nikad noću', () => {
+  const at = (date: string, h: number) => { const p = cancelReminderAt(reservationStartMs(date)!, h * 60); return p && [wallText(p.sendAt), wallText(p.deadline)]; };
+  assert.deepEqual(at('2027-01-15T14:00', 2), ['2027-01-15T11:00', '2027-01-15T12:00']);
+  assert.deepEqual(at('2027-01-15T14:00', 1), ['2027-01-15T12:00', '2027-01-15T13:00']);
+  assert.deepEqual(at('2027-01-15T14:00', 24), ['2027-01-14T13:00', '2027-01-14T14:00']);
+  assert.deepEqual(at('2027-01-15T14:00', 48), ['2027-01-13T13:00', '2027-01-13T14:00']);
+  assert.deepEqual(at('2027-01-15T08:00', 2), ['2027-01-14T20:00', '2027-01-15T06:00']); // bilo bi u 5 ujutro
+  assert.deepEqual(at('2027-01-15T11:30', 12), ['2027-01-14T20:00', '2027-01-14T23:30']); // bilo bi u 22:30
+  assert.deepEqual(at('2027-03-28T10:00', 2), ['2027-03-28T07:00', '2027-03-28T08:00']); // ljetno računanje
+  assert.equal(at('2027-01-15T14:00', 0), null); // bilo kad
+  assert.equal(cancelReminderAt(0, null), null);
+  assert.equal(cancelReminderAt(0, undefined), null);
+});
+
+test('podsjetnik prije roka: samo stojeći termini s nalogom, jednom, u svoje vrijeme', () => {
+  const at = (t: string) => reservationStartMs(`2027-01-15T${t}`)!;
+  const base = { status: 'Potvrđeno', reservation_date: '2027-01-15T14:00', user_id: 'u', created_at: '2027-01-10T10:00:00Z', reminder_sent_at: '2027-01-14T13:00:00Z' };
+  const rows = [
+    { ...base, id: 'ok' }, { ...base, id: 'pomjeren', status: 'Dogovor termina' },
+    { ...base, id: 'otkazan', status: 'Otkazano' }, { ...base, id: 'bezNaloga', user_id: null },
+    { ...base, id: 'tekZakazan', created_at: new Date(at('11:05')).toISOString() },
+    { ...base, id: 'vecPodsjetnik', reminder_sent_at: new Date(at('10:00')).toISOString() },
+  ];
+  const ids = (t: string, h: number | null | undefined = 120) => selectCancelReminders(rows, at(t), () => h).map((r) => r.id);
+  assert.deepEqual(ids('10:59'), []);
+  assert.deepEqual(ids('11:00'), ['ok', 'pomjeren']);
+  assert.deepEqual(ids('11:44'), ['ok', 'pomjeren']);
+  assert.deepEqual(ids('11:50'), []);
+  assert.deepEqual(ids('12:30'), []); // rok je prošao
+  for (const h of [0, null]) assert.deepEqual(ids('11:00', h), []);
+  assert.deepEqual(selectCancelReminders(rows, at('11:00'), () => undefined), []);
+});
+
+test('rok 24 h: jedna poruka, i to prije roka', () => {
+  const day = (d: string, t: string) => reservationStartMs(`2027-01-${d}T${t}`)!;
+  const row: any = { id: 'a', status: 'Potvrđeno', reservation_date: '2027-01-15T14:00', user_id: 'u', created_at: '2027-01-10T10:00:00Z', reminder_sent_at: null };
+  assert.equal(selectReminders([row], day('14', '12:59'), () => 1440).length, 0);
+  assert.equal(selectReminders([row], day('14', '13:00'), () => 1440).length, 1);
+  assert.equal(selectReminders([row], day('14', '13:00'), () => 120).length, 0); // inače 24 h prije
+  row.reminder_sent_at = new Date(day('14', '13:00')).toISOString();
+  assert.equal(selectCancelReminders([row], day('14', '13:01'), () => 1440).length, 0);
+  row.reminder_sent_at = null; // rok 48 h: posebna poruka dva dana prije, pa podsjetnik dan prije
+  assert.equal(selectCancelReminders([row], day('13', '13:00'), () => 2880).length, 1);
+  assert.equal(selectReminders([row], day('13', '13:00'), () => 2880).length, 0);
+});
+
+test('rečenica o otkazivanju daje tačan rok', () => {
+  const now = reservationStartMs('2027-01-15T11:00')!;
+  const line = (n: number | null | undefined) => cancelLine('2027-01-15T14:00', n, now, (w) => w);
+  assert.equal(line(120), 'Ako ne možete doći, otkažite najkasnije danas u 12:00.');
+  assert.equal(line(0), 'Ako ne možete doći, otkažite termin.');
+  assert.equal(line(1440), 'Ako ne možete doći, javite se firmi.');
+  assert.equal(line(null), 'Ako ne možete doći, javite se firmi.');
+  assert.equal(line(undefined), 'Ako ne možete doći, otkažite termin na vrijeme.');
+});
+
+test('lifecycle: podsjetnik prije roka jednom; neuspjelo slanje se ponavlja', async () => {
+  const now = reservationStartMs('2027-01-15T11:00')!;
+  const { admin, rows } = fakeAdmin([{ id: 'x', user_id: 'u', status: 'Potvrđeno', created_at: '2027-01-10T10:00:00Z', reservation_date: '2027-01-15T14:00', reminder_sent_at: '2027-01-14T13:00:00Z', soon_reminder_sent_at: null }]);
+  const out: (boolean | null)[] = [false, true, true];
+  let calls = 0;
+  const run = (ms: number) => runReservationLifecycle(admin, ms, async () => true, async () => out[calls++], undefined, async () => () => 120);
+  assert.equal((await run(now)).soon, 0);
+  assert.equal(rows[0].soon_reminder_sent_at, null);
+  assert.equal((await run(now + MIN)).soon, 1);
+  assert.equal((await run(now + 2 * MIN)).soon, 0);
+  assert.equal(calls, 2);
+});
+
+test('lifecycle: kod roka 24 h u istom prolazu ide samo jedna poruka', async () => {
+  const now = reservationStartMs('2027-01-14T13:00')!;
+  const { admin } = fakeAdmin([{ id: 'x', user_id: 'u', status: 'Potvrđeno', created_at: '2027-01-10T10:00:00Z', reservation_date: '2027-01-15T14:00', reminder_sent_at: null, soon_reminder_sent_at: null }]);
+  const run = (ms: number) => runReservationLifecycle(admin, ms, async () => true, async () => true, undefined, async () => () => 1440);
+  const first = await run(now), second = await run(now + MIN);
+  assert.deepEqual([first.reminded, first.soon, second.reminded, second.soon], [1, 0, 0, 0]);
 });
