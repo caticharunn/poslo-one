@@ -129,13 +129,13 @@ export default function LastMinute({ reservations }: { reservations: SlotRes[] }
           </V>
         ))}
         <P onPress={() => { setOpen(true); setMsg(''); setErr(''); }} cls="mt-3 items-center rounded-xl py-3" style={{ backgroundColor: A.b500 }}>
-          <T cls="text-sm font-extrabold text-white">{live.length ? 'Promijeni ili dodaj ponudu' : 'Pošalji last minute ponudu'}</T>
+          <T cls="text-sm font-extrabold text-[#fffffe]">{live.length ? 'Promijeni ili dodaj ponudu' : 'Pošalji last minute ponudu'}</T>
         </P>
       </V>
 
-      <SheetModal visible={open} onClose={() => setOpen(false)} keyboard>
-        <View style={{ maxHeight: '90%' }}>
-          <V cls="rounded-t-[22px] border-t border-white/10 bg-gray-900">
+      <SheetModal max="90%" visible={open} onClose={() => setOpen(false)} keyboard>
+        <View style={{ flexShrink: 1 }}>
+          <V cls="rounded-t-[22px] border-t border-white/10 bg-gray-900" style={{ flexShrink: 1 }}>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(24, insets.bottom + 12) }}>
               <V cls="gap-3">
                 <V cls="h-1 w-10 self-center rounded-full bg-white/20" />
@@ -144,7 +144,7 @@ export default function LastMinute({ reservations }: { reservations: SlotRes[] }
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                     {services.map((s) => (
                       <P key={s.id} onPress={() => setServiceId(s.id)} cls={`rounded-full px-3 py-2 ${s.id === serviceId ? '' : 'bg-white/[0.06]'}`} style={s.id === serviceId ? { backgroundColor: A.b500 } : undefined}>
-                        <T cls="text-xs font-semibold text-white">{s.name}</T>
+                        <T cls={`text-xs font-semibold ${s.id === serviceId ? 'text-[#fffffe]' : 'text-white'}`}>{s.name}</T>
                       </P>
                     ))}
                   </ScrollView>
@@ -158,7 +158,7 @@ export default function LastMinute({ reservations }: { reservations: SlotRes[] }
                         return (
                           <P key={t} onPress={() => toggle(t)} cls="items-center rounded-[10px] border py-2.5"
                             style={{ width: '23.5%', borderColor: on ? A.b500 : 'rgba(255,255,255,0.1)', backgroundColor: on ? A.b500 : 'rgba(255,255,255,0.04)' }}>
-                            <T cls={`text-[13px] font-bold ${on ? 'text-white' : 'text-slate-500'}`}>{t}</T>
+                            <T cls={`text-[13px] font-bold ${on ? 'text-[#fffffe]' : 'text-slate-500'}`}>{t}</T>
                           </P>
                         );
                       })}
@@ -175,7 +175,7 @@ export default function LastMinute({ reservations }: { reservations: SlotRes[] }
                         const on = !custom.trim() && discount === d;
                         return (
                           <P key={d} onPress={() => { setDiscount(d); setCustom(''); }} cls={`flex-1 items-center rounded-[10px] py-2.5 ${on ? '' : 'bg-white/[0.06]'}`} style={on ? { backgroundColor: A.b500 } : undefined}>
-                            <T cls="text-[13px] font-bold text-white">{d ? `-${d}%` : 'Bez'}</T>
+                            <T cls={`text-[13px] font-bold ${on ? 'text-[#fffffe]' : 'text-white'}`}>{d ? `-${d}%` : 'Bez'}</T>
                           </P>
                         );
                       })}
@@ -186,7 +186,7 @@ export default function LastMinute({ reservations }: { reservations: SlotRes[] }
                   </>
                 ) : null}
                 <P disabled={busy || !picked.length || !pctOk} onPress={() => void send()} cls={`items-center rounded-xl py-3 ${busy || !picked.length || !pctOk ? 'opacity-50' : ''}`} style={{ backgroundColor: A.b500 }}>
-                  <T cls="text-sm font-extrabold text-white">{busy ? 'Šaljem...' : `Objavi ${picked.length} ${plural(picked.length, 'termin', 'termina', 'termina')}`}</T>
+                  <T cls="text-sm font-extrabold text-[#fffffe]">{busy ? 'Šaljem...' : `Objavi ${picked.length} ${plural(picked.length, 'termin', 'termina', 'termina')}`}</T>
                 </P>
                 <T cls="text-center text-[11px] text-slate-500">Ponudu vide svi na početnoj. Obavijest dobijaju vaši dosadašnji klijenti i oni na listi čekanja za danas, najviše jednom dnevno. Važi samo danas.</T>
                 {msg ? <T cls="text-center text-sm font-semibold text-emerald-400">{msg}</T> : null}
