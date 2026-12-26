@@ -207,7 +207,7 @@ export function dayWord(value: unknown, nowMs: number, timeZone: string = BUSINE
 export const STAY_MIN = 12 * 60;
 export function selectAutoComplete(rows: LifecycleRow[], nowMs: number): LifecycleRow[] {
   return rows.filter((row) => {
-    if (kindOf(row.status) !== 'confirmed') return false;
+    if (!isBooked(row.status)) return false; // i termin koji je firma pomjerila
     const start = reservationStartMs(row.reservation_date);
     if (start === null) return false;
     const minutes = Number(row.duration_minutes);
@@ -260,10 +260,10 @@ export async function runReservationLifecycle(admin: SupabaseClient, nowMs: numb
     }
   }
 
-  // Počeli termini -> Završeno (uslov na stari status, pa ručna izmjena u istom trenutku ne bude pregažena).
+  // Počeli termini -> Završeno (uslov na stari status, i datum, pa ručna izmjena ili pomjeranje u istom trenutku ne bude pregaženo).
   // Molba za recenziju ide posebno, tek kad termin završi (processReviewPrompts).
   for (const row of selectAutoComplete(active, nowMs)) {
-    const { data, error } = await admin.from('reservations').update({ status: 'Završeno' }).eq('id', row.id).eq('status', row.status as string).select('id').maybeSingle();
+    const { data, error } = await admin.from('reservations').update({ status: 'Završeno' }).eq('id', row.id).eq('status', row.status as string).eq('reservation_date', row.reservation_date as string).select('id').maybeSingle();
     if (error) throw error;
     if (data) summary.completed += 1;
   }

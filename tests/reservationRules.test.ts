@@ -280,3 +280,17 @@ test('lifecycle: kod roka 24 h u istom prolazu ide samo jedna poruka', async () 
   const first = await run(now), second = await run(now + MIN);
   assert.deepEqual([first.reminded, first.soon, second.reminded, second.soon], [1, 0, 0, 0]);
 });
+
+test('pomjeren termin sam prelazi u Završeno kad dođe novo vrijeme, ne prije, i samo jednom', async () => {
+  const now = reservationStartMs('2027-01-15T14:00')!;
+  const { admin, rows } = fakeAdmin([
+    { id: 'p', status: 'Dogovor termina', created_at: '2027-01-10T10:00:00Z', reservation_date: '2027-01-15T14:00', duration_minutes: 30 },
+    { id: 'boravak', status: 'Dogovor termina', created_at: '2027-01-10T10:00:00Z', reservation_date: '2027-01-15T10:00', duration_minutes: 1440 },
+    { id: 'zahtjev', status: 'Na čekanju', created_at: '2027-01-15T10:00:00Z', reservation_date: '2027-01-15T18:00', duration_minutes: 30 },
+  ]);
+  const run = async (ms: number) => (await runReservationLifecycle(admin, ms, async () => true)).completed;
+  assert.equal(await run(now - MIN), 0);
+  assert.equal(await run(now), 1);
+  assert.equal(await run(now + MIN), 0);
+  assert.deepEqual(rows.map((r) => r.status), ['Završeno', 'Dogovor termina', 'Na čekanju']);
+});
