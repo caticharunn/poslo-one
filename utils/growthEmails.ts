@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { allRows } from './allRows';
 
 // Mailovi koji firmi donose posao: molba za Google recenziju i poziv klijentu da ponovo zakaže.
 // Nikad ne bacaju grešku prema pozivaocu; vraćaju true/false.
@@ -173,12 +174,12 @@ export async function processRebookReminders(admin: SupabaseClient, now = Date.n
     if (sent >= limit) break;
     const weeks = Number(b.rebook_weeks);
     if (!Number.isFinite(weeks) || weeks < 1 || !b.slug) continue;
-    const { data: rows, error: rowsError } = await admin
+    const all = await allRows<Row & { status?: unknown; rebook_sent_at?: unknown }>((from, to) => admin
       .from('reservations')
       .select('id, business_id, user_id, customer_name, customer_email, customer_phone, service_name, reservation_date, status, rebook_sent_at')
-      .eq('business_id', b.id);
-    if (rowsError) throw rowsError;
-    const all = rows || [];
+      .eq('business_id', b.id)
+      .order('id', { ascending: true })
+      .range(from, to));
     const latestByCustomer = new Map<string, number>();
     for (const r of all) {
       if (String(r.status || '').toLowerCase().startsWith('otkaz')) continue;

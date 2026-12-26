@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRebookMessage, buildReviewMessage, processRebookReminders, safeHttpUrl } from '../utils/growthEmails.ts';
+import { register } from 'node:module';
+
+register('data:text/javascript,' + encodeURIComponent(`
+export async function resolve(spec, ctx, next) {
+  if ((spec.startsWith('./') || spec.startsWith('../')) && !/\\\\.[a-z]+$/.test(spec)) {
+    try { return await next(spec + '.ts', ctx); } catch {}
+  }
+  return next(spec, ctx);
+}`));
+
+const { buildRebookMessage, buildReviewMessage, processRebookReminders, safeHttpUrl } = await import('../utils/growthEmails.ts');
 
 test('safeHttpUrl prihvata samo http(s)', () => {
   assert.equal(safeHttpUrl('g.page/r/abc'), 'https://g.page/r/abc');
@@ -29,6 +39,8 @@ function fakeAdmin(businesses: Record<string, unknown>[], reservations: Record<s
     const q = {
       select: () => q,
       not: () => q,
+      order: () => q,
+      range: () => q,
       is: (k: string, v: unknown) => { filters.push([k, v === null ? undefined : v]); return q; },
       eq: (k: string, v: unknown) => { filters.push([k, v]); return q; },
       update: (s: Record<string, unknown>) => { set = s; return q; },
