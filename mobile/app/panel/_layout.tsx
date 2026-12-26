@@ -3,9 +3,11 @@ import { Animated, BackHandler, Linking, PanResponder, Pressable, ScrollView, Vi
 import { Slot, router, usePathname } from 'expo-router';
 import { Easing } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import Icon from '../../src/Icon';
 import BottomBar, { useLift } from '../../src/BottomBar';
 import { Glass, GlassArea } from '../../src/Glass';
+import { HEAD } from '../../src/lift';
 import { Img, P, T, ThemeCtx, V, useC } from '../../src/ui';
 import { logoOf } from '../../src/api';
 import { BusinessProvider, cachedJson, dashFetch, useBusiness } from '../../src/panel/business';
@@ -172,6 +174,23 @@ function Shell() {
       <GlassArea
         over={(
           <>
+            {/* Gornja dugmad (nacrt 1B, 27.12.2026): lijevo meni i naziv ekrana, desno zvonce i profil, a sadržaj prolazi ispod. */}
+            <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, top: insets.top + HEAD.gap, flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+              <Glass dense radius={HEAD.height / 2} style={{ height: HEAD.height, flexShrink: 1 }}>
+                <P onPress={() => setMenu(true)} accessibilityLabel="Otvori navigaciju" cls="h-full flex-row items-center gap-3 pl-4 pr-5">
+                  <Icon name="menu" size={20} color="#e2e8f0" />
+                  <T cls="shrink text-[15px] font-bold text-white" numberOfLines={1}>{currentTitle}</T>
+                </P>
+              </Glass>
+              <Glass dense radius={HEAD.height / 2} style={{ height: HEAD.height }}>
+                <V cls="h-full flex-row items-center gap-1 px-1.5">
+                  <NotificationBell businessId={business.id} />
+                  <P onPress={() => leaveGuard(() => router.navigate('/profil'))} accessibilityLabel="Moj profil" cls="h-9 w-9 items-center justify-center rounded-full bg-blue-500/20">
+                    <T cls="text-xs font-bold text-blue-300">{initials}</T>
+                  </P>
+                </V>
+              </Glass>
+            </View>
             <BottomBar
               accent={A.b300}
               items={[
@@ -210,24 +229,12 @@ function Shell() {
           </>
         )}
       >
-      {/* Zaglavlje */}
-      <V cls="flex flex-row items-center justify-between border-b border-white/[0.06] bg-gray-900 px-3" style={{ paddingTop: insets.top, height: 64 + insets.top }}>
-        <V cls="flex min-w-0 flex-1 flex-row items-center gap-3">
-          <P onPress={() => setMenu(true)} accessibilityLabel="Otvori navigaciju" cls="h-11 w-11 items-center justify-center rounded-lg"><Icon name="menu" size={20} color="#d1d5db" /></P>
-          <T cls="flex-1 text-[15px] font-bold text-gray-100" numberOfLines={1}>{currentTitle}</T>
-        </V>
-        <V cls="flex flex-row items-center gap-2">
-        <NotificationBell businessId={business.id} />
-        <P onPress={() => leaveGuard(() => router.navigate('/profil'))} accessibilityLabel="Moj profil" cls="h-9 w-9 items-center justify-center rounded-full border border-blue-500/30 bg-blue-500/15">
-          <T cls="text-xs font-bold text-blue-300">{initials}</T>
-        </P>
-        </V>
-      </V>
-
       <View style={{ flex: 1 }}>
         <Animated.View style={{ flex: 1, backgroundColor: A.g950, transform: [{ translateX: slide }] }}>
           {ready ? <Slot /> : null}
         </Animated.View>
+        {/* Sadržaj se pri vrhu utopi u pozadinu, da sat i naziv ekrana ostanu čitljivi. */}
+        <LinearGradient pointerEvents="none" colors={[A.g950, `${A.g950}d9`, `${A.g950}00`]} locations={[0, 0.5, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: insets.top + HEAD.gap + HEAD.height + 12 }} />
       </View>
 
       </GlassArea>

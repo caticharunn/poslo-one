@@ -6,6 +6,7 @@ import { Input, P, T, V } from '../../src/ui';
 import { cachedJson, dashFetch, useBusiness } from '../../src/panel/business';
 import { employeeColor, employeeInitials } from '../../src/shared/employees';
 import { useBarSpace } from '../../src/BottomBar';
+import { useTopSpace } from '../../src/lift';
 
 // Uposlenici: prepisano iz app/dashboard/uposlenici/page.tsx.
 type Offer = { service_id: string; price: number | null; duration: string | null };
@@ -21,6 +22,7 @@ const INPUT = 'mt-2 w-full rounded-[8px] bg-white/[0.05] px-3 py-2.5 text-base t
 
 export default function EmployeesPage() {
   const barSpace = useBarSpace();
+  const topSpace = useTopSpace();
   const { business } = useBusiness();
   const cachedEmp = cachedJson<{ employees?: Employee[]; max?: number }>('/api/dashboard/employees');
   const [list, setList] = useState<Employee[]>(Array.isArray(cachedEmp?.employees) ? cachedEmp!.employees! : []);
@@ -31,7 +33,7 @@ export default function EmployeesPage() {
   // Forma i poruke su na vrhu, a "Uredi" i niže u listi: ekran se sam pomjeri do njih.
   const scroller = useRef<any>(null);
   const formY = useRef(0);
-  const toForm = () => setTimeout(() => scroller.current?.scrollTo({ y: Math.max(0, formY.current - 72), animated: true }), 80);
+  const toForm = () => setTimeout(() => scroller.current?.scrollTo({ y: Math.max(0, formY.current - topSpace - 12), animated: true }), 80);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [services, setServices] = useState<Service[]>(() => {
@@ -139,7 +141,7 @@ export default function EmployeesPage() {
   };
 
   return (
-    <ScrollView ref={scroller} contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
+    <ScrollView ref={scroller} contentContainerStyle={{ padding: 12, paddingTop: topSpace + 14, paddingBottom: barSpace + 24, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <V cls="gap-3">
         <V>
           <T display cls="text-3xl font-bold tracking-tight text-white">Uposlenici</T>

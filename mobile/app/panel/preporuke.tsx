@@ -9,6 +9,7 @@ import { SITE } from '../../src/theme';
 import { categoryOf } from '../../src/shared/catalog';
 import { panelModeOf } from '../../src/shared/panelMode';
 import { useBarSpace } from '../../src/BottomBar';
+import { useTopSpace } from '../../src/lift';
 
 // Preporuči i zaradi: prepisano iz app/dashboard/preporuke/page.tsx.
 const MSG = {
@@ -20,6 +21,7 @@ const PANEL = 'min-w-0 rounded-[14px] border border-white/[0.06] bg-gray-900 p-4
 
 export default function ReferralsPage() {
   const barSpace = useBarSpace();
+  const topSpace = useTopSpace();
   const A = useAccent();
   const { business } = useBusiness();
   const [stats, setStats] = useState<{ total: number; active: number } | null>(() => {
@@ -39,7 +41,7 @@ export default function ReferralsPage() {
     try { await Clipboard.setStringAsync(text); setCopied(what); setTimeout(() => setCopied(''), 2000); } catch { /* nedostupno */ }
   };
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24, gap: 20 }}>
+    <ScrollView contentContainerStyle={{ padding: 12, paddingTop: topSpace + 14, paddingBottom: barSpace + 24, gap: 20 }}>
       <V>
         <T display cls="text-3xl font-bold tracking-tight text-white">Preporuči i zaradi</T>
         <T cls="mt-1 text-sm text-slate-400">Za svaku firmu koja se registruje preko vašeg linka i počne koristiti POSLO ONE, dobijate mjesec korištenja besplatno.</T>

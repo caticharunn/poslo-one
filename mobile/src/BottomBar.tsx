@@ -1,12 +1,13 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Animated, Keyboard, Platform, Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Glass } from './Glass';
 import Icon, { type IconName } from './Icon';
 import { EASE_OUT } from './motion';
 import { ThemeCtx } from './ui';
 import { mapColor } from './tw';
 import { tapFeel } from './haptics';
+import { useLift } from './lift';
+export { useLift };
 
 // Donja traka (nacrt B, 26.12.2026): lebdi iznad sadržaja kao staklo, s natpisom ispod svake ikone.
 // Ista je u aplikaciji i u panelu za firme.
@@ -15,11 +16,6 @@ export type BarItem = { key: string; label: string; icon: IconName; active: bool
 const HEIGHT = 64;
 const PAD = 4;
 
-/** Koliko je traka podignuta od dna: iPhone prati crtu za povlačenje, Android stoji iznad svojih dugmadi. */
-export function useLift() {
-  const { bottom } = useSafeAreaInsets();
-  return Platform.OS === 'ios' ? Math.max(12, bottom - 8) : bottom + 10;
-}
 /** Prostor koji traka zauzima od dna ekrana. Ekrani ga dodaju na kraj, da zadnja stavka ostane iznad trake. */
 export function useBarSpace() {
   return useLift() + HEIGHT;

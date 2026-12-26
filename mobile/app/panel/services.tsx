@@ -18,6 +18,7 @@ import StayRatesEditor from '../../src/panel/StayRatesEditor';
 import { blockMinutes, parseDurationMinutes } from '../../src/shared/duration';
 import { normalizeRates, type StayRates } from '../../src/shared/stayRates';
 import { useBarSpace } from '../../src/BottomBar';
+import { useTopSpace } from '../../src/lift';
 
 // Usluge i cijene: prepisano iz app/dashboard/services/page.tsx.
 
@@ -40,6 +41,7 @@ function Radio({ on, label, onPress }: { on: boolean; label: string; onPress: ()
 
 export default function ServicesPage() {
   const barSpace = useBarSpace();
+  const topSpace = useTopSpace();
   const { business } = useBusiness();
   const locked = !canEditCatalogData(business.plan, business.created_at);
   const setupUntil = business.plan === 'starter' && !locked ? setupEndsAt(business.created_at) : 0;
@@ -55,7 +57,7 @@ export default function ServicesPage() {
   // "Uredi" niže u listi: forma je gore, pa se ekran sam pomjeri do nje (i do poruke poslije čuvanja).
   const scroller = useRef<any>(null);
   const formY = useRef(0);
-  const toForm = () => setTimeout(() => scroller.current?.scrollTo({ y: Math.max(0, formY.current - 72), animated: true }), 80);
+  const toForm = () => setTimeout(() => scroller.current?.scrollTo({ y: Math.max(0, formY.current - topSpace - 12), animated: true }), 80);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [photos, setPhotos] = useState<Record<string, ServicePhoto[]>>(cachedPhotos?.photos || {});
@@ -144,7 +146,7 @@ export default function ServicesPage() {
   } }]);
 
   return (
-    <ScrollView ref={scroller} scrollEnabled={scrollOn} contentContainerStyle={{ padding: 12, paddingBottom: barSpace + 24, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
+    <ScrollView ref={scroller} scrollEnabled={scrollOn} contentContainerStyle={{ padding: 12, paddingTop: topSpace + 14, paddingBottom: barSpace + 24, gap: 20 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <V cls="gap-3">
         <V>
           <T display cls="text-3xl font-bold tracking-tight text-white">{stay ? 'Smještajne jedinice' : 'Usluge i cijene'}</T>

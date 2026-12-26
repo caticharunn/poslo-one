@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { P, T, V } from '../ui';
 import { SheetModal } from '../motion';
 import { plural } from '../plural';
@@ -101,7 +100,6 @@ export function TimeOff({ person, targets, calendar, firm, rows, save, onAction 
   firm: FirmHours; rows: ScheduleBooking[]; save: Save;
   onAction?: (id: string, action: ReservationAction, date?: string) => Promise<void> | void;
 }) {
-  const insets = useSafeAreaInsets();
   const today = wallNow().date;
   const choose = !!targets && (person === '' || person === OWNER);
   const staff = (targets || []).filter((x) => x.id !== OWNER);
@@ -224,10 +222,10 @@ export function TimeOff({ person, targets, calendar, firm, rows, save, onAction 
         ))}
       </V>
 
-      <SheetModal max="88%" visible={!!ask} onClose={() => { setAsk(null); setMoving(''); }} keyboard>
+      <SheetModal glass max="88%" visible={!!ask} onClose={() => { setAsk(null); setMoving(''); }} keyboard>
         <View style={{ flexShrink: 1 }}>
-          <V cls="rounded-t-[22px] border-t border-white/10 bg-gray-900" style={{ flexShrink: 1 }}>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(24, insets.bottom + 12), gap: 12 }}>
+          <V style={{ flexShrink: 1 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20, gap: 12 }}>
               <V cls="h-1 w-10 self-center rounded-full bg-white/20" />
               <V>
                 <T cls="text-lg font-bold text-white">{found.length ? `${found.length} ${plural(found.length, 'termin', 'termina', 'termina')} u tom vremenu` : 'Svi termini su riješeni'}</T>

@@ -168,7 +168,7 @@ export default function DayAgenda({ reservations, busyId, onAction, highlightId,
       })}
 
       {/* Donji prozor */}
-      <SheetModal visible={!!open} onClose={close} keyboard>
+      <SheetModal glass visible={!!open} onClose={close} keyboard>
         {open ? (() => {
           const kind = statusKind(open.status);
           const tone = TONE[kind] || TONE.confirmed;
@@ -179,7 +179,7 @@ export default function DayAgenda({ reservations, busyId, onAction, highlightId,
           const busy = busyId === open.id;
           const moveValue = moveDate && moveTime ? `${moveDate}T${moveTime}` : '';
           return (
-            <V cls="gap-3 rounded-t-[22px] border-t border-white/10 bg-gray-900 px-5 pb-10 pt-4">
+            <V cls="gap-3 px-5 pb-3 pt-3">
               <V cls="mb-1 h-1 w-10 self-center rounded-full bg-white/20" />
               <V cls="flex flex-row items-start justify-between gap-3">
                 <T cls="flex-1 text-lg font-bold text-white">{open.customer_name || 'Klijent'}</T>
