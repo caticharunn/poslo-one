@@ -98,16 +98,48 @@ export function reminderText(kind: ReminderKind, firm: string, untilMs: number, 
   };
 }
 
-// E-mail odmah poslije registracije: dobrodošlica, prvi koraci i uputstvo za uplatu poslije besplatnog perioda.
-export function welcomeText(firm: string, untilMs: number, bank?: BankInfo | null) {
+// Kako klijent stiže do firme: termin, smještaj ili upit. Po tome se mijenja poziv u e-mailu dobrodošlice.
+export type WelcomeMode = 'termin' | 'smjestaj' | 'upit';
+const SHARE: Record<WelcomeMode, { head: string; most: string; story: string; message: string; more: string }> = {
+  termin: { head: 'Kako da vam klijenti počnu zakazivati', most: 'najviše termina dolazi', story: 'da se kod vas sada zakazuje online', message: 'od sada termin kod nas možete zakazati online, u bilo koje doba, bez poziva', more: 'termina' },
+  smjestaj: { head: 'Kako da vam gosti počnu rezervisati', most: 'najviše rezervacija dolazi', story: 'da se kod vas sada rezerviše online', message: 'od sada smještaj kod nas možete rezervisati online, u bilo koje doba, bez poziva', more: 'rezervacija' },
+  upit: { head: 'Kako da vam klijenti počnu slati upite', most: 'najviše upita dolazi', story: 'da vam se upit sada šalje online', message: 'od sada nam upit možete poslati online, u bilo koje doba, bez poziva', more: 'upita' },
+};
+
+function shareHtml(link: string, mode: WelcomeMode) {
+  const m = SHARE[mode];
+  const who = mode === 'smjestaj' ? 'gostima' : 'klijentima';
+  const url = escHtml(link.replace(/^https:\/\//, ''));
+  const row = (title: string, rest: string) =>
+    `<tr><td style="vertical-align:top;padding:5px 10px 5px 0;color:#2563eb;font-weight:bold">✓</td><td style="padding:5px 0"><b>${title}</b> ${rest}</td></tr>`;
+  return (
+    `<h3 style="color:#2563eb;margin:26px 0 8px;font-size:18px">${m.head}</h3>` +
+    `<p>Mi promovišemo POSLO ONE i firme na našim društvenim mrežama. Ali ${m.most} od ljudi koji vas već znaju, a njima to možete javiti samo vi. Uradite ovo već danas, treba vam 10 minuta:</p>` +
+    '<table role="presentation" cellspacing="0" cellpadding="0" style="font-size:15px;line-height:1.5">' +
+    row(`Pošaljite link postojećim ${who}`, 'na WhatsApp ili Viber') +
+    row('Stavite link u opis', 'Instagram i Facebook profila') +
+    row('Objavite story', m.story) +
+    row('Odštampajte QR poster', '(Moj panel → QR poster) i stavite ga na vrata ili pult') +
+    row('Zamolite', 'porodicu, prijatelje i zadovoljne klijente da podijele vašu objavu') +
+    '</table>' +
+    `<p style="margin:16px 0 6px"><b>Vaš link:</b> <a href="${escHtml(link)}" style="color:#2563eb">${url}</a></p>` +
+    '<p style="margin:16px 0 6px"><b>Gotova poruka</b>, samo je kopirajte i pošaljite:</p>' +
+    `<div style="background:#eff6ff;border-left:4px solid #2563eb;border-radius:8px;padding:12px 14px">Poštovani, ${m.message}: ${url}<br>Hvala što ste uz nas!</div>` +
+    `<p style="color:#4b5563;font-size:14px">Što više ljudi vidi vaš link, to više ${m.more} dobijate.</p>`
+  );
+}
+
+// E-mail odmah poslije registracije: dobrodošlica, prvi koraci, kako da firma dovede klijente i uputstvo za uplatu poslije besplatnog perioda.
+export function welcomeText(firm: string, untilMs: number, bank?: BankInfo | null, share?: { link: string; mode: WelcomeMode } | null) {
   const f = escHtml(firm);
   return {
     subject: `Dobrodošli! Firma ${firm} je na POSLO ONE`,
     html: box(
       '<h2 style="color:#2563eb;margin:0 0 10px">Dobrodošli na POSLO ONE</h2>' +
       `<p>Firma <b>${f}</b> je prijavljena. Prvih <b>30 dana je besplatno</b>, do <b>${fmtDate(untilMs)}</b>.</p>` +
-      '<p style="color:#4b5563;font-size:14px"><b>Prvi koraci u aplikaciji POSLO ONE:</b><br>1. Moj panel → Usluge: dodajte usluge i cijene<br>2. Podesite radno vrijeme<br>3. Podijelite svoj link klijentima</p>' +
-      '<p><b>Kad besplatni period prođe</b>, izaberete paket:</p>' +
+      '<p><b>Prvi koraci u aplikaciji POSLO ONE:</b><br>1. Moj panel → Usluge: dodajte usluge, cijene i slike<br>2. Podesite radno vrijeme<br>3. Podijelite svoj link klijentima</p>' +
+      (share ? shareHtml(share.link, share.mode) : '') +
+      '<h3 style="color:#2563eb;margin:26px 0 8px;font-size:18px">Kad besplatni period prođe</h3><p>Izaberete paket:</p>' +
       plansHtml() +
       '<p>Plaćanje je uplatom na račun:</p>' +
       bankHtml(bank, AMOUNT) +
