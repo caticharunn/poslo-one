@@ -61,10 +61,17 @@ const TONE: Record<string, [string, string]> = {
   rescheduling: ['bg-violet-500/15', 'text-violet-300'], completed: ['bg-white/10', 'text-slate-300'],
 };
 
+// Firme (do 20): sponzorisane prve, zatim po ocjeni i broju recenzija, a među ostalima novije prije starijih.
+const suggested = (all: CatalogBusiness[]) => all
+  .map((b, i) => ({ b, i }))
+  .sort((x, y) => (y.b.sponsored ? 1 : 0) - (x.b.sponsored ? 1 : 0) || (y.b.rating || 0) - (x.b.rating || 0) || (y.b.reviews || 0) - (x.b.reviews || 0) || y.i - x.i)
+  .slice(0, 20)
+  .map((x) => x.b);
+
 function Suggestions({ title, book }: { title: string; book: Record<'book' | 'stay' | 'inquiry', string> }) {
-  const [list, setList] = useState<CatalogBusiness[]>(() => readyCatalog().slice(0, 4));
+  const [list, setList] = useState<CatalogBusiness[]>(() => suggested(readyCatalog()));
   useFocusEffect(useCallback(() => {
-    getCatalog().then((l) => setList(l.slice(0, 4))).catch(() => {});
+    getCatalog().then((l) => setList(suggested(l))).catch(() => {});
   }, []));
   if (!list.length) return null;
   return (
