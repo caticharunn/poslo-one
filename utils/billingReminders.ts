@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { accessUntilMs, bankReference, BANK_KEYS, needsPaymentReminders, reminderKind, REMINDER_RANK, type ReminderKind } from './billingAccess';
 import { categoryOf } from './catalog';
 import { welcomeGuide } from './welcomeGuides';
-import { PRICES, PLAN_NAMES, type PaidPlan, type BankInfo, fmtDate, reminderText, welcomeText, isDaytime, escHtml as esc } from './billingPrices';
+import { LOGO, PRICES, PLAN_NAMES, type PaidPlan, type BankInfo, fmtDate, reminderText, welcomeText, isDaytime, escHtml as esc } from './billingPrices';
 
 export { fmtDate, reminderText, isDaytime };
 
@@ -93,6 +93,7 @@ export async function sendPaymentReceipt(admin: SupabaseClient, businessId: stri
   const label = period === 'year' ? '12 mjeseci' : '1 mjesec';
   const html =
     '<div style="font-family:Arial,sans-serif;max-width:600px;color:#1f2937">' +
+    LOGO +
     '<h2 style="color:#16a34a">Hvala, uplata je primljena</h2>' +
     `<p>Paket <b>${PLAN_NAMES[plan]}</b> za ${esc(biz?.name || 'vašu firmu')} je plaćen (${label}, ${PRICES[plan][period].km} KM).</p>` +
     (Number.isFinite(until) ? `<p>Paket vrijedi do <b>${fmtDate(until)}</b>. Prije isteka ćemo vas podsjetiti.</p>` : '') +
