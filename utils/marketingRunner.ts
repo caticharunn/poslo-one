@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_SEQUENCES, AUDIENCE_INFO, isPaymentReminder, type SequenceAudience } from './marketingSequences';
 import { renderEmail, type EmailContent, type EmailRecipient } from './marketingEmail';
 import { planNext, recentlyMailed, startOfLocalDay, isSendingHour, SEND_FROM_HOUR, SEND_TO_HOUR } from './marketingPlan';
+import { contentForCategory } from './followupGuides';
 import { normalizeCategory, isSendable, normalizeEmail, isValidEmail } from './marketingContacts';
 import { categoryOf } from './catalog';
 import { hasPaidAccess } from './billingAccess';
@@ -234,13 +235,18 @@ export async function runMarketing(admin: SupabaseClient, opts: { actor: string 
 
     // Firme koje već imaju plaćen paket ne dobijaju podsjetnike za plaćanje.
     const paidIds = new Set<string>();
+    // Djelatnost firme odlučuje koji tekst podsjetnika dobija.
+    const categoryById = new Map<string, string>();
     if (seq.audience === 'trial') {
       const ids = (enrollments || [])
         .map((e) => ((Array.isArray(e.marketing_contacts) ? e.marketing_contacts[0] : e.marketing_contacts) as { business_id?: string | null } | null)?.business_id)
         .filter((id): id is string => Boolean(id));
       if (ids.length) {
-        const { data: bills } = await admin.from('businesses').select('id, billing_status, billing_provider, plan_until').in('id', ids);
-        for (const b of bills || []) if (hasPaidAccess(b, now)) paidIds.add(b.id);
+        const { data: bills } = await admin.from('businesses').select('id, category, billing_status, billing_provider, plan_until').in('id', ids);
+        for (const b of bills || []) {
+          categoryById.set(b.id, categoryOf(b.category));
+          if (hasPaidAccess(b, now)) paidIds.add(b.id);
+        }
       }
     }
 
@@ -250,6 +256,8 @@ export async function runMarketing(admin: SupabaseClient, opts: { actor: string 
         id: string; business_id: string | null; email: string; owner_name: string | null; company_name: string | null; city: string | null; status: string; legal_basis: string; unsubscribe_token: string;
       };
       if (!c) continue;
+      // Obrisana firma ne dobija podsjetnike (a bez pročitane djelatnosti se čeka sljedeći krug).
+      if (seq.audience === 'trial' && !categoryById.has(c.business_id || '')) continue;
       if (!isSendable(c)) {
         await admin.from('marketing_enrollments').update({ status: 'stopped', stop_reason: c.legal_basis === 'cold' ? 'hladni kontakt' : `status: ${c.status}` }).eq('id', e.id);
         continue;
@@ -280,7 +288,8 @@ export async function runMarketing(admin: SupabaseClient, opts: { actor: string 
         .single();
       if (claimErr || !claim) continue;
 
-      const out = await deliver({ to: c.email, content: step, recipient: c, audience: seq.audience as SequenceAudience, token: c.unsubscribe_token, address: settings.footer_address, idempotencyKey: `mkt-${claim.id}` });
+      const content = contentForCategory(seq.audience as SequenceAudience, step, categoryById.get(c.business_id || '') || 'ostale-usluge', DEFAULT_SEQUENCES);
+      const out = await deliver({ to: c.email, content, recipient: c, audience: seq.audience as SequenceAudience, token: c.unsubscribe_token, address: settings.footer_address, idempotencyKey: `mkt-${claim.id}` });
       await admin.from('marketing_sends').update({ status: out.status, subject: out.subject, provider_id: out.providerId || null, error: out.error || null, sent_at: out.status === 'failed' ? null : new Date().toISOString() }).eq('id', claim.id);
       if (out.status !== 'failed') await admin.from('marketing_contacts').update({ last_contacted_at: new Date().toISOString() }).eq('id', c.id);
       result[out.status === 'sent' ? 'sent' : out.status === 'simulated' ? 'simulated' : 'failed']++;

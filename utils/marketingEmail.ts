@@ -112,7 +112,7 @@ export function renderEmail(content: EmailContent, recipient: EmailRecipient, ct
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(preheader)}&#8203;</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="pe-bg" style="background:#f1f5f9"><tr><td align="center" style="padding:30px 14px 36px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
-<tr><td style="padding:0 4px 20px"><a href="${site}" style="text-decoration:none"><img src="${site}/poslo.one.png" width="44" height="44" alt="POSLO ONE" style="display:inline-block;vertical-align:middle;border:0"><span class="pe-brand" style="display:inline-block;vertical-align:middle;margin-left:10px;font-size:20px;font-weight:800;letter-spacing:-0.3px;color:#0f172a">POSLO ONE</span></a></td></tr>
+<tr><td style="padding:0 4px 20px"><a href="${site}" style="text-decoration:none"><img src="${site}/icons/icon-192.png" width="48" height="48" alt="POSLO ONE" style="border-radius:11px;display:inline-block;vertical-align:middle;border:0"><span class="pe-brand" style="display:inline-block;vertical-align:middle;margin-left:10px;font-size:20px;font-weight:800;letter-spacing:-0.3px;color:#0f172a">POSLO ONE</span></a></td></tr>
 <tr><td class="pe-card" style="background:#ffffff;border-radius:20px;border:1px solid #e2e8f0;overflow:hidden">
 <div style="height:4px;background:#3b82f6;background-image:linear-gradient(90deg,#3b82f6,#8b5cf6)"></div>
 <div style="padding:34px 30px 30px">
