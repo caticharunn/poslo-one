@@ -116,3 +116,9 @@ test('poruka "Piši lično" je personalizovana i nudi da se više ne piše', () 
   assert.ok(p.body.includes('više vam neću pisati'));
   assert.ok(personalPitch({}).body.startsWith('Pozdrav,'));
 });
+
+test('logo u e-mailu je puni logo s pozadinom (vidi se i u svijetloj temi)', () => {
+  const { html } = renderEmail({ subject: 'x', body: 'y' }, {}, { siteUrl: 'https://poslo.one', unsubscribeUrl: 'https://poslo.one/odjava', reason: 'test', address: 'Mostar' });
+  assert.ok(html.includes('https://poslo.one/icons/icon-192.png'));
+  assert.ok(!html.includes('/poslo.one.png'));
+});
