@@ -10,7 +10,7 @@ import { P, T, V } from '../../src/ui';
 import { Item, SheetModal } from '../../src/motion';
 import { useLang, useT } from '../../src/lang';
 import { useAuth } from '../../src/auth';
-import { cancelReservation, ctaOf, getCatalog, getMyReservations, logoOf, type CatalogBusiness, type MyReservation } from '../../src/api';
+import { cancelReservation, ctaOf, getCatalog, readyCatalog, getMyReservations, logoOf, type CatalogBusiness, type MyReservation } from '../../src/api';
 import { statusText } from '../../src/shared/bookingText';
 import { statusKind } from '../../src/shared/reservationFlow';
 import { partnerInitials } from '../../src/shared/partnerLogos';
@@ -62,9 +62,8 @@ const TONE: Record<string, [string, string]> = {
 };
 
 function Suggestions({ title, book }: { title: string; book: Record<'book' | 'stay' | 'inquiry', string> }) {
-  const [list, setList] = useState<CatalogBusiness[]>([]);
+  const [list, setList] = useState<CatalogBusiness[]>(() => readyCatalog().slice(0, 4));
   useFocusEffect(useCallback(() => {
-    AsyncStorage.getItem('poslo_catalog').then((v) => { if (v) try { setList(JSON.parse(v).slice(0, 4)); } catch {} }).catch(() => {});
     getCatalog().then((l) => setList(l.slice(0, 4))).catch(() => {});
   }, []));
   if (!list.length) return null;

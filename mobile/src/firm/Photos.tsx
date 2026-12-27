@@ -42,17 +42,21 @@ export default function Photos({ photos, width, compact, still }: { photos: stri
 // Traka slika: širina stranice se mjeri iz stvarnog okvira (onLayout), pa svaka slika tačno popuni okvir.
 // Ranije je slika bila 2 piksela šira od okvira (okvir kartice), pa se kod svake sljedeće slike vidio sve veći komad prethodne.
 // Do 8 slika se prikazuju tačkice, a uvijek brojač "3 / 27".
+const widths = new Map<number, number>(); // izmjerena širina okvira: sljedeće otvaranje odmah pogodi, bez ponovnog crtanja
 function Strip({ list, width, onFail, onOpen, index, setIndex, open, setOpenNull }: {
   list: string[]; width: number; onFail: (p: string) => void; onOpen: (i: number) => void; index: number; setIndex: (i: number) => void; open: number | null; setOpenNull: () => void;
 }) {
-  const [w, setW] = useState(width);
+  const [w, setW] = useState(() => widths.get(width) || width);
+  // Prva slika ima prednost: ostale se skidaju tek kako se lista (nekad ih je 30 i više).
+  const reach = useRef(0);
+  reach.current = Math.max(reach.current, index + 3);
   const h = Math.round(w * 0.62);
   return (
-    <V cls="mb-5 overflow-hidden rounded-2xl" onLayout={(e: any) => { const lw = e.nativeEvent.layout.width; if (lw > 0 && Math.abs(lw - w) > 0.1) setW(lw); }}>
+    <V cls="mb-5 overflow-hidden rounded-2xl" onLayout={(e: any) => { const lw = e.nativeEvent.layout.width; if (lw > 0 && Math.abs(lw - w) > 0.1) { widths.set(width, lw); setW(lw); } }}>
       <ScrollView key={w} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / w))}>
         {list.map((p, i) => (
           <Pressable key={p} onPress={() => onOpen(i)} style={{ width: w, height: h }}>
-            <Image source={{ uri: p }} onError={() => onFail(p)} style={{ width: w, height: h, backgroundColor: '#030712' }} resizeMode="cover" />
+            {i <= reach.current ? <Image source={{ uri: p }} onError={() => onFail(p)} style={{ width: w, height: h, backgroundColor: '#030712' }} resizeMode="cover" /> : null}
           </Pressable>
         ))}
       </ScrollView>

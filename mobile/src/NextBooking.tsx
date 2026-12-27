@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import Image from './CImage';
 import Icon, { type IconName } from './Icon';
-import { cachedBusiness, getBusiness, logoOf, type BusinessProfile, type MyReservation } from './api';
+import { cachedBusiness, getBusiness, logoOf, readyBusiness, type BusinessProfile, type MyReservation } from './api';
 import { addToCalendar, hasCalendar } from './deviceCalendar';
 import { useLang, useT } from './lang';
 import { Rise } from './motion';
@@ -26,12 +26,12 @@ const SOFT = '#dbeaff';
 export default function NextBooking({ b, when, running, onCancel }: { b: MyReservation; when: string; running: boolean; onCancel: () => void }) {
   const { lang } = useLang();
   const t = useT(TEXT);
-  const [firm, setFirm] = useState<Pick<BusinessProfile, 'phone' | 'address' | 'city'> | null>(null);
+  const [firm, setFirm] = useState<Pick<BusinessProfile, 'phone' | 'address' | 'city'> | null>(() => (b.business_slug ? readyBusiness(b.business_slug)?.business || null : null));
   const slug = b.business_slug;
   // Telefon i adresa su isti javni podaci kao na stranici firme: prvo zapamćeni, pa svježi.
   useEffect(() => {
     let on = true, fresh = false;
-    setFirm(null);
+    setFirm(slug ? readyBusiness(slug)?.business || null : null);
     if (!slug) return;
     cachedBusiness(slug).then((c) => { if (on && !fresh && c) setFirm(c.business); }).catch(() => {});
     getBusiness(slug).then((d) => { fresh = true; if (on) setFirm(d.business); }).catch(() => {});

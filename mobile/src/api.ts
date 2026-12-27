@@ -3,6 +3,7 @@ import type { PublicEmployee } from './shared/employees';
 import { JOBS_CATEGORIES, STAY_SLUG } from './shared/panelMode';
 import { SITE } from './theme';
 import { supabase } from './supabase';
+import { warmImages } from './CImage';
 
 // Aplikacija koristi iste API rute kao poslo.one, pa su podaci isti na webu, iOS-u i Androidu.
 
@@ -88,18 +89,61 @@ async function json<T>(res: Response): Promise<T> {
   return body as T;
 }
 
+const CATALOG_KEY = 'poslo_catalog';
+let catalogMemory: CatalogBusiness[] = [];
+/** Zadnja lista firmi iz memorije: bez čekanja, za prvi prikaz. */
+export const readyCatalog = () => catalogMemory;
+/** Ocjena s liste firmi, da na stranici firme stoji odmah (inače naknadno pogura logo i ime). */
+export function readyRating(slug: string): { average: number; count: number } | null {
+  const b = catalogMemory.find((x) => x.slug === slug);
+  return b?.reviews ? { average: Number(b.rating) || 0, count: b.reviews } : null;
+}
 export async function getCatalog() {
   const r = await json<{ businesses: CatalogBusiness[] }>(await net(`${SITE}/api/catalog`));
-  return r.businesses || [];
+  catalogMemory = r.businesses || [];
+  AsyncStorage.setItem(CATALOG_KEY, JSON.stringify(catalogMemory)).catch(() => {});
+  return catalogMemory;
 }
 
 export type BusinessData = { business: BusinessProfile; services: Service[]; employees?: PublicEmployee[]; owner?: { name: string; photo: string | null; calendar?: unknown } | null; per_person?: boolean; owner_takes?: boolean };
 // Zadnji učitani profil firme (memorija + telefon): stranica firme se otvori odmah, pa se osvježi sa servera.
 const profileMemory = new Map<string, BusinessData>();
 const profileKey = (slug: string) => `poslo_profile:${slug}`;
+const freshProfiles = new Set<string>(); // već osvježeni sa servera od pokretanja aplikacije
+// Ono što se vidi čim se stranica firme otvori: naslovna, logo, lica i prva slika prvih usluga.
+function warmFirm(slug: string, d: BusinessData) {
+  const b = d.business;
+  if (!b) return;
+  warmImages([
+    b.cover_url, logoOf(b.logo_url, slug), d.owner?.photo, ...(d.employees || []).map((e) => e?.photo),
+    ...(d.services || []).slice(0, 4).map((s) => (Array.isArray(s.photos) ? s.photos[0] : '')),
+  ]);
+}
+/** Pri pokretanju: zadnja lista i profili firmi s telefona u memoriju, prije nego se pokaže prvi ekran. */
+export async function warmFirms() {
+  try {
+    const raw = await AsyncStorage.getItem(CATALOG_KEY);
+    const list = raw ? JSON.parse(raw) : null;
+    if (!Array.isArray(list)) return;
+    if (!catalogMemory.length) catalogMemory = list;
+    const rows = await AsyncStorage.multiGet(list.slice(0, 40).map((b: CatalogBusiness) => profileKey(b.slug)));
+    rows.forEach(([, v], i) => {
+      const slug = list[i].slug;
+      if (!v || profileMemory.has(slug)) return;
+      try {
+        const d = JSON.parse(v) as BusinessData;
+        if (!d?.business) return;
+        profileMemory.set(slug, d);
+        if (i < 8) warmFirm(slug, d);
+      } catch {}
+    });
+  } catch {}
+}
 export async function getBusiness(slug: string) {
   const data = await json<BusinessData>(await net(`${SITE}/api/business-profile?slug=${encodeURIComponent(slug)}`));
   profileMemory.set(slug, data);
+  freshProfiles.add(slug);
+  warmFirm(slug, data);
   AsyncStorage.setItem(profileKey(slug), JSON.stringify(data)).catch(() => {});
   return data;
 }
@@ -119,7 +163,7 @@ export async function cachedBusiness(slug: string): Promise<BusinessData | null>
 }
 // Unaprijed učita profile firmi s liste (bez greške ako ne uspije).
 export function prefetchBusinesses(slugs: string[]) {
-  for (const slug of slugs.slice(0, 8)) if (slug && !profileMemory.has(slug)) getBusiness(slug).catch(() => {});
+  for (const slug of slugs.slice(0, 8)) if (slug && !freshProfiles.has(slug)) getBusiness(slug).catch(() => {});
 }
 
 export type TakenRow = { reservation_date?: string; duration_minutes?: number; status?: string; service_name?: string; employee_id?: string | null };
@@ -266,9 +310,14 @@ export type LastMinuteOffer = {
   id: string; service_id: string; service_name: string; discount_pct: number | null; price: number | null; new_price: number | null; times: string[];
   business: { name: string; slug: string; city: string; logo_url: string | null };
 };
+let offersMemory: LastMinuteOffer[] = [];
+/** Ponude ove firme koje je Početna već učitala: kartica stoji od prvog trenutka i ne gura stranicu. */
+export const readyOffers = (slug: string) => offersMemory.filter((o) => o.business?.slug === slug);
 export async function lastMinuteOffers(slug?: string): Promise<LastMinuteOffer[]> {
   const r = await json<{ offers: LastMinuteOffer[] }>(await net(`${SITE}/api/last-minute${slug ? `?slug=${encodeURIComponent(slug)}` : ''}`));
-  return Array.isArray(r.offers) ? r.offers : [];
+  const offers = Array.isArray(r.offers) ? r.offers : [];
+  if (!slug) offersMemory = offers;
+  return offers;
 }
 
 // Lista čekanja ("Javi mi kad se oslobodi").
