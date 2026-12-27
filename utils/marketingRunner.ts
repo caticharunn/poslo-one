@@ -256,6 +256,8 @@ export async function runMarketing(admin: SupabaseClient, opts: { actor: string 
         id: string; business_id: string | null; email: string; owner_name: string | null; company_name: string | null; city: string | null; status: string; legal_basis: string; unsubscribe_token: string;
       };
       if (!c) continue;
+      // Obrisana firma ne dobija podsjetnike (a bez pročitane djelatnosti se čeka sljedeći krug).
+      if (seq.audience === 'trial' && !categoryById.has(c.business_id || '')) continue;
       if (!isSendable(c)) {
         await admin.from('marketing_enrollments').update({ status: 'stopped', stop_reason: c.legal_basis === 'cold' ? 'hladni kontakt' : `status: ${c.status}` }).eq('id', e.id);
         continue;
