@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { accessUntilMs, bankReference, BANK_KEYS, needsPaymentReminders, reminderKind, REMINDER_RANK, type ReminderKind } from './billingAccess';
+import { categoryOf } from './catalog';
+import { welcomeGuide } from './welcomeGuides';
 import { PRICES, PLAN_NAMES, type PaidPlan, type BankInfo, fmtDate, reminderText, welcomeText, isDaytime, escHtml as esc } from './billingPrices';
 
 export { fmtDate, reminderText, isDaytime };
@@ -18,8 +20,12 @@ export async function loadBank(admin: SupabaseClient): Promise<BankInfo> {
 // Dobrodošlica s uputstvom za uplatu, odmah poslije registracije. Ne baca grešku (registracija ne smije pasti zbog e-maila).
 export async function sendWelcomeEmail(admin: SupabaseClient, businessId: string, firm: string, to: string) {
   try {
-    const bank = await loadBank(admin);
-    const text = welcomeText(firm, Date.now() + 30 * 86400000, { ...bank, reference: bankReference(businessId) });
+    const [bank, { data: row }] = await Promise.all([
+      loadBank(admin),
+      admin.from('businesses').select('slug, category').eq('id', businessId).maybeSingle(),
+    ]);
+    const share = row?.slug ? { link: `https://poslo.one/katalog/${row.slug}`, guide: welcomeGuide(categoryOf(row.category)) } : null;
+    const text = welcomeText(firm, Date.now() + 30 * 86400000, { ...bank, reference: bankReference(businessId) }, share);
     await sendEmail(to, text.subject, text.html);
   } catch (e) {
     console.error('E-mail dobrodošlice nije poslan', businessId, e);

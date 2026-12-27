@@ -1,3 +1,5 @@
+import type { WelcomeGuide } from './welcomeGuides';
+
 // Cijene paketa. PayPal ne podržava KM, pa se naplaćuje u EUR (fiksni kurs 1 EUR = 1,95583 KM).
 // Godišnje: 11 mjeseci (prvi mjesec je ionako besplatan) uz 10% popusta.
 
@@ -98,16 +100,30 @@ export function reminderText(kind: ReminderKind, firm: string, untilMs: number, 
   };
 }
 
-// E-mail odmah poslije registracije: dobrodošlica, prvi koraci i uputstvo za uplatu poslije besplatnog perioda.
-export function welcomeText(firm: string, untilMs: number, bank?: BankInfo | null) {
+function shareHtml(link: string, g: WelcomeGuide) {
+  return (
+    `<h3 style="color:#2563eb;margin:26px 0 8px;font-size:18px">${g.title}</h3>` +
+    `<p>Mi promovišemo POSLO ONE i firme na našim društvenim mrežama. Ali ${g.most} od ljudi koji vas već znaju, a njima to možete javiti samo vi. Uradite ovo već danas:</p>` +
+    '<table role="presentation" cellspacing="0" cellpadding="0" style="font-size:15px;line-height:1.5">' +
+    g.tips.map(([title, rest]) => `<tr><td style="vertical-align:top;padding:5px 10px 5px 0;color:#2563eb;font-weight:bold">✓</td><td style="padding:5px 0"><b>${title}</b> ${rest}</td></tr>`).join('') +
+    '</table>' +
+    `<p style="margin:16px 0 6px"><b>Vaš link:</b> <a href="${escHtml(link)}" style="color:#2563eb">${escHtml(link.replace(/^https:\/\//, ''))}</a></p>` +
+    `<p style="color:#4b5563;font-size:14px">Što više ljudi vidi vaš link, to više ${g.more} dobijate.</p>`
+  );
+}
+
+// E-mail odmah poslije registracije: dobrodošlica, prvi koraci, kako da firma dovede klijente i uputstvo za uplatu poslije besplatnog perioda.
+export function welcomeText(firm: string, untilMs: number, bank?: BankInfo | null, share?: { link: string; guide: WelcomeGuide } | null) {
   const f = escHtml(firm);
+  const steps = share?.guide.steps || ['Moj panel → Usluge: dodajte usluge, cijene i slike', 'Podesite radno vrijeme', 'Podijelite svoj link klijentima'];
   return {
     subject: `Dobrodošli! Firma ${firm} je na POSLO ONE`,
     html: box(
       '<h2 style="color:#2563eb;margin:0 0 10px">Dobrodošli na POSLO ONE</h2>' +
       `<p>Firma <b>${f}</b> je prijavljena. Prvih <b>30 dana je besplatno</b>, do <b>${fmtDate(untilMs)}</b>.</p>` +
-      '<p style="color:#4b5563;font-size:14px"><b>Prvi koraci u aplikaciji POSLO ONE:</b><br>1. Moj panel → Usluge: dodajte usluge i cijene<br>2. Podesite radno vrijeme<br>3. Podijelite svoj link klijentima</p>' +
-      '<p><b>Kad besplatni period prođe</b>, izaberete paket:</p>' +
+      `<p><b>Prvi koraci u aplikaciji POSLO ONE:</b><br>${steps.map((x, k) => `${k + 1}. ${x}`).join('<br>')}</p>` +
+      (share ? shareHtml(share.link, share.guide) : '') +
+      '<h3 style="color:#2563eb;margin:26px 0 8px;font-size:18px">Kad besplatni period prođe</h3><p>Izaberete paket:</p>' +
       plansHtml() +
       '<p>Plaćanje je uplatom na račun:</p>' +
       bankHtml(bank, AMOUNT) +
