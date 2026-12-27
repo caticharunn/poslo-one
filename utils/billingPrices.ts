@@ -47,7 +47,10 @@ export type ReminderKind = 'd7' | 'd3' | 'd1' | 'd0';
 // Podaci za uplatu iz master panela (billing_config bank:*) i poziv na broj firme.
 export type BankInfo = { recipient?: string; address?: string; account?: string; bank?: string; iban?: string; swift?: string; reference?: string };
 
-const box = (inner: string) => `<div style="font-family:Arial,sans-serif;max-width:600px;color:#1f2937;font-size:15px;line-height:1.5">${inner}<p style="color:#6b7280;font-size:13px;margin-top:20px">Pitanja? Odgovorite na ovaj e-mail ili nazovite 060 30 50 153.</p></div>`;
+// Puni logo s pozadinom, isti kao u podsjetnicima (vidi se i na svijetlom i na tamnom).
+export const LOGO = '<p style="margin:0 0 20px"><img src="https://poslo.one/icons/icon-192.png" width="48" height="48" alt="" style="display:inline-block;vertical-align:middle;border:0;border-radius:11px"><span style="display:inline-block;vertical-align:middle;margin-left:10px;font-size:20px;font-weight:800">POSLO ONE</span></p>';
+
+const box = (inner: string) => `<div style="font-family:Arial,sans-serif;max-width:600px;color:#1f2937;font-size:15px;line-height:1.5">${LOGO}${inner}<p style="color:#6b7280;font-size:13px;margin-top:20px">Pitanja? Odgovorite na ovaj e-mail ili nazovite 060 30 50 153.</p></div>`;
 
 const plansHtml = () =>
   '<table role="presentation" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:separate;border-spacing:8px 0;margin:12px 0"><tr>' +

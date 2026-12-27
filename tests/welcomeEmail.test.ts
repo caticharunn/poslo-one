@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { welcomeText } from '../utils/billingPrices.ts';
+import { reminderText, welcomeText } from '../utils/billingPrices.ts';
 import { GUIDE_CATEGORIES, welcomeGuide } from '../utils/welcomeGuides.ts';
 import { CATALOG_CATEGORIES } from '../utils/catalog.ts';
 
@@ -22,4 +22,9 @@ test('dobrodošlica: naziv firme se ne ubacuje kao HTML, a bez linka nema savjet
   const { html } = welcomeText('<b>X</b>', until);
   assert.ok(html.includes('&lt;b&gt;X&lt;/b&gt;'));
   assert.ok(!html.includes('Vaš link'));
+});
+
+test('dobrodošlica i podsjetnici za uplatu imaju jedan puni logo', () => {
+  const mails = [welcomeText('Test', until).html, ...(['d7', 'd3', 'd1', 'd0'] as const).map((k) => reminderText(k, 'Test', until, true).html)];
+  for (const html of mails) assert.equal(html.split('https://poslo.one/icons/icon-192.png').length, 2);
 });
