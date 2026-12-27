@@ -1,9 +1,9 @@
-// Demo nalog za Google Play pregled smije zakazivati i slati upite samo demo firmi,
+// Demo nalog za App Store i Google Play pregled (stalan, ne briše se: traži se za svaku novu verziju) smije zakazivati i slati upite samo demo firmi,
 // da pregled (ljudi ili roboti) nikad ne napravi lažan termin kod prave firme.
-export const DEMO_USER_IDS = new Set(['7d743066-b5d6-4b64-b891-d449eea89644']);
-export const DEMO_BUSINESS_SLUG = 'demo-google-pregled';
+export const DEMO_USER_IDS = new Set(['496dab52-a97d-431b-99ee-fd5a91ad4600']);
+export const DEMO_BUSINESS_SLUG = 'demo-salon';
 export const DEMO_BLOCK_MESSAGE =
-  'Demo nalog može zakazivati samo u demo salonu (poslo.one/katalog/demo-google-pregled). / The demo account can only book at the demo salon.';
+  'Demo nalog može zakazivati samo u demo salonu (poslo.one/katalog/demo-salon). / The demo account can only book at the demo salon.';
 
 export function isDemoBlocked(userId: string | null | undefined, slug: string | null | undefined): boolean {
   return !!userId && DEMO_USER_IDS.has(userId) && slug !== DEMO_BUSINESS_SLUG;
