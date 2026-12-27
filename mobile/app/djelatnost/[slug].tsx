@@ -1,13 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Image from '../../src/CImage';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useLocalSearchParams } from 'expo-router';
 import Icon from '../../src/Icon';
 import { P, T, V, useC } from '../../src/ui';
 import { AppHeader } from '../../src/chrome';
 import { useLang, useT } from '../../src/lang';
-import { ctaOf, getCatalog, logoOf, prefetchBusinesses, type CatalogBusiness } from '../../src/api';
+import { ctaOf, getCatalog, logoOf, prefetchBusinesses, readyCatalog, type CatalogBusiness } from '../../src/api';
 import { categoryBySlug, categoryOf, categoryText } from '../../src/shared/catalog';
 import { partnerInitials } from '../../src/shared/partnerLogos';
 import { FavHeart } from '../../src/favorites';
@@ -64,18 +63,14 @@ export default function Djelatnost() {
   const t = useT(TEXT);
   const category = categoryBySlug(String(slug));
   const ct = category ? categoryText(category, lang) : null;
-  const [businesses, setBusinesses] = useState<CatalogBusiness[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [businesses, setBusinesses] = useState<CatalogBusiness[]>(readyCatalog);
+  const [loaded, setLoaded] = useState(() => readyCatalog().length > 0);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [city, setCity] = useState(String(grad || ''));
 
   useEffect(() => {
-    AsyncStorage.getItem('poslo_catalog').then((v) => {
-      if (!v) return;
-      try { setBusinesses(JSON.parse(v)); setLoaded(true); } catch {}
-    }).catch(() => {});
-    getCatalog().then((list) => { setBusinesses(list); setFailed(false); prefetchBusinesses(list.filter((b) => b.category === categoryOf(slug)).map((b) => b.slug)); AsyncStorage.setItem('poslo_catalog', JSON.stringify(list)).catch(() => {}); })
+    getCatalog().then((list) => { setBusinesses(list); setFailed(false); prefetchBusinesses(list.filter((b) => b.category === categoryOf(slug)).map((b) => b.slug)); })
       .catch(() => setFailed(true))
       .finally(() => setLoaded(true));
   }, [attempt]); // eslint-disable-line react-hooks/exhaustive-deps

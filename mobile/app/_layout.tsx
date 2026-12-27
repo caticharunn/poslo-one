@@ -17,17 +17,22 @@ import { ModeProvider, THEME_BG, useMode } from '../src/mode';
 import * as SystemUI from 'expo-system-ui';
 import { router, usePathname, ThemeProvider, DarkTheme, DefaultTheme } from 'expo-router';
 import { supabase } from '../src/supabase';
+import { warmFirms } from '../src/api';
 import { GUEST_KEY } from '../src/keys';
 import { listenForTaps, registerPush, wantsNotify } from '../src/push';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+// Firme spremljene na telefonu učitaju se dok stoji ekran za pokretanje (najviše pola sekunde), pa se sve otvara puno.
+const firmsReady = Promise.race([warmFirms(), new Promise<void>((done) => setTimeout(done, 500))]);
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
     Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold,
     BricolageGrotesque_400Regular, BricolageGrotesque_500Medium, BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold,
   });
-  const ready = loaded || Boolean(error);
+  const [firms, setFirms] = useState(false);
+  useEffect(() => { firmsReady.then(() => setFirms(true)); }, []);
+  const ready = (loaded || Boolean(error)) && firms;
   // Dok se fontovi učitaju, izbor teme iz aplikacije još nije poznat: prati sistem (isto kao ekran za pokretanje).
   const scheme = useColorScheme();
   // Ekran za pokretanje skida Root tek kad zna koji je prvi ekran (bez kratkog bljeska Početne prije starta).

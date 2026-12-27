@@ -9,7 +9,7 @@ import { Img, Input, P, T, V, LG, useC } from '../../src/ui';
 import { FadeIn } from '../../src/motion';
 import { useLang, useT } from '../../src/lang';
 import { useAuth } from '../../src/auth';
-import { ctaOf, getCatalog, lastMinuteOffers, logoOf, ownerSummary, prefetchBusinesses, type CatalogBusiness, type LastMinuteOffer, type OwnerSummary } from '../../src/api';
+import { ctaOf, getCatalog, lastMinuteOffers, logoOf, ownerSummary, prefetchBusinesses, readyCatalog, type CatalogBusiness, type LastMinuteOffer, type OwnerSummary } from '../../src/api';
 import { CATALOG_CATEGORIES, categoryBySlug, categoryText } from '../../src/shared/catalog';
 import { count } from '../../src/plural';
 import { cityCoords, distanceKm } from '../../src/shared/bihCities';
@@ -161,7 +161,7 @@ export default function Home() {
   const { lang } = useLang();
   const t = useT(TEXT);
   const { user } = useAuth();
-  const [businesses, setBusinesses] = useState<CatalogBusiness[]>([]);
+  const [businesses, setBusinesses] = useState<CatalogBusiness[]>(readyCatalog);
   const [failed, setFailed] = useState(false);
   const [lastMinute, setLastMinute] = useState<LastMinuteOffer[]>([]);
   const loadLastMinute = useCallback(() => { lastMinuteOffers().then(setLastMinute).catch(() => {}); }, []);
@@ -187,7 +187,6 @@ export default function Home() {
       setBusinesses(list);
       setFailed(false);
       prefetchBusinesses(list.map((b) => b.slug));
-      AsyncStorage.setItem('poslo_catalog', JSON.stringify(list)).catch(() => {});
     } catch {
       setFailed(true);
     } finally {
@@ -196,10 +195,6 @@ export default function Home() {
     loadLastMinute();
   }, [loadLastMinute]);
   useEffect(() => {
-    AsyncStorage.getItem('poslo_catalog').then((v) => {
-      if (!v) return;
-      try { const list = JSON.parse(v); setBusinesses((cur) => (cur.length ? cur : list)); } catch {}
-    }).catch(() => {});
     load();
   }, [load]);
 

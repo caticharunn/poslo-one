@@ -1,5 +1,6 @@
 import React from 'react';
-import { Image, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
+import Image from '../CImage';
 import { P, T, V } from '../ui';
 import Icon from '../Icon';
 import { employeeColor, employeeInitials, offerFor, type PublicEmployee } from '../shared/employees';
@@ -10,7 +11,7 @@ export default function EmployeePicker({ employees: all, value, onChange, t, ser
   const employees = serviceId ? all.filter((e) => offerFor(e, serviceId, owner).ok) : all;
   if (!employees.length && !boss) return null;
   const face = (id: string, name: string, photo?: string | null) => photo
-    ? <Image source={{ uri: photo }} style={{ width: 48, height: 48, borderRadius: 24 }} accessibilityIgnoresInvertColors />
+    ? <Image source={{ uri: photo }} style={{ width: 48, height: 48, borderRadius: 24 }} />
     : <V cls="h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: employeeColor(id || 'vlasnik') }}><T cls="text-sm font-bold text-[#fffffe]">{(name.trim()[0] || '?').toLocaleUpperCase('bs')}</T></V>;
   const priceOf = (e: PublicEmployee) => {
     const o = serviceId ? offerFor(e, serviceId, owner) : null;

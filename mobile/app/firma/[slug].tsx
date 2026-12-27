@@ -15,7 +15,7 @@ import { successFeel, tapFeel } from '../../src/haptics';
 import { useLang, useT } from '../../src/lang';
 import { useAuth } from '../../src/auth';
 import { supabase } from '../../src/supabase';
-import { book, bookStay, cancelAppointment, cachedBusiness, customerReservations, getBusiness, getTaken, lastMinuteOffers, logoOf, type BusinessData, type CustomerReservation, type LastMinuteOffer, type TakenRow } from '../../src/api';
+import { book, bookStay, cancelAppointment, cachedBusiness, customerReservations, getBusiness, getTaken, lastMinuteOffers, logoOf, readyBusiness, readyOffers, readyRating, type BusinessData, type CustomerReservation, type LastMinuteOffer, type TakenRow } from '../../src/api';
 import { BOOKING_TEXT, statusText } from '../../src/shared/bookingText';
 import { categoryBySlug, categoryLabel, categoryOf } from '../../src/shared/catalog';
 import { ANYONE, OWNER, busyByPerson, publicAway, publicCrew, publicOpenOn, publicTimes, wallNow } from '../../src/shared/people';
@@ -100,7 +100,7 @@ function FirmaPage() {
   const bookBar = useBookBarSpace();
   const scrollY = useRef(new Animated.Value(0)).current;
   const [pastHero, setPastHero] = useState(false);
-  const [rating, setRating] = useState<{ average: number; count: number } | null>(null);
+  const [rating, setRating] = useState<{ average: number; count: number } | null>(() => readyRating(slug));
   const topH = insets.top + 54;
   // Donja traka s cijenom se skloni kad je na ekranu dugme za potvrdu (ili obrazac za upit).
   const bodyY = useRef(0);
@@ -119,7 +119,7 @@ function FirmaPage() {
   // Last minute ponuda s Početne (?lm=id): kad se ponude učitaju, ekran se pomjeri na njih.
   const lmY = useRef(0);
   const lmScrolled = useRef(false);
-  const [lmOffers, setLmOffers] = useState<LastMinuteOffer[]>([]);
+  const [lmOffers, setLmOffers] = useState<LastMinuteOffer[]>(() => readyOffers(slug));
   const loadOffers = useCallback(() => { lastMinuteOffers(slug).then(setLmOffers).catch(() => {}); }, [slug]);
 
   const [loaded, setLoaded] = useState(false);
@@ -160,9 +160,15 @@ function FirmaPage() {
     }).catch(() => {});
   }, [user]);
 
-  useEffect(() => {
-    let fresh = false;
-    const apply = ({ business: p, services, employees: staff, owner: ownerInfo, per_person: perPerson, owner_takes: takes }: BusinessData) => {
+  const applied = useRef('');
+  const apply = (data: BusinessData) => {
+    // Isti podaci kao već prikazani: ništa se ne crta ponovo.
+    const same = JSON.stringify(data);
+    if (applied.current === same) return;
+    applied.current = same;
+    show(data);
+  };
+  const show = ({ business: p, services, employees: staff, owner: ownerInfo, per_person: perPerson, owner_takes: takes }: BusinessData) => {
         setCrewApi({ per_person: perPerson, owner_takes: takes, owner: ownerInfo, employees: Array.isArray(staff) ? staff.filter((e) => e && typeof e.id === 'string' && typeof e.name === 'string') : [] });
         setBoss(ownerInfo && STAFF_PICK_CATEGORIES.has(String(p.category || '')) ? { name: ownerInfo.name || '', photo: ownerInfo.photo || null } : null);
         const activeStaff = Array.isArray(staff) ? staff.filter((e) => e && typeof e.id === 'string' && typeof e.name === 'string') : [];
@@ -192,7 +198,16 @@ function FirmaPage() {
             group: String(s.group_name || '').trim(),
           };
         }));
-    };
+  };
+  // Profil je obično već na telefonu: stranica se od prvog trenutka otvori puna (bez praznih okvira).
+  const [seeded, setSeeded] = useState(false);
+  if (!seeded) {
+    setSeeded(true);
+    const ready = readyBusiness(slug);
+    if (ready) { apply(ready); setLoaded(true); }
+  }
+  useEffect(() => {
+    let fresh = false;
     // Prvo zadnji spremljeni profil (odmah), pa svjež sa servera.
     cachedBusiness(slug).then((c) => { if (c && !fresh) { apply(c); setLoaded(true); } }).catch(() => {});
     getBusiness(slug)
