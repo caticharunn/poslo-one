@@ -100,10 +100,10 @@ export function reminderText(kind: ReminderKind, firm: string, untilMs: number, 
 
 // Kako klijent stiže do firme: termin, smještaj ili upit. Po tome se mijenja poziv u e-mailu dobrodošlice.
 export type WelcomeMode = 'termin' | 'smjestaj' | 'upit';
-const SHARE: Record<WelcomeMode, { head: string; most: string; story: string; message: string; more: string }> = {
-  termin: { head: 'Kako da vam klijenti počnu zakazivati', most: 'najviše termina dolazi', story: 'da se kod vas sada zakazuje online', message: 'od sada termin kod nas možete zakazati online, u bilo koje doba, bez poziva', more: 'termina' },
-  smjestaj: { head: 'Kako da vam gosti počnu rezervisati', most: 'najviše rezervacija dolazi', story: 'da se kod vas sada rezerviše online', message: 'od sada smještaj kod nas možete rezervisati online, u bilo koje doba, bez poziva', more: 'rezervacija' },
-  upit: { head: 'Kako da vam klijenti počnu slati upite', most: 'najviše upita dolazi', story: 'da vam se upit sada šalje online', message: 'od sada nam upit možete poslati online, u bilo koje doba, bez poziva', more: 'upita' },
+const SHARE: Record<WelcomeMode, { head: string; most: string; story: string; more: string }> = {
+  termin: { head: 'Kako da vam klijenti počnu zakazivati', most: 'najviše termina dolazi', story: 'da se kod vas sada zakazuje online', more: 'termina' },
+  smjestaj: { head: 'Kako da vam gosti počnu rezervisati', most: 'najviše rezervacija dolazi', story: 'da se kod vas sada rezerviše online', more: 'rezervacija' },
+  upit: { head: 'Kako da vam klijenti počnu slati upite', most: 'najviše upita dolazi', story: 'da vam se upit sada šalje online', more: 'upita' },
 };
 
 function shareHtml(link: string, mode: WelcomeMode) {
@@ -120,11 +120,9 @@ function shareHtml(link: string, mode: WelcomeMode) {
     row('Stavite link u opis', 'Instagram i Facebook profila') +
     row('Objavite story', m.story) +
     row('Odštampajte QR poster', '(Moj panel → QR poster) i stavite ga na vrata ili pult') +
-    row('Zamolite', 'porodicu, prijatelje i zadovoljne klijente da podijele vašu objavu') +
+    row('Zamolite', `porodicu, prijatelje i zadovoljne ${mode === 'smjestaj' ? 'goste' : 'klijente'} da podijele vašu objavu`) +
     '</table>' +
     `<p style="margin:16px 0 6px"><b>Vaš link:</b> <a href="${escHtml(link)}" style="color:#2563eb">${url}</a></p>` +
-    '<p style="margin:16px 0 6px"><b>Gotova poruka</b>, samo je kopirajte i pošaljite:</p>' +
-    `<div style="background:#eff6ff;border-left:4px solid #2563eb;border-radius:8px;padding:12px 14px">Poštovani, ${m.message}: ${url}<br>Hvala što ste uz nas!</div>` +
     `<p style="color:#4b5563;font-size:14px">Što više ljudi vidi vaš link, to više ${m.more} dobijate.</p>`
   );
 }
