@@ -1,9 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Linking, ScrollView, View } from 'react-native';
-import Image from '../CImage';
-import Icon from '../Icon';
+import { Animated, Linking, View } from 'react-native';
+import { Stack, useIsFocused } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GlassArea } from '../Glass';
+import { tapFeel } from '../haptics';
+import { useMode } from '../mode';
+import { placeOf } from '../when';
+import BookBar, { useBookBarSpace } from './BookBar';
+import FirmHero, { FirmActions, FirmTop, heroHeight } from './FirmHero';
 import { Input, P, T, V, useC } from '../ui';
-import { AppHeader } from '../chrome';
 import { useLang, useT } from '../lang';
 import { useAuth } from '../auth';
 import { profileContact } from '../shared/customerContact';
@@ -14,7 +20,8 @@ import { categoryLabel } from '../shared/catalog';
 import { PARTNER_LOGOS } from '../shared/partnerLogos';
 import { Select } from '../panel/pickers';
 
-// Sun Solution Mostar: firma bez zakazivanja termina, samo upit. Prepisano iz app/katalog/sun-solution-mostar/page.tsx.
+// Sun Solution Mostar: firma bez zakazivanja termina, samo upit. Prepisano iz app/katalog/sun-solution-mostar/page.tsx,
+// a vrh stranice, dugmad i donja traka su isti kao kod ostalih firmi (FirmHero, BookBar).
 
 const TEXT = {
   bs: {
@@ -25,7 +32,7 @@ const TEXT = {
     formText: 'Procjena solarnog sistema i elektroinstalacija najčešće zahtijeva pregled na terenu, pa se ovdje ne zakazuje termin. Pošaljite upit i partner će vas kontaktirati da dogovorite detalje.',
     thanks: (n: string) => `Hvala! Vaš upit je poslan firmi ${n}. Javit će vam se uskoro.`,
     name: 'Ime i prezime', phone: 'Telefon', email: 'E-mail (nije obavezno)', service: 'Usluga (npr. solarni sistem, elektroinstalacije)', pickService: 'Izaberite uslugu (nije obavezno)',
-    message: 'Opišite šta vam treba (lokacija, objekat, okvirna potrošnja…)', sending: 'Slanje…', send: 'Pošalji upit', call: 'Pozovi',
+    message: 'Opišite šta vam treba (lokacija, objekat, okvirna potrošnja…)', sending: 'Slanje…', send: 'Pošalji upit', call: 'Pozovi', map: 'Mapa', certified: 'Certificirani partner', onRequest: 'Na upit', back: 'Nazad',
   },
   en: {
     errName: 'Please enter your full name.', errPhone: 'Please enter a valid phone number.', errEmail: 'Please enter a valid email address or leave the field empty.',
@@ -35,16 +42,16 @@ const TEXT = {
     formText: 'Assessing a solar system or electrical installation usually requires an on-site visit, so appointments are not booked here. Send an inquiry and the partner will contact you to arrange the details.',
     thanks: (n: string) => `Thank you! Your inquiry was sent to ${n}. They will get back to you soon.`,
     name: 'Full name', phone: 'Phone', email: 'Email (optional)', service: 'Service (e.g. solar system, electrical installation)', pickService: 'Choose a service (optional)',
-    message: 'Describe what you need (location, building, approximate consumption…)', sending: 'Sending…', send: 'Send inquiry', call: 'Call',
+    message: 'Describe what you need (location, building, approximate consumption…)', sending: 'Sending…', send: 'Send inquiry', call: 'Call', map: 'Map', certified: 'Certified partner', onRequest: 'On request', back: 'Back',
   },
 };
 
 export const SUN_SLUG = 'sun-solution-mostar';
 const BUSINESS_NAME = 'Sun Solution d.o.o. Mostar';
 const CATEGORY_NAME = 'Solarni sistemi i elektroinstalacije';
-type Profile = { name: string; category: string; city: string; address: string; phone: string; work_start: string; work_end: string; work_days: string[] };
+type Profile = { name: string; category: string; city: string; address: string; phone: string; work_start: string; work_end: string; work_days: string[]; cover_url: string; certified: boolean };
 type Item = { id: string; name: string; description: string | null; duration: string | null; price: number | null; price_on_request?: boolean | null };
-const EMPTY: Profile = { name: BUSINESS_NAME, category: CATEGORY_NAME, city: '', address: '', phone: '', work_start: '', work_end: '', work_days: [] };
+const EMPTY: Profile = { name: BUSINESS_NAME, category: CATEGORY_NAME, city: '', address: '', phone: '', work_start: '', work_end: '', work_days: [], cover_url: '', certified: false };
 const INPUT = 'w-full rounded-xl border border-white/10 bg-[#030712] px-4 py-3 text-base text-white';
 const CARD = 'rounded-3xl border border-white/10 bg-[#0b0f19]';
 
@@ -54,6 +61,7 @@ const profileOf = (d: BusinessData | null): Profile => {
   return {
     name: b.name || BUSINESS_NAME, category: b.category || CATEGORY_NAME, city: b.city || '', address: b.address || '', phone: b.phone || '',
     work_start: String(b.work_start || '').slice(0, 5), work_end: String(b.work_end || '').slice(0, 5), work_days: Array.isArray(b.work_days) ? b.work_days : [],
+    cover_url: b.cover_url || '', certified: !!b.certified,
   };
 };
 const logoFrom = (d: BusinessData | null) => logoOf((d?.business as any)?.logo_url, SUN_SLUG) || logoOf(PARTNER_LOGOS[SUN_SLUG]);
@@ -68,10 +76,20 @@ export default function SunSolution() {
   const { user } = useAuth();
   const scroll = useRef<any>(null);
   const formY = useRef(0);
+  const bodyY = useRef(0);
+  const viewH = useRef(0);
+  const lastY = useRef(0);
+  const insets = useSafeAreaInsets();
+  const { resolved } = useMode();
+  const focused = useIsFocused();
+  const bookBar = useBookBarSpace();
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const [pastHero, setPastHero] = useState(false);
+  const [atForm, setAtForm] = useState(false);
+  const [coverFailed, setCoverFailed] = useState('');
   const [loaded, setLoaded] = useState(Boolean(first));
   const [profile, setProfile] = useState<Profile>(() => profileOf(first));
   const [logoUrl, setLogoUrl] = useState(() => logoFrom(first));
-  const [logoFailed, setLogoFailed] = useState(false);
   const [services, setServices] = useState<Item[]>(() => servicesOf(first));
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -122,33 +140,63 @@ export default function SunSolution() {
   };
 
   const tel = profile.phone ? `tel:${profile.phone.replace(/[^\d+]/g, '')}` : '';
-  const initials = profile.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  const place = placeOf(profile.address, profile.city);
+  const cover = profile.cover_url && profile.cover_url !== coverFailed ? profile.cover_url : '';
+  const topH = insets.top + 54;
+  const heroH = heroHeight(insets.top, !!cover);
+  const actions = [
+    ...(tel ? [{ icon: 'phone' as const, label: t.call, sub: profile.phone, url: tel }] : []),
+    ...(place ? [{ icon: 'mapPin' as const, label: t.map, sub: profile.city || profile.address, url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${profile.name}, ${place}`)}` }] : []),
+    ...(profile.work_start && profile.work_end ? [{ icon: 'clock' as const, label: `${profile.work_start} – ${profile.work_end}`, sub: profile.work_days.length > 0 ? workDaysText(profile.work_days, lang === 'en') : undefined }] : []),
+  ];
+  // Donja traka vodi do obrasca i skloni se čim je obrazac na ekranu.
+  const measureForm = () => {
+    const next = formY.current > 0 && lastY.current + viewH.current - bookBar - 60 > bodyY.current + formY.current;
+    setAtForm((cur) => (cur === next ? cur : next));
+  };
+  const onScrollY = (y: number) => {
+    lastY.current = y;
+    const past = y > heroH - topH - 12;
+    setPastHero((cur) => (cur === past ? cur : past));
+    measureForm();
+  };
+  const goForm = () => { tapFeel(); scroll.current?.scrollTo({ y: Math.max(0, bodyY.current + formY.current - topH - 12), animated: true }); };
+  const chosen = services.find((x) => x.name === service);
+  const barStyle = pastHero && resolved === 'light' ? 'dark' : 'light';
 
   return (
     <View style={{ flex: 1, backgroundColor: col('#030712') }}>
-      <AppHeader back />
-      <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-        <V cls={`${CARD} p-6`}>
-          <V cls="flex flex-row items-center gap-4">
-            <V cls={`h-20 w-20 items-center justify-center overflow-hidden rounded-2xl ${logoUrl && !logoFailed ? '' : 'bg-white/[0.06]'}`}>
-              {logoUrl && !logoFailed ? <Image source={{ uri: logoUrl }} style={{ width: '100%', height: '100%' }} resizeMode="contain" onError={() => setLogoFailed(true)} /> : <T cls="text-sm font-bold text-slate-200">{initials}</T>}
-            </V>
-            <V cls="min-w-0 flex-1">
-              <T cls="text-2xl font-black text-white">{profile.name}</T>
-              <T cls="text-xs font-medium text-amber-400/90">{lang === 'en' && profile.category === CATEGORY_NAME ? categoryLabel('solarni-sistemi', 'en') : profile.category}</T>
-            </V>
-          </V>
-          <V cls="mt-6 gap-2 border-t border-white/5 pt-4">
-            {profile.address || profile.city ? <V cls="flex flex-row items-center gap-2"><Icon name="mapPin" size={16} color="#fbbf24" /><T cls="flex-1 text-sm text-gray-300">{[profile.address, profile.city].filter(Boolean).join(', ')}</T></V> : null}
-            {profile.phone ? <V cls="flex flex-row items-center gap-2"><Icon name="phone" size={16} color="#fbbf24" /><T cls="text-sm text-gray-300">{profile.phone}</T></V> : null}
-            {profile.work_days.length > 0 && profile.work_start ? (
-              <V cls="flex flex-row items-center gap-2">
-                <Icon name="clock" size={16} color="#fbbf24" />
-                <T cls="flex-1 text-sm text-gray-400">{workDaysText(profile.work_days, lang === 'en')}: {profile.work_start} – {profile.work_end}</T>
-              </V>
-            ) : null}
-          </V>
-        </V>
+      <Stack.Screen options={{ statusBarStyle: barStyle }} />
+      {focused ? <StatusBar style={barStyle} /> : null}
+      <GlassArea
+        over={(
+          <>
+            <FirmTop name={profile.name} scroll={scrollY} from={heroH - topH} past={pastHero} back={t.back} fav={{ slug: SUN_SLUG, name: profile.name, city: profile.city, category: profile.category, logo_url: logoUrl }} />
+            <BookBar show={!!chosen && !atForm && !sent} title={chosen?.name || ''} price={chosen ? (chosen.price_on_request ? t.onRequest : formatServicePrice(chosen) || t.onRequest) : ''} step="inquiry" onPress={goForm} />
+          </>
+        )}
+      >
+      <Animated.ScrollView
+        ref={scroll}
+        contentContainerStyle={{ paddingBottom: bookBar + 24 }}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; }}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true, listener: (e: any) => onScrollY(e.nativeEvent.contentOffset.y) })}
+      >
+        <FirmHero
+          name={profile.name}
+          category={lang === 'en' && profile.category === CATEGORY_NAME ? categoryLabel('solarni-sistemi', 'en') : profile.category}
+          place={place}
+          cover={cover}
+          logo={logoUrl}
+          onCoverError={() => setCoverFailed(profile.cover_url)}
+          rating={null}
+          certified={profile.certified ? t.certified : ''}
+          slots=""
+        />
+        <View onLayout={(e) => { bodyY.current = e.nativeEvent.layout.y; }} style={{ paddingHorizontal: 16, marginTop: 14 }}>
+        {actions.length ? <FirmActions items={actions} /> : null}
 
         <V cls="mt-10">
           <T cls="mb-4 text-xl font-extrabold text-white">{t.services}</T>
@@ -165,7 +213,7 @@ export default function SunSolution() {
                     <T cls="mb-4 mt-3 text-xs text-amber-400">
                       {item.duration ? `${t.duration}: ${item.duration}` : ''}{item.duration && price ? ' · ' : ''}{price ? `${t.price}: ${price}` : ''}
                     </T>
-                    <P onPress={() => { setService(item.name); scroll.current?.scrollTo({ y: formY.current - 16, animated: true }); }} cls="self-start rounded-xl border border-amber-500/30 px-4 py-2">
+                    <P onPress={() => { setService(item.name); goForm(); }} cls="self-start rounded-xl border border-amber-500/30 px-4 py-2">
                       <T cls="text-xs font-bold text-amber-400">{t.askService}</T>
                     </P>
                   </V>
@@ -200,7 +248,9 @@ export default function SunSolution() {
             </>
           )}
         </V>
-      </ScrollView>
+        </View>
+      </Animated.ScrollView>
+      </GlassArea>
     </View>
   );
 }
